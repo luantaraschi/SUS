@@ -10,7 +10,9 @@
     "lint": "eslint",
     "convex:dev": "convex dev",
     "convex:deploy": "convex deploy",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "e2e": "node e2e/match.mjs"
   },
   "dependencies": {
     "@auth/core": "^0.37.4",
