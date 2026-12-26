@@ -12,10 +12,10 @@ export const CAST = [
   { id: "paodequeijo", name: "Pão de queijo", tint: "#f0cf7a" },
   { id: "abacaxi", name: "Abacaxi", tint: "#e9b72c" },
   { id: "filtro", name: "Filtro de barro", tint: "#c25a1e" },
-  { id: "orelhao", name: "Orelhão", tint: "#2f7fb5" },
+  { id: "orelhao", name: "Orelhão", tint: "#2b6fc0" },
   { id: "cafezinho", name: "Cafezinho", tint: "#8a5230" },
-  { id: "botijao", name: "Botijão", tint: "#3b78a8" },
-  { id: "chinelo", name: "Chinelo", tint: "#2fa58c" },
+  { id: "botijao", name: "Botijão", tint: "#2f5fc4" },
+  { id: "chinelo", name: "Chinelo", tint: "#f2b21c" },
 ] as const;
 
 export type CastId = (typeof CAST)[number]["id"];
