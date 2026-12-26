@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
 import { DEFAULT_PAIR_PACKS } from "../../defaultPairPacks.js";
 import type { RoomSettings } from "../types.js";
+import { safeClues, wrongGuesses } from "../bots.js";
 import { clueLeaksWord } from "../text.js";
 import { Game } from "./harness.helper.js";
 
@@ -94,15 +95,18 @@ describe("before the reveal", () => {
     await game.pass("Ana", "Litoral");
   });
 
-  test("bots never say either of the words", async () => {
-    const game = await Game.open(["Ana"], { modeId: "sister", bots: 5, settings: { rounds: 1, laps: 5, turnTime: 20 } });
-    await game.start();
-    // Both are in clues the bots know, and those clues must go.
-    await game.rigContent({ main: "Domingo", alt: "Manhã" });
-    await game.waitFor("discussion", 1_800_000);
-    const said = (await game.view("Ana")).round!.clues.flatMap(({ text }) => text ?? []);
-    expect(said.length).toBeGreaterThan(10);
-    expect(said.filter((text) => clueLeaksWord(text, "Domingo", []) || clueLeaksWord(text, "Manhã", []))).toEqual([]);
+  test("bots never say either of the words, nor guess the one on their card", async () => {
+    const { settings } = (await (await Game.open(["Ana"], { modeId: "sister" })).view("Ana")).room;
+    const base = { aliases: [], category: "Clássicas" };
+    // Each is in a clue the bots know, and those clues must go.
+    for (const [main, alt] of [["Domingo", "Manhã"], ["Manhã", "Domingo"]] as const) {
+      const clues = safeClues("sister", { ...base, main, alt }, settings);
+      expect(clues.length).toBeGreaterThan(10);
+      expect(clues.filter((text) => clueLeaksWord(text, "Domingo", []) || clueLeaksWord(text, "Manhã", []))).toEqual([]);
+    }
+    const guesses = wrongGuesses("sister", { ...base, main: "Piscina", alt: "Praia" });
+    expect(guesses.length).toBeGreaterThan(10);
+    expect(guesses).not.toContain("Praia");
   });
 });
 
@@ -129,6 +133,21 @@ test("the word on their own card is never a right guess, even when it is one let
   await game.t.mutation(api.game.match.guess, { ...game.who("Caio"), text: "menina" });
   await game.waitFor("results");
   expect((await game.view("Ana")).round!.result).toMatchObject({ outcome: "caught", guess: { correct: false } });
+});
+
+test("a hint that was never handed out does not get in the way of a guess", async () => {
+  const game = await Game.open(TABLE, { settings: { rounds: 1, hintLevel: "none" } });
+  await game.start();
+  await game.rigImpostor("Caio");
+  await game.rigContent({ main: "Caneta", alt: "Caneca" });
+  await game.waitFor("deal");
+  await game.readyAll(TABLE);
+  await game.call("Ana");
+  for (const name of TABLE) await game.vote(name, name === "Caio" ? "Ana" : "Caio");
+  await game.waitFor("guess");
+  await game.t.mutation(api.game.match.guess, { ...game.who("Caio"), text: "caneca" });
+  await game.waitFor("results");
+  expect((await game.view("Ana")).round!.result!.outcome).toBe("stolen");
 });
 
 test("the other names go with the side they belong to", async () => {

@@ -240,13 +240,14 @@ export const results = (
   enter: (table) => {
     const text = guessOf(table);
     const { content, verdict: read } = table.round;
+    const own = read?.accusedId ? seatOf(table, read.accusedId)?.secret?.text : null;
     const guessed =
       text !== null && content
         ? {
             text,
             // Repeating what was on their own card finds nothing out, however close it is.
             correct:
-              normalizeText(text) !== normalizeText(content.alt ?? "") &&
+              normalizeText(text) !== normalizeText(own ?? "") &&
               matchesSecret(text, content.main, content.aliases),
           }
         : null;

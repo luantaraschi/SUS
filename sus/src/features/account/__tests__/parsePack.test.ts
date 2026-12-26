@@ -97,8 +97,14 @@ describe("parsePack, sister words", () => {
       ["007", "Batman", true],
       ["Lago", "Rio", true],
     ]);
-    const crowd = parsePack("Praia, Piscina, Lago\nPraia / Piscina / Lago", "pair");
+    const crowd = parsePack("Praia, Piscina, Lago\nPraia / Piscina / Lago\nPraia\tPiscina\tLago", "pair");
     expect(crowd.every(({ problem }) => problem?.startsWith("Tem mais de duas palavras"))).toBe(true);
+  });
+
+  it("takes a numbered column and a loose separator at the end", () => {
+    const text = ["1\tPraia\tPiscina", "Lago, Rio,", "Sol; Lua;", "Sal | Mel |", "Uva / Kiwi /"].join("\n");
+    expect(pairs(text, "pair")).toEqual([["Praia", "Piscina", true], ["Lago", "Rio", true], ["Sol", "Lua", true], ["Sal", "Mel", true], ["Uva", "Kiwi", true]]);
+    expect(pairs("Praia /", "pair")).toEqual([["Praia", "", false]]);
   });
 
   it("counts a swapped pair as the same one, and a shared sister as another", () => {

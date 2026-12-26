@@ -27,8 +27,9 @@ const LOOSE = /\s*;\s*|\s+[=/\-\u2013\u2014]\s+/;
 const COLON = /\s*:(?!\d)\s*/;
 /** From the clearest to what usually belongs inside a word: sisters are always two, so something parts them. */
 const BETWEEN_SISTERS = [STRONG, /\s+\/\s+/, LOOSE, /\s+(?:x|\u00d7|vs\.?)\s+/i, COLON, /\s*,(?!\d)\s*/, /\s*\/\s*/];
-/** "1 - Praia / Piscina", from a list somebody numbered. */
-const NUMBERED = /^\d{1,3}\s+[\-\u2013\u2014]\s+/;
+/** "1 - Praia / Piscina", or a first column of numbers, from a list somebody numbered. */
+const NUMBERED = /^\d{1,3}(?:\s+[\-\u2013\u2014]\s+(?!.*[\t|])|\t)/;
+const LOOSE_END = /[\s,;|/]+$/;
 /** Two questions side by side need no separator: the first "?" is one. */
 const AFTER_QUESTION = /^([^?]*\?+)[\s/;:\-\u2013\u2014]*(\S.*)$/;
 
@@ -43,12 +44,13 @@ function splitAt(text: string, separator: RegExp): [string, string] | null {
 
 const separatorIn = (text: string) => BETWEEN_SISTERS.find((separator) => separator.test(text));
 
-function splitSisters(line: string): PackItem & { isCrowded: boolean } {
-  const bare = STRONG.test(line) ? line : line.replace(NUMBERED, "");
+function splitSisters(raw: string): PackItem & { isCrowded: boolean } {
+  const line = raw.replace(LOOSE_END, "");
+  const bare = line.replace(NUMBERED, "");
   const text = separatorIn(bare) ? bare : line;
   const separator = separatorIn(text);
   const [content, hint] = (separator && splitAt(text, separator)) ?? [text, ""];
-  return { content: tidy(content), hint: tidy(hint), isCrowded: separator !== undefined && separator.test(tidy(hint)) };
+  return { content: tidy(content), hint: tidy(hint), isCrowded: separator !== undefined && separator.test(hint) };
 }
 
 /** `isCrowded`: more than two words asked for a place in the pair. */
@@ -103,9 +105,9 @@ function problemOf({ content, hint, isCrowded }: ReturnType<typeof splitLine>, k
   if (!content) return texts.noContent;
   if (texts.noHint && !hint) return texts.noHint;
   if (isCrowded) return "Tem mais de duas palavras aqui. Deixe só um par por linha.";
-  if (IS_SAME[kind](content, hint)) return texts.same;
   const long = over(content, MAX[kind].content, texts.content) ?? over(hint, MAX[kind].hint, texts.hint);
   if (long) return long;
+  if (IS_SAME[kind](content, hint)) return texts.same;
   const key = normalizeText(content);
   const other = normalizeText(hint);
   // Either sister may go to the table, so the same two swapped are the same pair.
