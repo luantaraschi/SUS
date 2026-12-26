@@ -3,6 +3,7 @@ import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
 import { Answering } from "./phases/Answering";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
+import { Drawing } from "./phases/Drawing";
 import { Guess } from "./phases/Guess";
 import { Intro } from "./phases/Intro";
 import { Results } from "./phases/Results";
@@ -39,6 +40,12 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   speaking: {
     title: "Rodada de pistas",
     Screen: Speaking,
+    cast: "ledge",
+    borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
+  },
+  drawing: {
+    title: "Um traço cada",
+    Screen: Drawing,
     cast: "ledge",
     borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
   },

@@ -28,7 +28,7 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
       open={open}
       onOpenChange={onOpenChange}
       wide
-      title={kind === "word" ? "De onde sai a palavra?" : "De onde sai a pergunta?"}
+      title={`De onde sai ${kind === "drawing" ? "o" : "a"} ${packNoun(desk)}?`}
       description="Nada se repete na sala, nem na revanche."
     >
       {options ? (

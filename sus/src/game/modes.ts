@@ -9,11 +9,13 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question";
+  content: "word" | "question" | "drawing";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
-  /** What the table argues over: clues said in turns, or written answers. */
-  evidence: "clues" | "answers";
+  /** What the table argues over: clues said in turns, written answers, or the paper. */
+  evidence: "clues" | "answers" | "drawing";
+  /** Name of the `turnTime` knob, in modes played one person at a time. */
+  turnLabel?: string;
   /** Foot of the card for whoever holds the real secret. */
   cardFoot: string;
   /** Shown before the answers are read out, by modes that have that phase. */
@@ -34,6 +36,7 @@ const BY_ID = {
     content: "word",
     settings: ["rounds", "impostors", "hintLevel", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "clues",
+    turnLabel: "Cada fala",
     cardFoot: "Prove que sabe, sem entregar.",
   },
   question: {
@@ -57,6 +60,17 @@ const BY_ID = {
     evidence: "answers",
     cardFoot: "Nem o SUS sabe que é o SUS.",
     revealTeaser: "Alguém respondeu outra pergunta e nem desconfia. Você desconfia?",
+  },
+  draw: {
+    id: "draw",
+    name: "Desenho",
+    pitch: "Um desenho só, um traço de cada um. O SUS nem sabe o que está desenhando.",
+    art: "/art/props/modo-desenho.webp",
+    content: "drawing",
+    settings: ["rounds", "impostors", "hintLevel", "lastChance", "drawLaps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "drawing",
+    turnLabel: "Cada traço",
+    cardFoot: "Desenhe sem entregar.",
   },
 } satisfies Record<ModeId, ModeInfo>;
 

@@ -22,6 +22,7 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   writing: { label: "Usar perguntas prontas", consequence: "O tempo do mestre acaba agora e entra um par de perguntas da casa." },
   deal: { label: "Seguir para a rodada", consequence: "A rodada começa mesmo que falte gente abrir o envelope." },
   speaking: { label: "Passar a vez", consequence: "Quem está com a palavra perde a vez, e o foco vai para a próxima pessoa." },
+  drawing: { label: "Passar a vez", consequence: "O traço fica como está, e o lápis vai para a próxima pessoa." },
   answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica sem resposta nesta rodada." },
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },

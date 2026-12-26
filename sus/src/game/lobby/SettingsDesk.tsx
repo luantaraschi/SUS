@@ -26,8 +26,10 @@ export function SettingsDesk(props: Props) {
   return props.desk.canEdit ? <Knobs {...props} /> : <Programme {...props} />;
 }
 
+const NOUNS = { word: "palavra", question: "pergunta", drawing: "tema" } as const;
+
 export function packNoun(desk: Desk) {
-  return desk.mode.content === "word" ? "palavra" : "pergunta";
+  return NOUNS[desk.mode.content];
 }
 
 /** Steps through a fixed list, so the control keeps one size for any value. */
@@ -90,7 +92,16 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
       />
     ),
     laps: <Stepper label="Voltas" value={settings.laps} min={1} max={LIMITS.maxLaps} onChange={(laps) => changeSettings({ laps })} />,
-    turnTime: <TimeStepper label="Cada fala" options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
+    drawLaps: (
+      <Stepper
+        label="Voltas até o voto"
+        value={settings.drawLaps}
+        min={1}
+        max={LIMITS.maxDrawLaps}
+        onChange={(drawLaps) => changeSettings({ drawLaps })}
+      />
+    ),
+    turnTime: <TimeStepper label={desk.mode.turnLabel ?? ""} options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
     discussionTime: (
       <TimeStepper label="Debate" options={TIME_OPTIONS.discussionTime} value={settings.discussionTime} onChange={(discussionTime) => changeSettings({ discussionTime })} />
     ),
@@ -202,7 +213,8 @@ function Programme({ desk, people }: Props) {
     hintLevel: ["Dica para o SUS", settings.hintLevel === "hint" ? "Tem" : "Não tem"],
     lastChance: ["Última chance", settings.lastChance ? "Vale" : "Não vale"],
     laps: ["Voltas", String(settings.laps)],
-    turnTime: ["Cada fala", formatTime(settings.turnTime)],
+    drawLaps: ["Voltas até o voto", String(settings.drawLaps)],
+    turnTime: [desk.mode.turnLabel ?? "", formatTime(settings.turnTime)],
     discussionTime: ["Debate", formatTime(settings.discussionTime)],
     votingTime: ["Votação", formatTime(settings.votingTime)],
     maxPlayers: ["Lugares", `${people.length} de ${settings.maxPlayers}`],
