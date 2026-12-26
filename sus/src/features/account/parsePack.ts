@@ -1,4 +1,4 @@
-import { LIMITS } from "../../../convex/game/types";
+import { LIMITS, PACK_LIMITS as SAVED } from "../../../convex/game/types";
 import { normalizeText } from "../../../convex/game/text";
 
 export type PackKind = "word" | "question";
@@ -10,8 +10,13 @@ export type PackLine = PackItem & {
   problem: string | null;
 };
 
-/** Same numbers as LIMITS_PACK in convex/game/content.ts, which drags the whole official catalog along. */
-export const PACK_LIMITS = { items: 200, title: 40, word: 40, hint: 60, question: LIMITS.questionLength } as const;
+export const PACK_LIMITS = {
+  items: SAVED.items,
+  title: SAVED.titleLength,
+  word: SAVED.wordLength,
+  hint: SAVED.hintLength,
+  question: LIMITS.questionLength,
+} as const;
 
 const BULLET = /^\s*(?:[-*•\u2013\u2014]\s+|\d{1,3}[.)]\s+)/;
 const STRONG = /\s*[\t|]\s*/;

@@ -11,7 +11,7 @@ type Poster = { file: File; url: string; text: string };
 
 /** Paints the poster only when asked. Falls back to download and copy. */
 export function ShareButton({ match }: { match: MatchSummary }) {
-  const { players } = useGame();
+  const { players, departed } = useGame();
   const [isPainting, setPainting] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const [poster, setPoster] = useState<Poster | null>(null);
@@ -23,7 +23,7 @@ export function ShareButton({ match }: { match: MatchSummary }) {
     setPainting(true);
     try {
       const { paintPoster, posterText } = await import("../../share");
-      const standings = standingsOf(match, players);
+      const standings = standingsOf(match, [...players, ...(departed ?? [])]);
       const text = posterText(standings, window.location.origin);
       const file = await paintPoster({ standings, awards: match.awards, host: window.location.host });
       const data = { files: [file], text };

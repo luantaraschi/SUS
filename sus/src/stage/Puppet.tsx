@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, type CSSProperties } from "react";
+import { memo, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 import { castImage, hashSeed, resolveCast } from "./cast";
 
@@ -31,6 +31,9 @@ export const Puppet = memo(function Puppet({
   sizes = "128px",
 }: PuppetProps) {
   const entry = resolveCast(seed);
+  // A photo that was replaced or taken down gives way to the puppet.
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const photo = imageUrl && imageUrl !== brokenUrl ? imageUrl : null;
   const hash = hashSeed(seed);
   const timing = {
     "--beat": `${3.4 + (hash % 17) / 10}s`,
@@ -46,8 +49,8 @@ export const Puppet = memo(function Puppet({
       style={timing}
     >
       <div className="puppet-body">
-        {imageUrl ? (
-          <PhotoCutout imageUrl={imageUrl} />
+        {photo ? (
+          <PhotoCutout imageUrl={photo} onBroken={() => setBrokenUrl(photo)} />
         ) : (
           (["base", "flagra"] as const).map((face) =>
             face === pose || eager ? (
@@ -73,7 +76,7 @@ export const Puppet = memo(function Puppet({
   );
 });
 
-function PhotoCutout({ imageUrl }: { imageUrl: string }) {
+function PhotoCutout({ imageUrl, onBroken }: { imageUrl: string; onBroken: () => void }) {
   return (
     <>
       <span className="absolute bottom-0 left-1/2 h-1/3 w-[9%] -translate-x-1/2 rounded-t-sm bg-paper-deep" />
@@ -84,6 +87,7 @@ function PhotoCutout({ imageUrl }: { imageUrl: string }) {
           alt=""
           draggable={false}
           referrerPolicy="no-referrer"
+          onError={onBroken}
           className="h-full w-full rounded-full object-cover"
         />
         <span className="absolute inset-[3%] rounded-full border-2 border-dashed border-velvet/70" />

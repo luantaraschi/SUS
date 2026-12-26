@@ -24,11 +24,11 @@ const ROLL_MS = 2420;
 /** Curtain call. Everyone lands here at their own time, so the clock is local. */
 export function Podium() {
   const game = useGame();
-  const { match, players, me } = game;
+  const { match, players, departed, me } = game;
   useDirector(PODIUM_CUE, "podium", null);
 
   const [startedAt] = useState(() => serverNow() + 350);
-  const standings = match ? standingsOf(match, players) : [];
+  const standings = match ? standingsOf(match, [...players, ...(departed ?? [])]) : [];
   const steps = stepsOf(standings);
   const winners = steps[0]?.standings ?? [];
   // The winner waits for the drum, however many crates came before.

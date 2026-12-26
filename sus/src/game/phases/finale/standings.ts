@@ -4,7 +4,7 @@ import { listNames, plural } from "./people";
 export type Standing = { player: PublicPlayer; place: number; score: number };
 export type Step = { place: number; standings: Standing[] };
 
-/** People who left between the last round and the podium are not on it. */
+/** `players` must include whoever already left: a winner who closed the tab still won. */
 export function standingsOf(match: MatchSummary, players: PublicPlayer[]): Standing[] {
   return match.ranking.flatMap(({ playerId, place, score }) => {
     const player = players.find((entry) => entry.id === playerId);

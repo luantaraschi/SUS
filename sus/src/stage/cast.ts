@@ -1,4 +1,8 @@
-/** The troupe. Ids match the files in public/art/cast. */
+import { resolveCastId, type CastId } from "../../convex/game/cast";
+
+export { hashSeed, type CastId } from "../../convex/game/cast";
+
+/** The troupe, in the order of the picker. Ids match the files in public/art/cast. */
 export const CAST = [
   { id: "caramelo", name: "Caramelo", tint: "#d98a1f" },
   { id: "capivara", name: "Capivara", tint: "#9a6a3f" },
@@ -16,28 +20,14 @@ export const CAST = [
   { id: "cafezinho", name: "Cafezinho", tint: "#8a5230" },
   { id: "botijao", name: "Botijão", tint: "#2f5fc4" },
   { id: "chinelo", name: "Chinelo", tint: "#f2b21c" },
-] as const;
+] as const satisfies readonly { id: CastId; name: string; tint: string }[];
 
-export type CastId = (typeof CAST)[number]["id"];
 export type CastEntry = (typeof CAST)[number];
 
-const BY_ID = new Map<string, CastEntry>(CAST.map((entry) => [entry.id, entry]));
+const BY_ID = new Map<CastId, CastEntry>(CAST.map((entry) => [entry.id, entry]));
 
-export function hashSeed(seed: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-/**
- * Any seed maps to a puppet. Profiles created before the remake stored random
- * strings, and those keep resolving to the same character every time.
- */
 export function resolveCast(seed: string): CastEntry {
-  return BY_ID.get(seed) ?? CAST[hashSeed(seed) % CAST.length];
+  return BY_ID.get(resolveCastId(seed))!;
 }
 
 export function castImage(id: CastId, pose: "base" | "flagra", size: 256 | 768 = 768) {

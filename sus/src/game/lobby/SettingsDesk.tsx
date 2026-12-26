@@ -12,7 +12,6 @@ import css from "./lobby.module.css";
 import type { SettingKey } from "../modes";
 import type { Desk } from "./useDesk";
 
-const MAX_LAPS = 3;
 
 type Props = {
   desk: Desk;
@@ -90,7 +89,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
         onChange={(lastChance) => changeSettings({ lastChance })}
       />
     ),
-    laps: <Stepper label="Voltas" value={settings.laps} min={1} max={MAX_LAPS} onChange={(laps) => changeSettings({ laps })} />,
+    laps: <Stepper label="Voltas" value={settings.laps} min={1} max={LIMITS.maxLaps} onChange={(laps) => changeSettings({ laps })} />,
     turnTime: <TimeStepper label="Cada fala" options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
     discussionTime: (
       <TimeStepper label="Debate" options={TIME_OPTIONS.discussionTime} value={settings.discussionTime} onChange={(discussionTime) => changeSettings({ discussionTime })} />

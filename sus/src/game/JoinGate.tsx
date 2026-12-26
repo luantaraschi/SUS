@@ -3,11 +3,12 @@
 import { useMutation } from "convex/react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
+import { freeCastId } from "../../convex/game/cast";
 import { playSfx } from "@/director/audio";
 import { LOBBY_CUE } from "@/director/cues";
 import { useDirector } from "@/director/useDirector";
 import { NamePlate } from "@/features/identity/NamePlate";
-import { PuppetPicker } from "@/features/identity/PuppetPicker";
+import { PHOTO, PuppetPicker } from "@/features/identity/PuppetPicker";
 import { Speech } from "@/features/identity/Speech";
 import { useEntrance } from "@/features/identity/useEntrance";
 import { usePlayerIdentity } from "@/features/identity/usePlayerIdentity";
@@ -40,6 +41,9 @@ export function JoinGate() {
   const [complaint, setComplaint] = useState<{ text: string; about: "name" | "door" } | null>(null);
   // How many times the puppet has spoken up. Zero is the opening line.
   const [lines, setLines] = useState(0);
+  // Two identical puppets are hard to accuse, so the door offers a free one.
+  // Whoever picks by hand gets what they picked, twin or not.
+  const [picked, setPicked] = useState(false);
   const busy = useRef(false);
   const nameField = useRef<HTMLInputElement>(null);
   const speechId = useId();
@@ -52,6 +56,9 @@ export function JoinGate() {
   const half = seated.length > 5 ? Math.floor(seated.length / 2) : 0;
   const benches = half ? [seated.slice(0, half), seated.slice(half)] : [seated];
   const running = room.status !== "lobby";
+  const usesPhoto = me.puppet === PHOTO && me.photoUrl !== null;
+  const drawn = seated.filter((player) => !player.avatar.imageUrl).map((player) => player.avatar.seed);
+  const puppet = picked || usesPhoto ? me.puppet : freeCastId(me.profile.avatarSeed, drawn);
   const isFull = !running && seated.length >= room.settings.maxPlayers && !seated.some((player) => player.isBot);
 
   const complain = (text: string, about: "name" | "door") => {
@@ -77,7 +84,7 @@ export function JoinGate() {
     await entrance.close();
     try {
       // The room query turns this screen into the lobby, which opens the curtain.
-      await join({ code, sessionId, ...me.profile });
+      await join({ code, sessionId, ...me.profile, ...(usesPhoto ? {} : { avatarSeed: puppet }) });
       playSfx("join");
     } catch (error) {
       const text = errorText(error);
@@ -151,9 +158,12 @@ export function JoinGate() {
             </Speech>
           ) : null}
           <PuppetPicker
-            value={me.puppet}
+            value={puppet}
             photoUrl={me.photoUrl}
-            onChange={me.setPuppet}
+            onChange={(next) => {
+              setPicked(true);
+              me.setPuppet(next);
+            }}
             talking={talking}
             className="h-auto max-h-[calc(min(74vw,34rem)+2.25rem)] min-h-0 flex-1 sm:h-auto xl:max-h-none"
             plaque={

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, Crown, WifiOff } from "lucide-react";
+import { Bot, Check, WifiOff } from "lucide-react";
 import * as m from "motion/react-m";
 import type { PublicPlayer } from "../../convex/game/types";
 import { cn } from "@/lib/cn";
@@ -19,7 +19,6 @@ export type CastMemberProps = {
   /** Runs this round: the name comes on velvet. */
   isMaster?: boolean;
   showName?: boolean;
-  showCrown?: boolean;
   className?: string;
   sizes?: string;
 };
@@ -43,7 +42,6 @@ export function CastMember({
   done = false,
   isMaster = false,
   showName = true,
-  showCrown = false,
   className,
   sizes,
 }: CastMemberProps) {
@@ -86,9 +84,6 @@ export function CastMember({
           <span className="absolute right-[4%] top-[6%] grid size-[max(1.4rem,26%)] max-h-9 max-w-9 place-items-center rounded-full bg-backstage-high text-paper">
             <WifiOff className="size-3/5" strokeWidth={2.8} aria-hidden />
           </span>
-        ) : null}
-        {showCrown && player.isHost ? (
-          <Crown aria-hidden className="absolute left-[6%] top-[4%] size-5 -rotate-20 fill-tungsten text-tungsten-deep" />
         ) : null}
       </m.div>
       {showName ? (
