@@ -5,7 +5,7 @@
 
 export type SfxId =
   | "tap" | "toggle" | "join" | "leave" | "curtainOpen" | "curtainClose" | "spotlight"
-  | "envelopeOpen" | "envelopeClose" | "ready" | "turnMine" | "turnPass" | "clue" | "typing"
+  | "envelopeOpen" | "envelopeClose" | "ready" | "turnMine" | "turnPass" | "clue" | "stroke" | "typing"
   | "answerFlip" | "callVote" | "ballotDrop" | "ballotReveal" | "drumroll" | "lightsOut"
   | "revealSus" | "revealInnocent" | "tomato" | "applause" | "laugh" | "gasp" | "tick"
   | "tickUrgent" | "guessRight" | "guessWrong" | "podiumStep" | "confetti" | "winSting" | "error";
@@ -14,7 +14,7 @@ export type MusicId = "lobby" | "tension" | "debate" | "vote" | "podium";
 
 export type LineId =
   | "welcome" | "round1" | "round2" | "round3" | "round4" | "round5" | "round6" | "round7"
-  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "answering" | "writing" | "reveal"
+  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "answering" | "writing" | "reveal"
   | "discussion" | "voting" | "runoff" | "verdict" | "itWas" | "caught" | "innocent" | "escaped"
   | "silent" | "guess" | "stolen" | "failed" | "podium" | "rematch";
 
@@ -45,6 +45,8 @@ export const SFX: Record<SfxId, SfxSpec> = {
   turnMine: { takes: 1, gain: 0.6, fixed: true },
   turnPass: { takes: 2, gain: 0.35 },
   clue: { takes: 3, gain: 0.7 },
+  /** Friction with no attack: it sounds louder than a knock at the same level. */
+  stroke: { takes: 3, gain: 0.45 },
   typing: { takes: 4, gain: 0.2 },
   answerFlip: { takes: 3, gain: 0.5 },
   callVote: { takes: 1, gain: 0.8 },
@@ -113,12 +115,13 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
   round: {
     sfx: [
       "tap", "curtainOpen", "curtainClose", "spotlight", "envelopeOpen", "envelopeClose", "ready", "turnMine",
-      "turnPass", "clue", "typing", "answerFlip", "callVote", "tick", "tickUrgent", "tomato", "applause",
+      "turnPass", "clue", "stroke", "typing", "answerFlip", "callVote", "tick", "tickUrgent", "tomato",
+      "applause",
     ],
     music: ["tension", "debate"],
     lines: [
       "round1", "round2", "round3", "round4", "round5", "round6", "round7", "round8", "round9", "roundFinal",
-      "deal", "speaking", "answering", "writing", "reveal", "discussion",
+      "deal", "speaking", "drawing", "answering", "writing", "reveal", "discussion",
     ],
   },
   verdict: {
