@@ -18,21 +18,51 @@ const SignInSheet = dynamic(() => import("./SignInSheet").then((mod) => mod.Sign
 
 const ENOUGH = 10;
 
-const COPY: Record<PackKind, { one: string; many: string; modes: string; hint: string; placeholder: string }> = {
+type Copy = {
+  one: string;
+  many: string;
+  /** "Escreva pelo menos..." */
+  atLeast: string;
+  modes: string;
+  hint: string;
+  placeholder: string;
+  /** Before there is anything to preview. */
+  empty: string;
+  /** The name of the second half of a line, in the preview. */
+  second: string;
+};
+
+const COPY: Record<PackKind, Copy> = {
   word: {
     one: "palavra",
     many: "palavras",
+    atLeast: "uma palavra",
     modes: "Serve no modo Palavra e no modo Desenho.",
     hint: "Uma por linha. A dica do impostor vem depois de dois pontos e é opcional.",
     placeholder: "Feijoada: pede uma soneca depois\nTia do zap: figurinha às seis da manhã\nFusca",
+    empty: "Escreva ou cole a lista. Cada linha vira um papel de envelope.",
+    second: "Impostor",
   },
   question: {
     one: "par",
     many: "pares",
+    atLeast: "um par",
     modes: "Serve no modo Pergunta.",
     hint: "Um par por linha: a pergunta da mesa e, logo depois, a do impostor.",
     placeholder:
       "Que comida lembra a casa da sua avó? Que comida você faria para impressionar?\nQuantos cafés você toma por dia? Quantos alarmes você põe para acordar?",
+    empty: "Escreva ou cole a lista. Cada linha vira duas perguntas: uma para a mesa, outra para o impostor.",
+    second: "Impostor",
+  },
+  pair: {
+    one: "par",
+    many: "pares",
+    atLeast: "um par",
+    modes: "Serve no modo Irmãs.",
+    hint: "Um par de palavras por linha, com uma barra no meio. O sorteio decide qual das duas vai para a mesa.",
+    placeholder: "Praia / Piscina\nSogra / Cunhada\nBoteco / Padaria",
+    empty: "Escreva ou cole a lista. Cada linha vira duas irmãs: uma vai para a mesa, a outra para o impostor.",
+    second: "Irmã",
   },
 };
 
@@ -89,7 +119,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
       return fieldOf("input")?.focus();
     }
     if (current.length === 0) {
-      setProblem({ field: "text", text: `Escreva pelo menos ${kind === "word" ? "uma palavra" : "um par"}.` });
+      setProblem({ field: "text", text: `Escreva pelo menos ${copy.atLeast}.` });
       playSfx("error");
       return fieldOf("textarea")?.focus();
     }
@@ -141,7 +171,8 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
             onChange={setKind}
             options={[
               { value: "word", label: "Palavras" },
-              { value: "question", label: "Pares de perguntas" },
+              { value: "question", label: "Perguntas" },
+              { value: "pair", label: "Irmãs" },
             ]}
           />
           <p aria-live="polite" className="mt-2 text-base text-sand">
@@ -166,7 +197,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
           label="A lista"
           value={text}
           spellCheck
-          wrap={kind === "word" ? "off" : "soft"}
+          wrap={kind === "question" ? "soft" : "off"}
           placeholder={copy.placeholder}
           onChange={(event) => {
             setText(event.target.value);
@@ -217,7 +248,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
 }
 
 function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; onFix: (line: number) => void }) {
-  const isWord = kind === "word";
+  const { empty, second } = COPY[kind];
   return (
     <section aria-labelledby="previa">
       <h2 id="previa" className="display text-2xl">
@@ -225,9 +256,7 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
       </h2>
       {lines.length === 0 ? (
         <p className="mt-2 text-lg text-sand">
-          {isWord
-            ? "Escreva ou cole a lista. Cada linha vira um papel de envelope."
-            : "Escreva ou cole a lista. Cada linha vira duas perguntas: uma para a mesa, outra para o impostor."}
+          {empty}
         </p>
       ) : (
         <ol className="paper no-scrollbar mt-3 divide-y-2 divide-dashed divide-paper-deep px-4 lg:max-h-[58dvh] lg:overflow-y-auto">
@@ -235,7 +264,7 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
             <li key={line.line} className="flex gap-3 py-2.5">
               <span className="display w-7 shrink-0 text-right text-xl leading-7 tabular-nums text-ink/65">{line.line}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <span className={cn("block font-bold leading-7", isWord && "text-lg", line.problem && "line-through decoration-2 decoration-tomato-deep")}>
+                <span className={cn("block font-bold leading-7", kind !== "question" && "text-lg", line.problem && "line-through decoration-2 decoration-tomato-deep")}>
                   {line.content || line.hint}
                 </span>
                 {line.problem ? (
@@ -250,7 +279,7 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
                   <span className="block leading-snug text-ink/75">
                     {line.hint ? (
                       <>
-                        <span className="font-semibold">Impostor:</span> {line.hint}
+                        <span className="font-semibold">{second}:</span> {line.hint}
                       </>
                     ) : (
                       "Impostor sem dica"

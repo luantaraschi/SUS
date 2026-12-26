@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { PackKind } from "./parsePack";
+import { PACK_KINDS, type PackKind } from "./parsePack";
 
 /** What is on the desk. Survives a reload and the trip to Google's sign-in. */
 export type PackDraft = { packId: Id<"customPacks"> | null; title: string; kind: PackKind; text: string };
@@ -11,21 +11,29 @@ const KEY = "sus.pack-draft.v1";
 const listeners = new Set<() => void>();
 let cache: PackDraft | null | undefined;
 
+/** Null for anything this version could not put back on the desk. */
+export function draftFrom(json: string | null): PackDraft | null {
+  try {
+    const stored = JSON.parse(json ?? "null") as Partial<PackDraft> | null;
+    if (typeof stored?.text !== "string" || typeof stored.title !== "string") return null;
+    return {
+      packId: typeof stored.packId === "string" ? stored.packId : null,
+      title: stored.title,
+      kind: PACK_KINDS.find((kind) => kind === stored.kind) ?? "word",
+      text: stored.text,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function read(): PackDraft | null {
   if (cache !== undefined) return cache;
-  cache = null;
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<PackDraft> | null;
-    if (stored && typeof stored.text === "string" && typeof stored.title === "string") {
-      cache = {
-        packId: typeof stored.packId === "string" ? stored.packId : null,
-        title: stored.title,
-        kind: stored.kind === "question" ? "question" : "word",
-        text: stored.text,
-      };
-    }
+    cache = draftFrom(localStorage.getItem(KEY));
   } catch {
-    // Private mode or broken JSON: start clean.
+    // Private mode: start clean.
+    cache = null;
   }
   return cache;
 }
