@@ -64,7 +64,7 @@ export function CallVote({ quiet = false, children }: { quiet?: boolean; childre
             onClick={() => {
               buzz(15);
               if (isHost) setChecking(true);
-              else void toggle({});
+              else void toggle({ seenAt: round.phaseStartedAt });
             }}
             className={cn("min-h-16 min-w-0 flex-1 whitespace-nowrap text-2xl", quiet && "flex-col gap-1.5 px-3 text-xl")}
           >
@@ -84,7 +84,7 @@ export function CallVote({ quiet = false, children }: { quiet?: boolean; childre
           description="A conversa acaba aqui e a urna abre para a mesa inteira."
           confirmLabel="Abrir a urna"
           cancelLabel="Ainda não"
-          onConfirm={() => void toggle({})}
+          onConfirm={() => void toggle({ seenAt: round.phaseStartedAt })}
         />
       ) : null}
     </div>

@@ -62,7 +62,7 @@ export function Voting() {
     setCasting(saved ? "change" : "first");
     // The paper goes in while the server answers. Refused, it comes back.
     const [ok] = await Promise.all([
-      vote({ targetId: target }),
+      vote({ targetId: target, seenAt: round.phaseStartedAt }),
       urn.current ? ballot.current?.cast(urn.current) : undefined,
     ]);
     setCasting(null);

@@ -367,3 +367,41 @@ describe("taps that arrive twice or late", () => {
     expect(await game.phase()).toBe("intro");
   });
 });
+
+describe("a tap delivered after its phase is over", () => {
+  const startOf = async (game: Game) => (await game.round()).phaseStartedAt;
+
+  test("neither calls the ballot nor votes in the runoff", async () => {
+    const game = await Game.open(FIVE, { modeId: "word", settings: { rounds: 1, laps: 1 } });
+    await game.start();
+    await game.waitFor("speaking");
+    const talk = await startOf(game);
+    await game.waitFor("discussion");
+    for (const name of FIVE) await game.t.mutation(api.game.match.toggleCallVote, { ...game.who(name), seenAt: talk });
+    expect(await game.phase()).toBe("discussion");
+    expect((await game.round()).callVoteIds).toEqual([]);
+
+    await game.t.mutation(api.game.match.toggleCallVote, { ...game.who("Ana"), seenAt: await startOf(game) });
+    expect(await game.phase()).toBe("voting");
+    const ballot = await startOf(game);
+    for (const [voter, target] of [["Ana", "Bia"], ["Caio", "Bia"], ["Bia", "Ana"], ["Duda", "Ana"]] as const) await game.vote(voter, target);
+    await game.waitFor("runoff");
+    const targetId = await game.id("Bia");
+    await game.t.mutation(api.game.match.vote, { ...game.who("Edu"), targetId, seenAt: ballot });
+    expect((await game.view("Edu")).my!.voteTargetId).toBeNull();
+    await game.t.mutation(api.game.match.vote, { ...game.who("Edu"), targetId, seenAt: await startOf(game) });
+    expect((await game.view("Edu")).my!.voteTargetId).toBe(targetId);
+  });
+
+  test("does not mark the next envelope as read", async () => {
+    const game = await Game.open(FIVE, { modeId: "word", settings: { rounds: 2, laps: 1 } });
+    await game.start();
+    await game.waitFor("results", 1_200_000);
+    const results = await startOf(game);
+    await game.waitFor("deal");
+    await game.t.mutation(api.game.match.ready, { ...game.who("Ana"), seenAt: results });
+    expect((await game.view("Ana")).my!.isReady).toBe(false);
+    await game.t.mutation(api.game.match.ready, { ...game.who("Ana"), seenAt: await startOf(game) });
+    expect((await game.view("Ana")).my!.isReady).toBe(true);
+  });
+});

@@ -45,6 +45,14 @@ async function requireTable(ctx: MutationCtx, caller: Caller): Promise<LiveTable
   return table;
 }
 
+/**
+ * Start of the phase the player was looking at. A tap delivered late must not
+ * count for whatever came next. Optional: older tabs do not send it.
+ */
+const phaseSeenAt = v.optional(v.number());
+const isStale = (table: LiveTable, seenAt: number | undefined) =>
+  seenAt !== undefined && seenAt !== table.round.phaseStartedAt;
+
 export const start = mutation({
   args: callerArgs,
   handler: async (ctx, args): Promise<null> => {
@@ -60,12 +68,12 @@ export const start = mutation({
 });
 
 export const ready = mutation({
-  args: callerArgs,
+  args: { ...callerArgs, seenAt: phaseSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await loadTable(ctx, caller.room);
     // A late or repeated tap is not worth an error.
-    if (!table || specOf(table).gate !== "ready") return null;
+    if (!table || specOf(table).gate !== "ready" || isStale(table, args.seenAt)) return null;
     requireEligible(table, caller.player._id);
     await record(ctx, table, caller.player._id, "ready", {});
     await maybeAdvance(ctx, caller.room._id);
@@ -213,12 +221,12 @@ export const sketch = mutation({
 });
 
 export const toggleCallVote = mutation({
-  args: callerArgs,
+  args: { ...callerArgs, seenAt: phaseSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await loadTable(ctx, caller.room);
     const target = table && ballotToCall(table);
-    if (!table || !target) return null;
+    if (!table || !target || isStale(table, args.seenAt)) return null;
     if (caller.isHost) {
       await openBallot(ctx, table, target);
     } else {
@@ -237,10 +245,11 @@ export const toggleCallVote = mutation({
 });
 
 export const vote = mutation({
-  args: { ...callerArgs, targetId: v.id("gamePlayers") },
+  args: { ...callerArgs, targetId: v.id("gamePlayers"), seenAt: phaseSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await requireTable(ctx, caller);
+    if (isStale(table, args.seenAt)) return null;
     await castVote(ctx, table, caller.player._id, args.targetId);
     await maybeAdvance(ctx, caller.room._id);
     return null;

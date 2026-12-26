@@ -63,7 +63,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
             animate={{ scale: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 460, damping: 19 }}
           >
-            <Button size="lg" className="w-full" pending={sending} onClick={() => void ready({})}>
+            <Button size="lg" className="w-full" pending={sending} onClick={() => void ready({ seenAt: round.phaseStartedAt })}>
               Já decorei
             </Button>
           </m.div>
