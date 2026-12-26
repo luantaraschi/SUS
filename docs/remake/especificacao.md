@@ -1,0 +1,71 @@
+# SUS: especificação do remake
+
+Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato entre servidor e tela.
+
+## Princípios
+1. **Um palco só.** `/room/[code]` cobre lobby, partida e pódio. O cenário e os bonecos nunca desmontam: entre as fases mudam luz, cortina e posição.
+2. **O segredo mora no servidor.** O cliente recebe só `GameView`, montado campo a campo por papel e fase. Nada de `...resto`. `sessionId` é credencial e nunca sai do servidor.
+3. **Nada trava.** Toda fase tem prazo no servidor, e toda ação, saída ou queda reavalia o avanço.
+4. **Modo é dado, não `if`.** Um modo novo é um arquivo em `convex/game/modes/` mais, se precisar, uma tela de fase no registro do cliente.
+5. **O suspense é de todos.** Vereditos e revelações seguem o relógio do servidor, então a mesa inteira vê junto.
+
+## Regras
+| | Palavra `word` | Pergunta `question` | Mestre `master` |
+|---|---|---|---|
+| Mínimo | 3 | 3 | 4 (mestre + 3) |
+| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta |
+| O impostor sabe? | sim | sim | só no veredito |
+| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results |
+
+- **Impostores:** teto pelos participantes reais, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor.
+- **Mestre:** definido antes do sorteio dos impostores. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
+- **Fala:** ordem sorteada, `laps` voltas, prazo por turno (0 = sem limite). Pista escrita opcional. Da tripulação o servidor recusa pista que contenha a palavra. Do impostor nunca recusa, porque a recusa entregaria a palavra. Ausente é pulado.
+- **Chamar votação:** em `speaking` e `discussion`. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
+- **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s.
+- **Empate:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
+- **Última chance** (Palavra): impostor pego tem 25 s para dizer a palavra. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
+- **Pontos:** voto em impostor +1 (sempre); impostor pego, +1 para cada tripulante; impostor não pego +3; roubo da palavra +2 ao impostor e a tripulação perde o +1 coletivo; mestre +1 quando ninguém passa de metade dos votos. O placar é a soma dos pontos por rodada, então recomeçar uma rodada não paga duas vezes.
+- **Rodada anulada (`void`):** todos os impostores saíram, ou sobrou menos gente que o mínimo. Sem pontos.
+- **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. Revanche zera o placar, mantém mesa e ajustes e soma vitórias da noite.
+- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches.
+
+## Prazos (ms)
+intro 3600 · writing 150000 (vencido: par oficial) · deal 40000 · answering 90000 · reveal 2600 + 2400 por resposta · runoff 20000 · verdict 1800 + 700 por voto + 2600 de suspense + 4200 de revelação · guess 25000 · results 45000, ou todos prontos.
+
+## API (Convex)
+Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa por um único `requirePlayer`. Erros são `ConvexError<string>` em português, prontos para a tela.
+
+- `game/api:view` query `{ code, sessionId }` → `GameView | null`
+- `game/api:peek` query `{ code }` → `{ code, status, hostName, modeId, playerCount, maxPlayers, joinable, reason } | null`
+- `game/api:serverTime` mutation → `number`
+- `game/lobby:create` `{ sessionId, name, avatarSeed, avatarImageUrl?, modeId? }` → `{ code }`
+- `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl? }` → `{ code, asSpectator }`
+- `game/lobby:leave`, `:kick { targetId }`, `:addBot`, `:removeBot { targetId }`, `:setMode { modeId }`, `:updateSettings { patch }`, `:setPack { ref }`, `:updateMe { name, avatarSeed, avatarImageUrl? }`
+- `game/match:start`, `:ready`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue? }`, `:toggleCallVote`, `:vote { targetId }`, `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip` (adianta qualquer fase), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/social:send { kind: "text" | "emoji" | "throw", text, targetId? }`, `:recent` query `{ code, sessionId }`, `:setTyping { typing }`, `:typing` query
+- `game/presence:beat { code, sessionId }` a cada 15 s, ausente após 40 s
+
+Tabelas novas: `gameRooms`, `gamePlayers`, `gameRounds`, `roundSeats` (papel e segredo por jogador e rodada), `submissions` (confirmação, resposta, pista, voto, palpite), `presence`, `stageEvents`, `typing`. As antigas ficam no schema, marcadas como legado, para a publicação não falhar com dados de produção.
+
+## Cliente
+```
+src/stage/     cenário, luz, cortina, bonecos, partículas, elenco (cast.ts)
+src/director/  fase → luz, trilha, efeito e locutor (cues.ts); serverNow()
+src/ui/        botões, cartões, campos, diálogos, chave, contador
+src/game/      GameProvider (uma consulta), registro de fases e telas
+src/app/       rotas finas
+```
+- Tela só usa `useGame()`. Nenhuma tela chama `useQuery` de partida por conta própria.
+- Movimento ocioso em CSS (`transform`, `opacity`). `motion` só para entrada, saída, layout e momentos-chave, sempre com `m` de `motion/react-m`.
+- Proibido: `backdrop-filter`, `filter: blur` animado, relógio em estado React fora do componente folha, texto sem acento, ícone buscado na rede.
+- Alvo de toque mínimo 44 px, campo com fonte de 16 px ou mais, foco visível, `aria-live` nas mudanças de fase, movimento reduzido respeitado.
+- Telas de 360x640 a 1920x1080 sem rolagem nos momentos-chave.
+
+## Momentos-chave
+1. **Abertura da rodada:** cortina fecha, placa com o número da rodada, cortina abre.
+2. **Papel:** envelope idêntico para todos. Segurar abre, soltar fecha. Mesmo gesto, tempo, som e vibração para tripulante e impostor. Só sob o dedo a luz fica verde.
+3. **Sua vez:** o boneco vai para o foco, os outros escurecem. Tomate e aplauso da plateia.
+4. **Voto:** luz de suspense, cédulas de papel, cada voto cai na urna sem dizer em quem.
+5. **Veredito:** cédulas abertas uma a uma. Silêncio. "Fulano era..." Todas as luzes caem. Verde sobe se era, âmbar volta se não era.
+6. **Última chance:** a mesa vê o impostor digitar letra por letra.
+7. **Pódio:** 3º, 2º, 1º, papel picado, prêmios, revanche.

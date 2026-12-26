@@ -16,6 +16,7 @@ import type * as debug from "../debug.js";
 import type * as defaultContent from "../defaultContent.js";
 import type * as defaultWordPacks from "../defaultWordPacks.js";
 import type * as feedback from "../feedback.js";
+import type * as game_types from "../game/types.js";
 import type * as history from "../history.js";
 import type * as http from "../http.js";
 import type * as lib_generateCode from "../lib/generateCode.js";
@@ -47,6 +48,7 @@ declare const fullApi: ApiFromModules<{
   defaultContent: typeof defaultContent;
   defaultWordPacks: typeof defaultWordPacks;
   feedback: typeof feedback;
+  "game/types": typeof game_types;
   history: typeof history;
   http: typeof http;
   "lib/generateCode": typeof lib_generateCode;
