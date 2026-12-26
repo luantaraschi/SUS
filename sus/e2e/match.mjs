@@ -3,10 +3,11 @@
  *
  *   npx convex dev      (terminal 1)
  *   npm run dev         (terminal 2)
- *   npm run e2e -- word 1        mode (word, question, master, draw), rounds
+ *   npm run e2e -- word 1        mode (word, question, master, draw, sister), rounds
  *
  * Besides reaching the podium, it reads what the server sends to the impostor's
- * browser: the secret must never be there before the reveal.
+ * browser: the secret must never be there before the reveal. In the sister mode
+ * nothing there may say who they are either, and the crew must not see the sister.
  * Uses the installed Chrome. BASE_URL and SHOTS (a folder) are optional.
  */
 import { mkdirSync } from "node:fs";
@@ -16,9 +17,15 @@ const [mode = "word", rounds = "1"] = process.argv.slice(2);
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
 const NAMES = ["Ana", "Bia", "Caio", "Duda"];
-const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho" }[mode];
+const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs" }[mode];
 /** In these the impostor must not know what the rest of the table was given. */
-const HAS_SECRET = mode === "word" || mode === "draw";
+const HAS_SECRET = mode === "word" || mode === "draw" || mode === "sister";
+/** No card says who the impostor is: everybody reads a word, and one of them differs. */
+const IS_UNAWARE = mode === "sister";
+/** Fits any word, so the server never turns it down. */
+const CLUE = "Isso tem história";
+/** Leaves the results: to the next round, or to the podium after the last one. */
+const ONWARD = /^Bora pr/;
 const DEADLINE = Date.now() + (60 + Number(rounds) * 110) * 1000;
 
 const problems = [];
@@ -59,6 +66,13 @@ const phaseOf = (page) =>
     .first()
     .textContent({ timeout: 300 })
     .catch(() => null);
+
+/** Every state of the match this browser was sent, in order. */
+const viewsOf = (player) =>
+  player.frames.flatMap((frame) => {
+    const changes = frame.startsWith("{") ? (JSON.parse(frame).modifications ?? []) : [];
+    return changes.map((change) => change.value).filter((value) => value?.round && value.my);
+  });
 
 let everybody = [];
 const shot = async (player, label) => {
@@ -112,7 +126,12 @@ async function act(player) {
   }
   await tap(page, "Já decorei", 150);
 
-  if (/pistas/i.test(phase)) await tap(page, "Falei!", 150);
+  if (/pistas/i.test(phase)) {
+    // One person writes it down, the others only say it.
+    const box = page.getByPlaceholder("Quer deixar por escrito?");
+    if (player.name === "Bia" && (await box.count()) && !(await box.inputValue({ timeout: 200 }))) await box.fill(CLUE, { timeout: 400 });
+    await tap(page, "Falei!", 150);
+  }
   if (/cilada/i.test(phase)) {
     const boxes = page.locator("main textarea");
     if ((await boxes.count()) >= 2 && !(await boxes.first().inputValue())) {
@@ -136,7 +155,9 @@ async function act(player) {
   }
   if (/votação|desempate/i.test(phase)) {
     const choice = page.getByRole("radio", { name: /^Votar em/ }).or(page.getByRole("button", { name: /^Votar em .*\./ }));
-    const target = player.name === "Ana" ? /^Votar em Bia/ : /^Votar em (Ana|Caio|Duda)/;
+    // Nobody knows who it is in the sister mode, but catching them is how the last chance gets checked.
+    const odd = IS_UNAWARE && !player.isImpostor && everybody.find((one) => one.isImpostor);
+    const target = odd ? new RegExp(`^Votar em ${odd.name}`) : player.name === "Ana" ? /^Votar em Bia/ : /^Votar em (Ana|Caio|Duda)/;
     if (!(await page.getByText("Tá na urna", { exact: false }).count())) {
       await choice.filter({ hasNotText: "zzz" }).and(page.getByLabel(target)).first().click({ timeout: 400 }).catch(() => undefined);
       await tap(page, /^Votar em [^.]+$/);
@@ -149,7 +170,22 @@ async function act(player) {
       await tap(page, /^É ess[ae]!$/);
     }
   }
-  if (/resultado/i.test(phase)) await tap(page, "Bora pra próxima", 150);
+  if (/resultado/i.test(phase)) {
+    // The button only comes up with the answer, so this is the moment to look at it.
+    const isUp = () => page.getByRole("button", { name: ONWARD }).click({ trial: true, timeout: 200 }).then(() => true, () => false);
+    if (SHOTS && !player.sawAnswer && (await isUp())) {
+      player.sawAnswer = true;
+      await page.waitForTimeout(1200);
+      await shot(player, "resposta");
+    }
+    await tap(page, ONWARD, 150);
+  }
+}
+
+/** Everything up to the frame that opens the results, where the secret becomes public. */
+function beforeResults({ frames }) {
+  const reveal = frames.findIndex((frame) => frame.includes('"phase":"results"'));
+  return frames.slice(0, reveal < 0 ? undefined : reveal).join("");
 }
 
 function checkSecrets(players) {
@@ -157,9 +193,7 @@ function checkSecrets(players) {
   const impostor = players.find((player) => player.isImpostor);
   if (!HAS_SECRET) return;
   if (!impostor || !crew.length) return problems.push("could not tell the impostor from the crew");
-  // Everything up to the frame that opens the results, where it becomes public.
-  const reveal = impostor.frames.findIndex((frame) => frame.includes('"phase":"results"'));
-  const before = impostor.frames.slice(0, reveal < 0 ? undefined : reveal).join("");
+  const before = beforeResults(impostor);
   const received = crew[0].frames.join("");
   // The secret is the line every crew envelope shares and the impostor's lacks.
   const lines = crew.map((player) => new Set(player.card.split("\n").map((line) => line.trim())));
@@ -170,6 +204,39 @@ function checkSecrets(players) {
   if (!shared.length) problems.push("could not find the secret in the envelopes");
   if (!shared.some((line) => received.includes(`"${line}"`))) problems.push("sanity: the crew never received the secret either");
   if (leaked.length) problems.push(`SECRET LEAKED: ${leaked}`);
+}
+
+/** Where nobody knows who they are: the word on the card is the only thing that may differ. */
+function checkUnaware(players) {
+  const impostor = players.find((player) => player.isImpostor);
+  if (!impostor) return;
+  const crew = players.filter((player) => player !== impostor);
+  for (const player of players) if (/\bSUS\b/.test(player.card)) problems.push(`${player.name}'s card gives the role away`);
+
+  const [table, sister] = [crew[0].word, impostor.word];
+  for (const player of players) {
+    const foreign = player === impostor ? table : sister;
+    if (beforeResults(player).includes(`"${foreign}"`)) problems.push(`SECRET LEAKED: ${player.name} received ${foreign}`);
+  }
+
+  // Up to the moment the table finds out, which is in the middle of the verdict.
+  const shapes = (player) => {
+    const views = viewsOf(player);
+    const reveal = views.findIndex(({ round }) => round.verdict?.isRevealed || /^(guess|results)$/.test(round.phase));
+    const before = reveal < 0 ? views : views.slice(0, reveal);
+    return new Set(
+      before.map(({ my, round }) =>
+        JSON.stringify([round.phase, my.role, my.secret?.kind ?? null, my.impostorIds, Object.keys(my).sort(), Object.keys(round).sort()]),
+      ),
+    );
+  };
+  const mine = shapes(impostor);
+  const theirs = new Set(crew.flatMap((player) => [...shapes(player)]));
+  const telling = [...mine].filter((shape) => !theirs.has(shape));
+  log("table:", table, "| sister:", sister, "| shapes before the reveal:", mine.size, "| only the impostor's:", telling.length);
+  if (!mine.size) problems.push("the impostor never received the match");
+  if (telling.length) problems.push(`the impostor could tell from: ${telling[0]}`);
+  if (!viewsOf(impostor).some(({ round }) => round.phase === "guess")) problems.push("the last chance never came");
 }
 
 try {
@@ -206,13 +273,20 @@ try {
     await Promise.all(players.map((player) => act(player).catch((error) => problems.push(`${player.name}: ${error.message.split("\n")[0]}`))));
     if (!known && players.every((player) => player.card)) {
       known = true;
-      for (const player of players) player.isImpostor = /SUS/.test(player.card.replace(/\n/g, " "));
+      for (const player of players) player.word = viewsOf(player).at(-1)?.my.secret?.text;
+      for (const player of players) {
+        player.isImpostor = IS_UNAWARE
+          ? players.every((other) => other === player || other.word !== player.word)
+          : /SUS/.test(player.card.replace(/\n/g, " "));
+        if (IS_UNAWARE && !player.card.includes(player.word)) problems.push(`${player.name}'s card does not show their word`);
+      }
       log("impostor:", players.filter((player) => player.isImpostor).map((player) => player.name));
     }
     // The first results tell everybody. What came before them must not have.
     if (!checked && /resultado/i.test((await phaseOf(host.page)) ?? "")) {
       checked = true;
       checkSecrets(players);
+      if (IS_UNAWARE) checkUnaware(players);
     }
     if (await host.page.getByRole("button", { name: /Revanche/ }).count()) break;
     await host.page.waitForTimeout(250);
@@ -223,6 +297,7 @@ try {
   await shot(guests[0], "podium");
   log("podium reached");
   if (HAS_SECRET && !checked) problems.push("the secret was never checked");
+  if (/^(word|sister)$/.test(mode)) for (const player of players) if (!player.frames.some((frame) => frame.includes(CLUE))) problems.push(`${player.name} never read the written clue`);
   if (mode === "draw") for (const player of players) if (!player.drew) problems.push(`${player.name} never drew`);
   const ids = await Promise.all(players.map(({ page }) => page.evaluate(() => localStorage.getItem("sus-session-id"))));
   players.forEach((player, index) => {
