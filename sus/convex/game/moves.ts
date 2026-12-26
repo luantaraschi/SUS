@@ -8,6 +8,7 @@ import { fail } from "./errors.js";
 import { currentSpeaker, nextTurn, specOf, type LiveTable } from "./machine.js";
 import type { Seat } from "./modes/definition.js";
 import { decodeInk } from "./ink.js";
+import { MODES } from "./modes/index.js";
 import { seatOf } from "./modes/shared.js";
 import { clueLeaksWord } from "./text.js";
 import type { PlayerId } from "./types.js";
@@ -94,14 +95,12 @@ export async function speak(
 ): Promise<void> {
   const seat = seatOf(table, playerId);
   if (!seat || currentSpeaker(table) !== playerId) fail("Ainda não é a sua vez.");
-  const { content } = table.round;
-  // Refusing an impostor's clue would tell them they had just found the word.
-  if (
-    clue &&
-    seat.role === "crew" &&
-    content &&
-    clueLeaksWord(clue, content.main, content.aliases)
-  ) {
+  // Held against the word on this person's own card. Refusing an impostor for
+  // the table's word would tell them they had just found it, and in the modes
+  // where they do not know, letting their own word pass would tell them too.
+  const { impostorIsUnaware } = MODES[table.round.modeId];
+  const aliases = impostorIsUnaware ? [] : (table.round.content?.aliases ?? []);
+  if (clue && seat.secret?.kind === "word" && clueLeaksWord(clue, seat.secret.text, aliases)) {
     fail("Essa pista entrega a palavra. Tente outra.");
   }
   await nextTurn(ctx, table, clue);

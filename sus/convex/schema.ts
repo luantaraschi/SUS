@@ -203,11 +203,11 @@ export default defineSchema({
   customPacks: defineTable({
     authorId: v.id("users"),
     title: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question")),
+    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair")),
     items: v.array(
       v.object({
         content: v.string(), // word or question
-        hint: v.string(),    // hint or impostorQuestion
+        hint: v.string(),    // hint, impostorQuestion or sister word
       })
     ),
     createdAt: v.number(),

@@ -3,6 +3,7 @@ import type { ModeDefinition } from "./definition.js";
 import { drawMode } from "./draw.js";
 import { masterMode } from "./master.js";
 import { questionMode } from "./question.js";
+import { sisterMode } from "./sister.js";
 import { wordMode } from "./word.js";
 
 /** Adding a mode: one file here, one line below, one id in types.ts. */
@@ -11,4 +12,5 @@ export const MODES: Record<ModeId, ModeDefinition> = {
   question: questionMode,
   master: masterMode,
   draw: drawMode,
+  sister: sisterMode,
 };

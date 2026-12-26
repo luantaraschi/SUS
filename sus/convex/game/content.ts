@@ -1,18 +1,26 @@
 import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
 import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
+import { DEFAULT_PAIR_PACKS } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { drawUnused } from "./core.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question" | "drawing";
+export type ContentKind = "word" | "question" | "drawing" | "pair";
 
 /** What a pack people wrote must hold to serve a kind: any word can be drawn. */
 export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] =>
-  kind === "question" ? "question" : "word";
+  kind === "drawing" ? "word" : kind;
 
-export type ContentItem = { main: string; alt: string | null; aliases: readonly string[] };
+export type ContentItem = {
+  main: string;
+  alt: string | null;
+  /** Other right guesses for `main`. */
+  aliases: readonly string[];
+  /** And for `alt`, in the kinds where either may be the one the table gets. */
+  altAliases?: readonly string[];
+};
 export type ContentPack = { key: string; title: string; icon: string; items: ContentItem[] };
 
 // Optional fields may or may not exist in the catalog; read them defensively.
@@ -33,6 +41,17 @@ const wordPack = (pack: { key: string; title: string; icon: string; items: WordS
 const CATALOG: Record<ContentKind, ContentPack[]> = {
   word: DEFAULT_WORD_PACKS.map(wordPack),
   drawing: DEFAULT_DRAWING_PACKS.map(wordPack),
+  pair: DEFAULT_PAIR_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map(({ a, b }) => ({
+      main: a.word,
+      alt: b.word,
+      aliases: a.aliases ?? [],
+      altAliases: b.aliases ?? [],
+    })),
+  })),
   question: DEFAULT_QUESTION_PACKS.map((pack) => ({
     key: pack.key,
     title: pack.title,
@@ -138,10 +157,10 @@ export async function drawContent(
       -USED_ITEMS_LIMIT
     ),
   });
-  return {
-    main: item.main,
-    alt: item.alt,
-    aliases: [...item.aliases],
-    category: room.pack.title,
-  };
+  const category = room.pack.title;
+  // Somebody who knows the pack must not know which sister belongs to the table.
+  if (kind === "pair" && item.alt && Math.random() < 0.5) {
+    return { main: item.alt, alt: item.main, aliases: [...(item.altAliases ?? [])], category };
+  }
+  return { main: item.main, alt: item.alt, aliases: [...item.aliases], category };
 }

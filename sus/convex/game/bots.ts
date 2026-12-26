@@ -48,14 +48,14 @@ function clueFor(table: LiveTable): string | null {
   const { content } = table.round;
   // Only when the impostor was given it too, and with the same odds for every
   // role: the hint must neither reach whoever was denied it nor clear a bot.
-  if (table.settings.hintLevel === "hint" && content?.alt && Math.random() < HINT_CLUE_CHANCE) {
-    const hint = content.alt.slice(0, LIMITS.clueLength);
+  const given = content && MODES[table.round.modeId].secretFor("impostor", content, table.settings);
+  if (content && given?.kind === "hint" && Math.random() < HINT_CLUE_CHANCE) {
+    const hint = given.text.slice(0, LIMITS.clueLength);
     const isSaid = table.submissions.some((entry) => entry.kind === "clue" && entry.text === hint);
     if (!isSaid && !clueLeaksWord(hint, content.main, content.aliases)) return hint;
   }
-  const safe = content
-    ? CLUES.filter((clue) => !clueLeaksWord(clue, content.main, content.aliases))
-    : CLUES;
+  const words = content ? [content.main, ...content.aliases, ...(given?.kind === "word" ? [given.text] : [])] : [];
+  const safe = CLUES.filter((clue) => !words.some((word) => clueLeaksWord(clue, word, [])));
   return fresh(safe, table.submissions, "clue");
 }
 

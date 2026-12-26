@@ -10,7 +10,7 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing";
+  content: "word" | "question" | "drawing" | "pair";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, or the paper. */
@@ -87,6 +87,19 @@ const BY_ID = {
     lines: { guess: "guessTheme", stolen: "stolenTheme" },
     cardFoot: "Desenhe sem entregar.",
     susFoot: { hinted: "Isso é só uma dica. Risque com convicção.", blind: "Olhe os traços e finja que sabe." },
+  },
+  sister: {
+    id: "sister",
+    name: "Irmãs",
+    pitch: "Todo mundo recebe a mesma palavra. Menos um, que recebeu a irmã dela e nem sabe.",
+    art: "/art/props/modo-irmas.webp",
+    content: "pair",
+    settings: ["rounds", "impostors", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "clues",
+    turnLabel: "Cada fala",
+    secret: { the: "a palavra", one: "par", many: "pares", that: "essa" },
+    cardFoot: "Alguém recebeu a irmã dela. Vai que é você.",
+    susFoot: { hinted: "A mesa recebeu a irmã desta." },
   },
 } satisfies Record<ModeId, ModeInfo>;
 
