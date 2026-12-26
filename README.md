@@ -33,6 +33,8 @@ dry before anyone can draw the whole thing. The impostor has no idea what the
 picture is and has to add to it anyway. A caught impostor can still steal the
 round by naming the theme.
 
+![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
+
 A match has 1 to 10 rounds and ends on a podium with awards and a rematch.
 
 ## Architecture
