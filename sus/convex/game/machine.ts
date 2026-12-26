@@ -31,14 +31,20 @@ import {
   whoLeft,
 } from "./roster.js";
 import { seatRound, whyNotReady } from "./seating.js";
-import type { PhaseId, PlayerId } from "./types.js";
+import type { PhaseId, PlayerId, RoomSettings } from "./types.js";
 
+export const DEFAULT_DRAW_LAPS = 2;
 /** Hidden deadline for turns the host left without a clock. */
 const NO_CLOCK_SAFETY_MS = 5 * 60 * 1000;
 /** Worst case is every seat absent for every lap, so this is generous. */
-const MAX_STEPS = 100;
+const MAX_STEPS = 120;
 
 export type LiveTable = Table & { room: RoomDoc };
+
+/** Rooms saved before a setting existed play with its default. */
+export function settingsOf(room: RoomDoc): RoomSettings {
+  return { ...room.settings, drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS };
+}
 
 export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable | null> {
   if (room.status !== "playing" || !room.currentRoundId) return null;
@@ -57,7 +63,7 @@ export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable
   const people = await Promise.all(seats.map((seat) => ctx.db.get("gamePlayers", seat.playerId)));
   return {
     room,
-    settings: room.settings,
+    settings: settingsOf(room),
     round,
     submissions,
     seats: seats.map((seat, index) => {
@@ -186,27 +192,64 @@ async function leavePhase(ctx: MutationCtx, table: LiveTable): Promise<void> {
   else await enterPhase(ctx, table, next);
 }
 
-/** Closes the current turn (null = said nothing) and hands over to the next. */
+/** The stroke on the pen of whoever has the turn. Older ones no longer match. */
+export async function currentSketch(
+  ctx: QueryCtx,
+  round: Doc<"gameRounds">
+): Promise<Doc<"sketches"> | null> {
+  const sketch = await ctx.db
+    .query("sketches")
+    .withIndex("by_room", (q) => q.eq("roomId", round.roomId))
+    .first();
+  const isCurrent =
+    sketch?.roundId === round._id && sketch.phaseSeq === round.phaseSeq && sketch.step === round.step;
+  return isCurrent ? sketch : null;
+}
+
+async function openSketch(ctx: QueryCtx, table: Table): Promise<string | null> {
+  if (specOf(table).turns !== "stroke") return null;
+  return (await currentSketch(ctx, table.round))?.ink || null;
+}
+
+/** The turn ended without its owner handing anything in. */
+async function closeTurn(ctx: MutationCtx, table: LiveTable): Promise<void> {
+  await nextTurn(ctx, table, await openSketch(ctx, table));
+}
+
+async function leaveOnTable(ctx: MutationCtx, table: LiveTable, playerId: PlayerId, text: string | null) {
+  const { round } = table;
+  await ctx.db.insert("submissions", {
+    roomId: table.room._id,
+    roundId: round._id,
+    playerId,
+    kind: specOf(table).turns ?? "clue",
+    phase: round.phase,
+    phaseSeq: round.phaseSeq,
+    text,
+    lap: round.speaking?.lap,
+  });
+}
+
+/** The table cut the talk short. A stroke it was watching stays on the paper. */
+export async function openBallot(ctx: MutationCtx, table: LiveTable, ballot: PhaseId): Promise<void> {
+  const speakerId = currentSpeaker(table);
+  const sketch = speakerId && (await openSketch(ctx, table));
+  if (sketch) await leaveOnTable(ctx, table, speakerId, sketch);
+  await enterPhase(ctx, table, ballot);
+}
+
+/** Closes the current turn (null = left nothing) and hands over to the next. */
 export async function nextTurn(
   ctx: MutationCtx,
   table: LiveTable,
-  clue: string | null
+  text: string | null
 ): Promise<void> {
   const { round } = table;
   const speaking = round.speaking;
   const speakerId = currentSpeaker(table);
   if (!speaking || !speakerId) return await leavePhase(ctx, table);
 
-  await ctx.db.insert("submissions", {
-    roomId: table.room._id,
-    roundId: round._id,
-    playerId: speakerId,
-    kind: "clue",
-    phase: round.phase,
-    phaseSeq: round.phaseSeq,
-    text: clue,
-    lap: speaking.lap,
-  });
+  await leaveOnTable(ctx, table, speakerId, text);
 
   const wraps = speaking.index + 1 >= speaking.order.length;
   if (wraps && speaking.lap >= speaking.laps) return await leavePhase(ctx, table);
@@ -235,7 +278,7 @@ export async function nextTurn(
 
 /** What the clock does when it runs out, and what the host does when impatient. */
 export async function forceAdvance(ctx: MutationCtx, table: LiveTable): Promise<void> {
-  if (specOf(table).turns) await nextTurn(ctx, table, null);
+  if (specOf(table).turns) await closeTurn(ctx, table);
   else await leavePhase(ctx, table);
 }
 
@@ -325,6 +368,12 @@ async function maybeRematch(ctx: MutationCtx, room: RoomDoc): Promise<void> {
 
 // ------------------------------------------------------------------- advance
 
+/** The ballot the table may call right now, if any. */
+export function ballotToCall(table: Table): PhaseId | null {
+  const { callVoteTo, callVoteOpen } = specOf(table);
+  return callVoteTo && (callVoteOpen?.(table) ?? true) ? callVoteTo : null;
+}
+
 /** Humans who may ask for the ballot, and how many of them it takes. */
 export function callVoteProgress(table: Table) {
   const voters = table.seats
@@ -406,17 +455,18 @@ async function advanceOnce(ctx: MutationCtx, table: LiveTable): Promise<boolean>
     await enterPhase(ctx, voided, "results");
     return true;
   }
-  if (spec.callVoteTo) {
+  const ballot = ballotToCall(table);
+  if (ballot) {
     const { byIds, needed } = callVoteProgress(table);
     if (byIds.length >= needed) {
-      await enterPhase(ctx, table, spec.callVoteTo);
+      await openBallot(ctx, table, ballot);
       return true;
     }
   }
   if (spec.turns) {
     const speaker = seatOf(table, currentSpeaker(table));
     if (speaker && !isAbsent(speaker)) return false;
-    await nextTurn(ctx, table, null);
+    await closeTurn(ctx, table);
     return true;
   }
   if (!isGateComplete(table)) {

@@ -18,16 +18,18 @@ const SignInSheet = dynamic(() => import("./SignInSheet").then((mod) => mod.Sign
 
 const ENOUGH = 10;
 
-const COPY: Record<PackKind, { one: string; many: string; hint: string; placeholder: string }> = {
+const COPY: Record<PackKind, { one: string; many: string; modes: string; hint: string; placeholder: string }> = {
   word: {
     one: "palavra",
     many: "palavras",
+    modes: "Serve no modo Palavra e no modo Desenho.",
     hint: "Uma por linha. A dica do impostor vem depois de dois pontos e é opcional.",
     placeholder: "Feijoada: pede uma soneca depois\nTia do zap: figurinha às seis da manhã\nFusca",
   },
   question: {
     one: "par",
     many: "pares",
+    modes: "Serve no modo Pergunta.",
     hint: "Um par por linha: a pergunta da mesa e, logo depois, a do impostor.",
     placeholder:
       "Que comida lembra a casa da sua avó? Que comida você faria para impressionar?\nQuantos cafés você toma por dia? Quantos alarmes você põe para acordar?",
@@ -132,15 +134,20 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
   return (
     <div ref={desk} className="lg:grid lg:grid-cols-2 lg:gap-12">
       <div className="flex flex-col gap-5">
-        <Segmented
-          label="Tipo de pacote"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: "word", label: "Palavras" },
-            { value: "question", label: "Pares de perguntas" },
-          ]}
-        />
+        <div>
+          <Segmented
+            label="Tipo de pacote"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "word", label: "Palavras" },
+              { value: "question", label: "Pares de perguntas" },
+            ]}
+          />
+          <p aria-live="polite" className="mt-2 text-base text-sand">
+            {copy.modes}
+          </p>
+        </div>
         <TextField
           label="Nome do pacote"
           name="titulo"
@@ -167,7 +174,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
           }}
           hint={copy.hint}
           error={problem?.field === "text" ? problem.text : null}
-          className="h-[38dvh] min-h-52 lg:h-[33dvh]"
+          className="h-[38dvh] min-h-52 lg:h-[29dvh]"
         />
       </div>
 

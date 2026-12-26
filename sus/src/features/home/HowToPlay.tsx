@@ -1,18 +1,24 @@
 "use client";
 
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { encodeInk, INK, type Point } from "../../../convex/game/ink";
+import type { PlayerId, Stroke } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
+import { Paper, PEN_WIDTH } from "@/game/drawing/Paper";
+import { inkPath, tidyInk } from "@/game/drawing/path";
+import { penOf } from "@/game/drawing/pens";
+import { pull, toGrid, type OpenStroke } from "@/game/drawing/stroke";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, type CastId } from "@/stage";
 import { Button, Sheet } from "@/ui";
 
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
-/** Four little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master];
-const TITLES = ["Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre"];
+/** Five little scenes that teach by being played. One idea each. */
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing];
+const TITLES = ["Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho"];
 
 export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [at, setAt] = useState(0);
@@ -39,7 +45,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
       wide
       className="px-0 py-0"
       footer={
-        <nav aria-label="Cenas" className="flex items-center justify-between gap-4">
+        <nav aria-label="Cenas" className="flex items-center justify-between gap-1">
           <div className="-ml-3 flex">
             {TITLES.map((title, i) => (
               <button
@@ -62,8 +68,8 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
               </button>
             ))}
           </div>
-          <Button tone={isLast ? "tomato" : "tungsten"} onClick={() => (isLast ? onOpenChange(false) : go(at + 1))}>
-            {isLast ? "Bora jogar" : "Próxima"}
+          <Button className="px-4 sm:px-6" tone={isLast ? "tomato" : "tungsten"} onClick={() => (isLast ? onOpenChange(false) : go(at + 1))}>
+            {isLast ? "Bora!" : "Próxima"}
           </Button>
         </nav>
       }
@@ -385,6 +391,128 @@ function Master() {
           <Tag className="left-[72%] bg-sus">SUS</Tag>
         </Counter>
       </button>
+    </Frame>
+  );
+}
+
+/* 5. Drawing mode: one stroke each, and one of them makes no sense. -------- */
+
+const [WALLS, YOU, PIGEON] = ["caramelo", "you", "pombo"] as PlayerId[];
+const PENS = [WALLS, YOU, PIGEON];
+const HOUSE: Point[] = [[300, 500], [300, 850], [512, 850], [724, 850], [724, 500]];
+/** For whoever taps, or has no pointer to draw with. */
+const ROOF: Point[] = [[220, 520], [512, 210], [804, 520]];
+/** A pig's tail, curling out of the wall. */
+const TAIL = inkPath(
+  Array.from({ length: 25 }, (_, step): Point => {
+    const turn = (step / 24) * Math.PI * 2.6;
+    return [728 + step * 6 + 58 * Math.sin(turn), 800 - step * 8 + 58 * (Math.cos(turn) - 1)];
+  }),
+);
+/** Shorter than this was a tap, not a stroke. */
+const A_STROKE = 60;
+
+function Drawing() {
+  const calm = useReducedMotion();
+  const [points, setPoints] = useState<Point[]>([]);
+  const [turn, setTurn] = useState<"mine" | "pigeon" | "over">("mine");
+  const pen = useRef<OpenStroke | null>(null);
+  const isPigeonsTurn = turn === "pigeon";
+
+  const strokes = useMemo<Stroke[]>(() => {
+    const house = { playerId: WALLS, ink: encodeInk(HOUSE), lap: 1 };
+    return turn === "mine" ? [house] : [house, { playerId: YOU, ink: encodeInk(tidyInk(points)), lap: 1 }];
+  }, [points, turn]);
+
+  const drawTo = (event: PointerEvent<HTMLElement>) => {
+    if (!pen.current) return;
+    pull(pen.current, toGrid(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
+    setPoints([...pen.current.points]);
+  };
+  const handIn = (stroke: Point[]) => {
+    playSfx("ready");
+    buzz(14);
+    setPoints(stroke);
+    setTurn("pigeon");
+  };
+
+  return (
+    <Frame
+      title="Modo Desenho"
+      line={
+        turn === "mine"
+          ? "O tema é casa, e falta o telhado. Faça um traço no papel."
+          : isPigeonsTurn
+            ? "Boa! Um traço por vez. Agora é o pombo."
+            : "Rabo? Numa casa? Quem não sabe o tema desenha no chute."
+      }
+    >
+      {turn === "over" ? <GreenGlow /> : null}
+      <button
+        type="button"
+        aria-label={turn === "mine" ? "Desenhar o telhado" : "Desenhar outra vez"}
+        aria-disabled={isPigeonsTurn}
+        onPointerDown={(event) => {
+          if (isPigeonsTurn) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          pen.current = { points: [], used: 0 };
+          setTurn("mine");
+          drawTo(event);
+        }}
+        onPointerMove={drawTo}
+        onPointerCancel={() => {
+          pen.current = null;
+          setPoints([]);
+        }}
+        onPointerUp={() => {
+          const drawn = pen.current;
+          pen.current = null;
+          if (drawn && drawn.used > A_STROKE) handIn(drawn.points);
+        }}
+        // Only a tap or the keyboard gets here with the turn still open.
+        onClick={() => {
+          if (!isPigeonsTurn) handIn(ROOF);
+        }}
+        className="absolute left-1/2 top-3 block aspect-square h-[calc(100%-3.75rem)] -translate-x-1/2 cursor-crosshair touch-none select-none rounded-paper"
+      >
+        <Paper strokes={strokes} palette={PENS} label="Uma casa sendo desenhada" className="size-full">
+          <svg aria-hidden viewBox={`0 0 ${INK.grid} ${INK.grid}`} className="absolute inset-0 size-full">
+            <g fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth={PEN_WIDTH}>
+              {turn === "mine" ? <path d={inkPath(points)} stroke={penOf(PENS, YOU)} /> : null}
+              {turn !== "mine" ? (
+                <m.path
+                  d={TAIL}
+                  stroke={penOf(PENS, PIGEON)}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={
+                    calm
+                      ? { duration: 0, delay: 0.7 }
+                      : { pathLength: { delay: 0.75, duration: 0.9, ease: "easeInOut" }, opacity: { delay: 0.75, duration: 0.01 } }
+                  }
+                  onAnimationComplete={() => {
+                    playSfx("guessRight");
+                    buzz([20, 40, 60]);
+                    setTurn("over");
+                  }}
+                />
+              ) : null}
+            </g>
+          </svg>
+        </Paper>
+      </button>
+      <span className="pointer-events-none absolute bottom-9 left-0 block w-[28%] max-w-44 lg:max-w-56">
+        <Puppet seed="caramelo" eager sizes="(min-width: 64rem) 224px, 176px" />
+      </span>
+      <m.span
+        className="pointer-events-none absolute bottom-9 right-0 block w-[28%] max-w-44 lg:max-w-56"
+        initial={false}
+        animate={{ x: isPigeonsTurn ? "-10%" : "0%", rotate: isPigeonsTurn ? -7 : 0 }}
+        transition={POP}
+      >
+        <Puppet seed="pombo" pose={turn === "over" ? "flagra" : "base"} eager sizes="(min-width: 64rem) 224px, 176px" />
+      </m.span>
+      <Counter />
     </Frame>
   );
 }

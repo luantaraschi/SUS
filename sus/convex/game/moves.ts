@@ -7,6 +7,7 @@ import type { Doc } from "../_generated/dataModel.js";
 import { fail } from "./errors.js";
 import { currentSpeaker, nextTurn, specOf, type LiveTable } from "./machine.js";
 import type { Seat } from "./modes/definition.js";
+import { decodeInk } from "./ink.js";
 import { seatOf } from "./modes/shared.js";
 import { clueLeaksWord } from "./text.js";
 import type { PlayerId } from "./types.js";
@@ -104,6 +105,18 @@ export async function speak(
     fail("Essa pista entrega a palavra. Tente outra.");
   }
   await nextTurn(ctx, table, clue);
+}
+
+export async function drawStroke(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  ink: string
+): Promise<void> {
+  if (currentSpeaker(table) !== playerId) fail("Ainda não é a sua vez.");
+  if (!ink) fail("Faça um traço antes de passar a vez.");
+  if (!decodeInk(ink)) fail("Esse traço não valeu. Desenhe de novo.");
+  await nextTurn(ctx, table, ink);
 }
 
 export async function tryGuess(

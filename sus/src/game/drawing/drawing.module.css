@@ -1,0 +1,188 @@
+/* The easel. On phones: who draws, the sheet, the crayons, the buttons, one over
+   the other. Lying down or on a desktop: the sheet in the middle, full height. */
+.easel {
+  height: 100%;
+  container-type: size;
+}
+.frame {
+  --head: 2.9rem;
+  --tray: 3rem;
+  --slot: 4rem;
+  --gap: 0.6rem;
+  --side: min(100cqw - 1.25rem, 100cqh - var(--head) - var(--tray) - var(--slot) - 3 * var(--gap) - 0.5rem);
+  height: 100%;
+  display: grid;
+  justify-content: center;
+  row-gap: var(--gap);
+  padding-bottom: 0.5rem;
+  grid-template:
+    "head" minmax(var(--head), 1fr)
+    "sheet" var(--side)
+    "tray" var(--tray)
+    "slot" var(--slot) / min(100cqw - 1.25rem, 38rem);
+}
+.head {
+  grid-area: head;
+  container: head / size;
+}
+.sheet {
+  grid-area: sheet;
+  width: var(--side);
+  height: var(--side);
+  justify-self: center;
+}
+.tray {
+  grid-area: tray;
+  min-width: 0;
+}
+.slot {
+  grid-area: slot;
+  min-width: 0;
+}
+
+.stand {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.actor {
+  width: min(100cqh, 40cqw);
+  flex-shrink: 0;
+}
+.plate {
+  min-width: 0;
+  flex: 1;
+  align-self: center;
+}
+/* Room for one line only: name and what they are doing, side by side. */
+@container head (max-height: 6.4rem) {
+  .plate {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0.9rem;
+    min-height: 2.75rem;
+    align-self: flex-end;
+  }
+  .plate h2 {
+    font-size: 1.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+    max-width: 56%;
+  }
+  .plate p {
+    font-size: 1rem;
+    line-height: 1.05;
+    flex: 1;
+    min-width: 0;
+  }
+  .plate .extra {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) {
+  .frame {
+    --head: 7rem;
+  }
+}
+
+@media (min-width: 64rem), (max-height: 30rem) and (min-width: 36rem) {
+  .frame {
+    --side: min(100cqh - 1.4rem, 46cqw);
+    column-gap: clamp(1rem, 3cqw, 3rem);
+    padding-inline: clamp(0.75rem, 2cqw, 2.5rem);
+    grid-template:
+      "head sheet tray" minmax(0, 1fr)
+      "head sheet slot" auto / minmax(0, 24rem) var(--side) minmax(0, 24rem);
+  }
+  .sheet {
+    align-self: end;
+  }
+  .stand {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0;
+  }
+  .actor {
+    width: min(92cqw, 100cqh - 8rem);
+  }
+  .plate {
+    flex: none;
+    width: 100%;
+    align-self: auto;
+    margin-top: -0.9rem;
+  }
+}
+
+/* ------------------------------------------------------------- crayon */
+.grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max(24%, 5.5rem);
+  transform-origin: 0 50%;
+  transform: translateY(-50%) rotate(-52deg);
+  filter: drop-shadow(0.5rem 0.35rem 0.18rem rgb(60 30 10 / 0.35));
+  transition: transform 0.22s var(--ease-pop);
+}
+.hand[data-grip="rest"] {
+  transition: transform 0.3s var(--ease-stage);
+}
+.hand[data-grip="rest"] .grip {
+  animation: crayon-wait 1.5s ease-in-out infinite;
+}
+.hand[data-grip="up"] .grip {
+  /* Out of the way, so people can look at what it did. */
+  opacity: 0;
+  transform: translate(9%, -130%) rotate(-40deg);
+  transition:
+    transform 0.22s var(--ease-pop),
+    opacity 0.3s 0.35s ease-out;
+}
+.hand[data-grip="dry"] .grip {
+  animation: crayon-dry 1.5s var(--ease-stage) both;
+}
+@keyframes crayon-wait {
+  0%,
+  100% {
+    transform: translateY(-50%) rotate(-52deg);
+  }
+  50% {
+    transform: translate(5%, -110%) rotate(-46deg);
+  }
+}
+/* Nothing left to give: it skids, kicks back and lies down. */
+@keyframes crayon-dry {
+  0% {
+    transform: translateY(-50%) rotate(-52deg);
+  }
+  12% {
+    transform: translate(4%, -190%) rotate(-78deg);
+  }
+  28% {
+    transform: translate(2%, 10%) rotate(6deg);
+  }
+  37% {
+    transform: translate(2%, -30%) rotate(-5deg);
+  }
+  47%,
+  78% {
+    transform: translate(2%, 10%) rotate(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(2%, 10%) rotate(3deg);
+    opacity: 0;
+  }
+}
+
+/* The lip of the tray: the gold rail of the same counter the troupe leans on. */
+.rail {
+  background: url("/art/stage/bancada.webp") 0 0 / auto 4.6rem repeat-x;
+  box-shadow: 0 0.25rem 0.5rem rgb(10 4 6 / 0.5);
+}

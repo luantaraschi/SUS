@@ -4,11 +4,12 @@ import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import css from "./lobby.module.css";
 import { plural } from "./format";
+import type { ModeInfo } from "../modes";
 
 /** The whole match on one paper ticket. Phones only: the desk is on tap. */
 export function Ticket({
   packTitle,
-  packNoun,
+  secret,
   packCount,
   lines,
   canEdit,
@@ -17,7 +18,7 @@ export function Ticket({
   className,
 }: {
   packTitle: string | null;
-  packNoun: string;
+  secret: ModeInfo["secret"];
   packCount: number;
   lines: [string, string];
   canEdit: boolean;
@@ -31,7 +32,7 @@ export function Ticket({
       <span key={packTitle} className={cn("display truncate text-xl", css.caption)}>
         {packTitle ?? " "}
       </span>
-      <span className="truncate text-base leading-tight text-ink/75">{packTitle ? plural(packCount, packNoun, `${packNoun}s`) : " "}</span>
+      <span className="truncate text-base leading-tight text-ink/75">{packTitle ? plural(packCount, secret.one, secret.many) : " "}</span>
     </>
   );
   return (

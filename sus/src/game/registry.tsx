@@ -3,6 +3,7 @@ import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
 import { Answering } from "./phases/Answering";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
+import { Drawing } from "./phases/Drawing";
 import { Guess } from "./phases/Guess";
 import { Intro } from "./phases/Intro";
 import { Results } from "./phases/Results";
@@ -23,6 +24,8 @@ export type PhaseDef = {
   cast: "ledge" | "screen";
   /** Puppets the phase borrows from the ledge, e.g. whoever is speaking. */
   borrows?: (round: RoundView) => PlayerId[];
+  /** The screen needs the height and already says the names: on a phone the ledge keeps to one line of heads. */
+  slim?: (round: RoundView) => boolean;
   /** Hide the bar for the moments that own the whole frame. */
   bare?: boolean;
 };
@@ -42,9 +45,16 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
     cast: "ledge",
     borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
   },
+  drawing: {
+    title: "Um traço cada",
+    Screen: Drawing,
+    cast: "ledge",
+    slim: () => true,
+    borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
+  },
   answering: { title: "Responda", Screen: Answering, cast: "ledge" },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
-  discussion: { title: "Debate", Screen: Discussion, cast: "ledge" },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: ({ drawing }) => drawing !== null },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
   runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
   verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },

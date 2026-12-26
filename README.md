@@ -27,6 +27,14 @@ impostor, whose question is close enough to make the answer plausible.
 **Mestre (master).** One player writes both questions. The impostor doesn't know
 they are the impostor and finds out with everybody else.
 
+**Desenho (draw).** The table shares one sheet of paper and one theme. Each
+person adds a single stroke per turn, live on every screen, and the crayon runs
+dry before anyone can draw the whole thing. The impostor has no idea what the
+picture is and has to add to it anyway. A caught impostor can still steal the
+round by naming the theme.
+
+![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
+
 A match has 1 to 10 rounds and ends on a podium with awards and a rematch.
 
 ## Architecture
@@ -71,6 +79,8 @@ these has a test:
 - In master mode the impostor's own view says `crew`, and the real question is
   withheld from them during the debate, since comparing the two would give
   the game away.
+- Any well-formed stroke is accepted, however odd. The live one travels in a
+  query of its own, which says who is drawing and nothing about their role.
 
 ### Nothing gets stuck
 
@@ -89,7 +99,7 @@ through the verdict lands on the same beat as the rest of the table.
 
 The engine reads a `ModeDefinition` and never compares mode ids. A
 [test](sus/convex/game/__tests__/fourthMode.test.ts) registers an invented
-fourth mode and plays it to the podium without touching the engine. The steps for
+mode and plays it to the podium without touching the engine. The steps for
 a real one are in [`docs/remake/novo-modo.md`](docs/remake/novo-modo.md)
 (Portuguese).
 
@@ -125,14 +135,14 @@ auth variables listed in [`sus/DEPLOYMENT.md`](sus/DEPLOYMENT.md).
 npm run typecheck
 npm run lint
 npm test                 # engine, view, content and client logic
-npm run e2e -- word 1    # mode and number of rounds
+npm run e2e -- word 1    # word, question, master or draw, and the number of rounds
 ```
 
 The engine tests cover whole matches, people leaving at every phase and
 hostile clients. The end-to-end script opens four Chrome windows and plays a
-match against the dev server. In word mode it also reads what the impostor's
-browser received and fails if the word is there before voting opens. There
-is no CI workflow.
+match against the dev server. In word and draw modes it also reads what the
+impostor's browser received and fails if the secret is there before the results.
+There is no CI workflow.
 
 ## Known limitations
 

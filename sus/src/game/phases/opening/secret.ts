@@ -1,5 +1,5 @@
 import type { ModeId, MyRoundView } from "../../../../convex/game/types";
-import { modeInfo } from "@/game/modes";
+import { capitalize, modeInfo } from "../../modes";
 
 export type SecretCopy = {
   lead: string;
@@ -14,6 +14,7 @@ export type SecretCopy = {
 export function secretCopy(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => string): SecretCopy | null {
   const text = my.secret?.text ?? "";
   const isQuestion = my.secret?.kind === "question";
+  const { cardFoot, susFoot, secret } = modeInfo(modeId);
 
   if (my.role === "master") {
     if (!my.impostorIds?.length) return null;
@@ -21,21 +22,10 @@ export function secretCopy(my: MyRoundView, modeId: ModeId, nameOf: (id: string)
     return { lead: `SUS: ${names}`, text: text || "Só você sabe", foot: "Bico calado.", isSus: true, isQuestion };
   }
   if (my.role === "impostor") {
-    if (isQuestion) {
-      return { lead: "Você é o SUS", text, foot: "A mesa recebeu outra, bem parecida.", isSus: true, isQuestion };
-    }
-    return text
-      ? { lead: "Você é o SUS", text, foot: "Isso é só uma dica. Finja que sabe.", isSus: true, isQuestion }
-      : { lead: "Você é o SUS", text: "Sem dica", foot: "Ouça bem e finja que sabe.", isSus: true, isQuestion };
+    const foot = text ? susFoot.hinted : (susFoot.blind ?? "");
+    return { lead: "Você é o SUS", text: text || "Sem dica", foot, isSus: true, isQuestion };
   }
   if (my.role !== "crew" || !text) return null;
-  const foot = modeInfo(modeId).cardFoot;
-  if (!isQuestion) return { lead: "A palavra é", text, foot, isSus: false, isQuestion };
-  return {
-    lead: "Sua pergunta",
-    text,
-    foot,
-    isSus: false,
-    isQuestion,
-  };
+  const lead = isQuestion ? "Sua pergunta" : `${capitalize(secret.the)} é`;
+  return { lead, text, foot: cardFoot, isSus: false, isQuestion };
 }

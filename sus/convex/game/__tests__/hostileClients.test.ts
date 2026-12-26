@@ -278,14 +278,15 @@ describe("acting out of turn", () => {
     word: ["intro", "deal", "speaking", "discussion", "voting"],
     question: ["intro", "deal", "answering", "reveal", "discussion", "voting"],
     master: ["intro", "writing", "answering", "reveal", "discussion", "voting"],
+    draw: ["intro", "deal", "drawing", "discussion", "voting"],
   } as const;
 
-  test.each(["word", "question", "master"] as const)("%s: every move in the wrong phase", async (modeId) => {
-    const game = await Game.open(FIVE, { modeId });
+  test.each(["word", "question", "master", "draw"] as const)("%s: every move in the wrong phase", async (modeId) => {
+    const game = await Game.open(FIVE, { modeId, settings: { drawLaps: 1, turnTime: 20 } });
     await game.start();
     const target = await game.id("Caio");
     for (const phase of spec[modeId]) {
-      await game.waitFor(phase);
+      await game.waitFor(phase, 900_000);
       const { master } = await game.namesByRole();
       const actor = ["Bia", "Duda"].find((name) => name !== master)!;
       const who = game.who(actor);
@@ -303,7 +304,8 @@ describe("acting out of turn", () => {
         game.t.mutation(api.game.match.writeQuestions, { ...who, main: "a", impostor: "b" })
       );
       await game.t.mutation(api.game.match.guessDraft, { ...who, text: "x" });
-      if (phase !== "speaking") await game.pass(actor, "x");
+      if (phase !== "speaking" && phase !== "drawing") await game.pass(actor, "x");
+      if (phase !== "drawing") await game.t.mutation(api.game.match.sketch, { ...who, ink: "AAAA" });
       expect(await game.round()).toEqual(before);
     }
   });

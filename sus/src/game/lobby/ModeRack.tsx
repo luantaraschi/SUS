@@ -2,6 +2,7 @@
 
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { ModeId } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
@@ -9,8 +10,9 @@ import css from "./lobby.module.css";
 import { MODES, type ModeInfo } from "../modes";
 
 /**
- * The three shows, hanging from the flies. The one that is on comes down into
- * the light; everybody at the table sees the change, only the host can make it.
+ * The shows, hanging from the flies. The one that is on comes down into the
+ * light; everybody at the table sees the change, only the host can make it.
+ * When they do not all fit, the rail slides to keep that one in the middle.
  */
 export function ModeRack({
   mode,
@@ -23,40 +25,55 @@ export function ModeRack({
   onChange: (id: ModeId) => void;
   className?: string;
 }) {
-  const list = "flex min-h-0 w-full flex-1 items-stretch justify-center";
+  const rail = useRef<HTMLDivElement>(null);
+  const settled = useRef(false);
+  useLayoutEffect(() => {
+    const track = rail.current;
+    const on = track?.querySelector<HTMLElement>("[data-on]");
+    if (!track || !on) return;
+    const jump = !settled.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    settled.current = true;
+    track.scrollTo({
+      left: on.offsetLeft - (track.clientWidth - on.offsetWidth) / 2,
+      behavior: jump ? "instant" : "smooth",
+    });
+  }, [mode.id]);
+
   return (
     <section aria-label="Modo de jogo" className={cn("flex min-h-0 flex-col", className)}>
-      <div className={cn("min-h-0 flex-1", css.rack)}>
-        {canEdit ? (
-          <RadioGroup
-            aria-label="Escolha o modo"
-            value={mode.id}
-            onValueChange={(id) => {
-              playSfx("spotlight");
-              onChange(id as ModeId);
-            }}
-            className={cn(list, "h-full")}
-          >
-            {MODES.map((item) => (
-              <Radio.Root
-                key={item.id}
-                value={item.id}
-                data-on={item.id === mode.id ? "" : undefined}
-                className={cn(css.show, css.pickable, "cursor-pointer select-none")}
-              >
-                <Show mode={item} />
-              </Radio.Root>
-            ))}
-          </RadioGroup>
-        ) : (
-          <ul className={cn(list, "h-full")}>
-            {MODES.map((item) => (
-              <li key={item.id} aria-current={item.id === mode.id || undefined} data-on={item.id === mode.id ? "" : undefined} className={css.show}>
-                <Show mode={item} />
-              </li>
-            ))}
-          </ul>
-        )}
+      <div className={cn("min-h-0 flex-1", css.rack)} style={{ "--shows": MODES.length } as CSSProperties}>
+        <div ref={rail} className={css.rail}>
+          {canEdit ? (
+            <RadioGroup
+              aria-label="Escolha o modo"
+              value={mode.id}
+              onValueChange={(id) => {
+                playSfx("spotlight");
+                onChange(id as ModeId);
+              }}
+              className={css.shows}
+            >
+              {MODES.map((item) => (
+                <Radio.Root
+                  key={item.id}
+                  value={item.id}
+                  data-on={item.id === mode.id ? "" : undefined}
+                  className={cn(css.show, css.pickable, "cursor-pointer select-none")}
+                >
+                  <Show mode={item} />
+                </Radio.Root>
+              ))}
+            </RadioGroup>
+          ) : (
+            <ul className={css.shows}>
+              {MODES.map((item) => (
+                <li key={item.id} aria-current={item.id === mode.id || undefined} data-on={item.id === mode.id ? "" : undefined} className={css.show}>
+                  <Show mode={item} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
       <p
         key={mode.id}
@@ -83,7 +100,7 @@ function Show({ mode }: { mode: ModeInfo }) {
         </span>
       </span>
       <span className={css.label}>
-        <span className="display display-shadow block text-2xl 2xl:text-3xl">{mode.name}</span>
+        <span className={cn("display display-shadow block", css.name)}>{mode.name}</span>
       </span>
     </>
   );

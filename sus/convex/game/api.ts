@@ -1,13 +1,35 @@
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server.js";
-import { findRoom } from "./access.js";
+import { findPlayer, findRoom } from "./access.js";
+import { currentSketch } from "./machine.js";
 import { isTablePlayer, peopleIn } from "./roster.js";
-import type { GameView, RoomPeek } from "./types.js";
+import type { GameView, RoomPeek, Sketch } from "./types.js";
 import { buildGameView } from "./view.js";
 
 export const view = query({
   args: { code: v.string(), sessionId: v.string() },
   handler: async (ctx, args): Promise<GameView | null> => await buildGameView(ctx, args),
+});
+
+/**
+ * The stroke being drawn. Apart from `view` because it changes several times a
+ * second, and the rest of the match should not travel again each time.
+ */
+export const sketch = query({
+  args: { code: v.string(), sessionId: v.string() },
+  handler: async (ctx, args): Promise<Sketch | null> => {
+    const room = await findRoom(ctx, args.code);
+    if (room?.status !== "playing" || !room.currentRoundId) return null;
+    if (!(await findPlayer(ctx, room, args.sessionId))) return null;
+    const round = await ctx.db.get("gameRounds", room.currentRoundId);
+    const current = round && (await currentSketch(ctx, round));
+    if (!current?.ink || !round?.speaking) return null;
+    return {
+      playerId: current.playerId,
+      turnStartedAt: round.speaking.turnStartedAt,
+      ink: current.ink,
+    };
+  },
 });
 
 /** What an invite link may show to somebody who has not joined. */

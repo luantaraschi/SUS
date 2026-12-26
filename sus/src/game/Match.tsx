@@ -3,22 +3,25 @@
 import { AnimatePresence, LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
 import { useState, type ReactNode } from "react";
-import type { MyRoundView, RoundView } from "../../convex/game/types";
 import { PHASE_CUES } from "@/director/cues";
 import { useDirector } from "@/director/useDirector";
 import { cn } from "@/lib/cn";
 import { CastRow } from "./CastRow";
 import { GameContext, useGameState, useRound, type GameState } from "./GameProvider";
+import { modeInfo } from "./modes";
 import { PHASES } from "./registry";
 import { SocialLayer } from "./social/SocialLayer";
+import { titleFor } from "./titles";
 import { TopBar } from "./TopBar";
 
 /** The frame around every phase: bar, screen, troupe. */
 export function Match() {
-  const { round, my, players, me } = useRound();
+  const { room, round, my, players, me } = useRound();
   const phase = PHASES[round.phase];
-  const title = titleFor(round, my) ?? phase.title;
-  useDirector(PHASE_CUES[round.phase], round.phaseSeq, round.phaseStartedAt);
+  const title = titleFor(round.phase, my.role) ?? phase.title;
+  const cue = PHASE_CUES[round.phase];
+  const line = cue.line && (modeInfo(room.modeId).lines?.[cue.line] ?? cue.line);
+  useDirector({ ...cue, line }, round.phaseSeq, round.phaseStartedAt);
 
   const borrowed = phase.borrows?.(round) ?? [];
   const troupe = players.filter((player) => round.participantIds.includes(player.id) && !borrowed.includes(player.id));
@@ -51,6 +54,7 @@ export function Match() {
         {phase.cast === "ledge" ? (
           <CastRow
             players={troupe}
+            slim={phase.slim?.(round)}
             meId={me.id}
             doneIds={round.gate.kind === "none" ? [] : round.gate.doneIds}
             propsFor={(player) => ({ isMaster: player.id === round.masterId })}
@@ -65,20 +69,6 @@ export function Match() {
       <SocialLayer />
     </LayoutGroup>
   );
-}
-
-/** The same phase asks different things of different chairs. */
-function titleFor(round: RoundView, my: MyRoundView): string | null {
-  switch (round.phase) {
-    case "writing":
-      return my.role === "master" ? "Arme a cilada" : "Hora do mestre";
-    case "deal":
-      return my.secret ? null : "Os envelopes";
-    case "answering":
-      return my.role === "crew" || my.role === "impostor" ? null : "A mesa responde";
-    default:
-      return null;
-  }
 }
 
 /**

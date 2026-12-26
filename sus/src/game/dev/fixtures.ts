@@ -8,6 +8,7 @@ import type {
   RoundOutcome,
   RoundView,
 } from "../../../convex/game/types";
+import { encodeInk, type Point } from "../../../convex/game/ink";
 import { CAST } from "@/stage/cast";
 
 /** Made-up tables for /dev/cena, so any screen can be seen without a match. */
@@ -24,6 +25,8 @@ export type SceneOptions = {
   stress: boolean;
   /** Has the viewer already confirmed, answered or voted? */
   done: boolean;
+  /** Draw mode: past the agreed laps, when the ballot may be called. */
+  calling: boolean;
   startedAt: number;
   /** The server only tells who it was at `revealAt`; Scene flips this then. */
   revealed: boolean;
@@ -46,6 +49,17 @@ const CLUES = ["Quente", "Domingo", "Tem na praia", null, "Minha vó faz", "Gela
 
 const pid = (index: number) => `player${index}` as unknown as PlayerId;
 
+/** A house, as far as five people who agree can get. */
+const HOUSE: Point[][] = [
+  [[300, 820], [300, 480], [720, 480], [720, 820], [300, 820]],
+  [[250, 490], [505, 250], [770, 490]],
+  [[460, 820], [460, 640], [570, 640], [570, 815]],
+  [[600, 330], [600, 240], [660, 240], [660, 385]],
+  [[120, 830], [330, 822], [620, 834], [905, 820]],
+  [[840, 180], [880, 150], [925, 175], [930, 225], [890, 255], [845, 235], [838, 185]],
+  [[350, 560], [350, 640], [425, 640], [425, 560], [350, 560]],
+];
+
 export function buildScene(options: SceneOptions): GameView {
   const { mode, count, role, phase, startedAt } = options;
   const players: PublicPlayer[] = Array.from({ length: count }, (_, index) => ({
@@ -61,6 +75,8 @@ export function buildScene(options: SceneOptions): GameView {
     joinedAt: startedAt - (count - index) * 1000,
   }));
   const me = players[0];
+  const isWord = mode === "word" || mode === "draw";
+  const [word, hint] = mode === "draw" ? ["Casa", "Família"] : ["Bolinho de bacalhau", "Fritura"];
   const masterId = mode === "master" ? (role === "master" ? me.id : pid(1)) : null;
   const participants = players.filter((player) => !player.isSpectator).map((player) => player.id);
   const seated = participants.filter((id) => id !== masterId);
@@ -90,6 +106,7 @@ export function buildScene(options: SceneOptions): GameView {
     writing: 150_000,
     deal: 40_000,
     speaking: 600_000,
+    drawing: 30_000,
     answering: 90_000,
     reveal: 2600 + 2400 * seated.length,
     discussion: 120_000,
@@ -109,7 +126,7 @@ export function buildScene(options: SceneOptions): GameView {
         phaseSeq: 7,
         phaseStartedAt: startedAt,
         phaseEndsAt: startedAt + (length[phase] ?? 60_000),
-        category: mode === "word" ? "Comida de boteco" : null,
+        category: mode === "draw" ? "Rabisco clássico" : isWord ? "Comida de boteco" : null,
         impostorCount: impostorIds.length,
         masterId,
         participantIds: participants,
@@ -120,25 +137,36 @@ export function buildScene(options: SceneOptions): GameView {
         },
         clues: mode === "word" ? seated.slice(0, 5).map((playerId, index) => ({ playerId, text: CLUES[index], lap: 1 })) : [],
         speaking:
-          phase === "speaking"
+          phase === "speaking" || phase === "drawing"
             ? {
                 order: seated,
                 index: options.done ? 1 : 0,
-                lap: 1,
-                laps: 2,
+                lap: mode === "draw" ? (options.calling ? 3 : 2) : 1,
+                laps: mode === "draw" ? 5 : 2,
                 turnStartedAt: startedAt,
                 turnEndsAt: startedAt + 30_000,
               }
             : null,
-        answers: mode === "word" ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
-        questionMain: mode !== "word" && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? "Quantas vezes por semana você finge que não viu a mensagem?" : null,
-        callVote: phase === "speaking" || phase === "discussion" ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
+        drawing:
+          mode === "draw"
+            ? {
+                strokes: HOUSE.flatMap((points, index) => {
+                  const lap = 1 + Math.floor(index / seated.length);
+                  const playerId = seated[index % seated.length];
+                  return [{ playerId, lap, ink: options.stress && index === 2 ? null : encodeInk(points) }];
+                }),
+                palette: seated,
+              }
+            : null,
+        answers: isWord ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
+        questionMain: !isWord && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? "Quantas vezes por semana você finge que não viu a mensagem?" : null,
+        callVote: phase === "speaking" || phase === "discussion" || (phase === "drawing" && options.calling) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
         candidateIds: phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
             ? { isRevealed: options.revealed, ballots, accusedId, accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
-        guess: phase === "guess" ? { guesserId: impostorId, draft: "bolinho de baca" } : null,
+        guess: phase === "guess" ? { guesserId: impostorId, draft: mode === "draw" ? "cas" : "bolinho de baca" } : null,
         result:
           phase === "results"
             ? {
@@ -146,11 +174,11 @@ export function buildScene(options: SceneOptions): GameView {
                 impostorIds,
                 accusedId,
                 ballots,
-                word: mode === "word" ? "Bolinho de bacalhau" : null,
-                hint: mode === "word" ? "Fritura" : null,
-                questionMain: mode === "word" ? null : "Quantas vezes por semana você finge que não viu a mensagem?",
-                questionImpostor: mode === "word" ? null : "Quantas vezes por semana você liga pra sua mãe?",
-                guess: options.outcome === "stolen" ? { text: "bolinho de bacalhau", correct: true } : null,
+                word: isWord ? word : null,
+                hint: isWord ? hint : null,
+                questionMain: isWord ? null : "Quantas vezes por semana você finge que não viu a mensagem?",
+                questionImpostor: isWord ? null : "Quantas vezes por semana você liga pra sua mãe?",
+                guess: options.outcome === "stolen" ? { text: mode === "draw" ? "casa" : "bolinho de bacalhau", correct: true } : null,
                 points:
                   options.outcome === "void"
                     ? []
@@ -189,13 +217,14 @@ export function buildScene(options: SceneOptions): GameView {
         hintLevel: "hint",
         lastChance: true,
         laps: 2,
+        drawLaps: 2,
         turnTime: 30,
         discussionTime: 120,
         votingTime: 60,
         masterId: null,
       },
       impostorCap: count > 9 ? 3 : count > 6 ? 2 : 1,
-      pack: { ref: { source: "official", key: "classico" }, title: "Clássico", count: 120 },
+      pack: { ref: { source: "official", key: "classico" }, ...(mode === "draw" ? { title: "Rabisco clássico", count: 80 } : { title: "Clássico", count: 120 }) },
       roundNumber: inRound ? 2 : 0,
       readiness: count >= 3 ? { ready: true, reason: null } : { ready: false, reason: `Faltam ${3 - count} para começar` },
       notice: null,
@@ -209,10 +238,10 @@ export function buildScene(options: SceneOptions): GameView {
           secret:
             role === "spectator"
               ? null
-              : mode === "word"
+              : isWord
                 ? role === "impostor"
-                  ? { kind: "hint", text: "Fritura" }
-                  : { kind: "word", text: "Bolinho de bacalhau" }
+                  ? { kind: "hint", text: hint }
+                  : { kind: "word", text: word }
                 : { kind: "question", text: "Quantas vezes por semana você finge que não viu a mensagem?" },
           isReady: options.done,
           answer: options.done ? "Umas três" : null,

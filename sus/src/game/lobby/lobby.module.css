@@ -30,7 +30,7 @@
   z-index: 1;
 }
 .modes {
-  width: min(100%, 38rem);
+  width: min(100%, 40rem);
   margin-inline: auto;
   padding: 0.5rem 0.75rem 0;
 }
@@ -83,7 +83,7 @@
     grid-area: modes;
     align-self: start;
     width: auto;
-    max-width: 38rem;
+    max-width: 44rem;
     height: calc(var(--rack) + 3.9rem);
     margin: -1.5rem 0 0;
     padding: 0 0 0 var(--edge);
@@ -230,10 +230,43 @@
     height: var(--rack);
   }
 }
+/*
+ * Every show gets an equal share of the rack, down to the least a name and a
+ * finger need. Past that the rail slides. It reaches above and around the rack
+ * so that it does not cut the strings nor the glow.
+ */
+.rail {
+  --least: 4.75rem;
+  --share: max(var(--least), 100cqw / var(--shows));
+  --name: clamp(1.1rem, var(--share) * 0.26, 1.875rem);
+  --bleed: 0.75rem;
+  /* Soft edges, only when there is something past them. */
+  --fade: clamp(0px, (var(--least) * var(--shows) - 100cqw) * 99, 1.5rem);
+  position: relative;
+  width: calc(100% + 2 * var(--bleed));
+  height: calc(100% + 6rem);
+  margin: -5rem calc(-1 * var(--bleed)) -1rem;
+  padding-block: 5rem 1rem;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+}
+.shows {
+  display: flex;
+  box-sizing: content-box;
+  width: calc(var(--share) * var(--shows));
+  height: 100%;
+  padding-inline: var(--bleed);
+  /* The glow of the last one is not a reason to slide. */
+  overflow-x: clip;
+}
 .show {
   position: relative;
   display: flex;
   flex: 1 1 0;
+  pointer-events: auto;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
@@ -243,7 +276,7 @@
 .hanger {
   position: relative;
   display: block;
-  width: min(100%, 100cqh - 1.6rem);
+  width: min(var(--share), 100cqh - var(--name) * 0.95);
   max-width: 13rem;
   aspect-ratio: 1;
   transform: translate3d(0, -7%, 0) scale(0.78);
@@ -279,6 +312,10 @@
   color: var(--color-sand);
   text-align: center;
   transition: color 0.3s ease-out;
+}
+.name {
+  font-size: var(--name);
+  line-height: 1.1;
 }
 .show[data-on] .hanger {
   transform: none;
@@ -382,7 +419,15 @@
     --room: calc(87dvh - 28.5rem);
   }
 }
-/* Tablets have the width: more people side by side. */
+/* Tablets have the width: more people side by side, and bigger shows. */
+@media (min-width: 40rem) and (max-width: 63.99rem) and (min-height: 50rem) {
+  .lobby {
+    grid-template-rows: auto auto minmax(11.5rem, 1fr) max-content auto auto;
+  }
+  .house {
+    --room: calc(87dvh - 32rem);
+  }
+}
 @media (min-width: 40rem) {
   .house {
     --cap: 15rem;
@@ -510,8 +555,10 @@ button:active > span > .seat {
     --code: 5rem;
     display: block;
   }
+  /* The names clear the counter; the line below them is one nudge away. */
   .modes {
     display: flex;
-    height: 13rem;
+    height: 9.25rem;
+    padding-top: 0;
   }
 }

@@ -1,0 +1,28 @@
+/* The troupe closing ranks where a phone has no height to spare: heads only, one
+   line, overlapping when they are many. */
+@media (max-width: 40rem) and (max-height: 56rem) and (min-height: 30.01rem) {
+  .crowd {
+    flex-wrap: nowrap;
+  }
+  .crowd > li {
+    flex: 0 1 3.4rem;
+    min-width: 0;
+    padding: 0;
+  }
+  .crowd [data-player-id] {
+    left: 50%;
+    width: 3.1rem;
+    margin-left: -1.55rem;
+  }
+  .crowd [data-name-tag] {
+    display: none;
+  }
+}
+@media (max-width: 40rem) and (max-height: 44rem) and (min-height: 30.01rem) {
+  .slim > li {
+    width: 3.4rem;
+  }
+  .slim [data-name-tag] {
+    display: none;
+  }
+}

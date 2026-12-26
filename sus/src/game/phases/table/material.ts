@@ -5,6 +5,7 @@ import type { PlayerId, RoundId } from "../../../../convex/game/types";
 import { useRound } from "@/game/GameProvider";
 import { modeInfo } from "@/game/modes";
 import { nameOf } from "../finale/people";
+import { tallyLabel, tallyOf } from "./replay";
 
 /** What one person put on the table: an answer, or one clue per lap. */
 export type Line = {
@@ -21,7 +22,9 @@ export function useMaterial() {
   const game = useRound();
   const { round, me } = game;
   return useMemo(() => {
-    const isQuestion = modeInfo(game.room.modeId).evidence === "answers";
+    const { evidence } = modeInfo(game.room.modeId);
+    const isQuestion = evidence === "answers";
+    const drawing = evidence === "drawing" ? round.drawing : null;
     let lines: Line[];
     if (isQuestion) {
       lines = round.answers.map((answer) => ({
@@ -30,6 +33,14 @@ export function useMaterial() {
         isMe: answer.playerId === me.id,
         said: answer.text ? [answer.text] : [],
         silence: "Deixou em branco",
+      }));
+    } else if (drawing) {
+      lines = drawing.palette.map((id) => ({
+        id,
+        name: nameOf(game, id),
+        isMe: id === me.id,
+        said: [],
+        silence: tallyLabel(tallyOf(drawing.strokes, id)),
       }));
     } else {
       const byPlayer = new Map<PlayerId, Line>();
@@ -48,6 +59,8 @@ export function useMaterial() {
     }
     return {
       isQuestion,
+      /** Set when what the table argues over is the sheet. */
+      drawing,
       title: isQuestion ? round.questionMain : round.category,
       lines,
       lineOf: (id: PlayerId | null) => lines.find((line) => line.id === id),

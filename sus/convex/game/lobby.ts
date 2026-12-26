@@ -11,11 +11,11 @@ import {
 import { requireHost, requirePlayer } from "./caller.js";
 import { freeCastId } from "./cast.js";
 import { pickOne } from "./core.js";
-import { defaultPack, describeOfficial, findOfficialPack } from "./content.js";
+import { customKindOf, defaultPack, describeOfficial, findOfficialPack } from "./content.js";
 import { removePerson } from "./departures.js";
 import { fail } from "./errors.js";
 import { MODES } from "./modes/index.js";
-import { maybeAdvance } from "./machine.js";
+import { DEFAULT_DRAW_LAPS, maybeAdvance } from "./machine.js";
 import { markAlive } from "./presence.js";
 import { isTablePlayer, peopleIn } from "./roster.js";
 import { cleanText, nameKey, normalizeText } from "./text.js";
@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
   hintLevel: "hint",
   lastChance: true,
   laps: 1,
+  drawLaps: DEFAULT_DRAW_LAPS,
   turnTime: 30,
   discussionTime: 120,
   votingTime: 45,
@@ -370,6 +371,7 @@ export const updateSettings = mutation({
       next.impostors = clampInt(patch.impostors, 1, LIMITS.maxImpostors);
     }
     if (patch.laps !== undefined) next.laps = clampInt(patch.laps, 1, LIMITS.maxLaps);
+    if (patch.drawLaps !== undefined) next.drawLaps = clampInt(patch.drawLaps, 1, LIMITS.maxDrawLaps);
     if (patch.hintLevel !== undefined) next.hintLevel = patch.hintLevel;
     if (patch.lastChance !== undefined) next.lastChance = patch.lastChance;
     if (patch.turnTime !== undefined) {
@@ -407,7 +409,7 @@ export const setPack = mutation({
     const pack = await ctx.db.get("customPacks", ref.id);
     // Same answer for "not yours" and "not there", so ids cannot be probed.
     if (!pack || !userId || pack.authorId !== userId) fail("Esse pacote não é seu.");
-    if (pack.mode !== kind) fail("Esse pacote não serve para este modo.");
+    if (pack.mode !== customKindOf(kind)) fail("Esse pacote não serve para este modo.");
     if (pack.items.length === 0) fail("O pacote escolhido está vazio.");
     await ctx.db.patch("gameRooms", room._id, {
       pack: { ref, title: pack.title, count: pack.items.length },

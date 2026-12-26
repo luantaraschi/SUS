@@ -5,19 +5,30 @@ O motor não conhece nenhum modo pelo nome. Um modo é uma seleção de fases ma
 ## Servidor
 1. `convex/game/types.ts`: acrescente o id em `MODE_IDS`.
 2. `convex/game/modes/<id>.ts`: exporte um `ModeDefinition` (o tipo está comentado em `modes/definition.ts`).
-   - `phases` é o caminho da rodada. Cada fase diz quanto dura, quem ela espera e qual vem depois. As prontas estão em `modes/shared.ts`: `intro`, `deal`, `speaking`, `writing`, `answering`, `reveal`, `discussion`, `voting`, `runoff`, `verdict`, `guess`, `results`.
+   - `phases` é o caminho da rodada. Cada fase diz quanto dura, quem ela espera e qual vem depois. As prontas estão em `modes/shared.ts`: `intro`, `deal`, `speaking`, `takingTurns`, `writing`, `answering`, `reveal`, `discussion`, `voting`, `runoff`, `verdict`, `guess`, `results`.
    - `secretFor` decide o que cada papel recebe, `score` decide os pontos.
    - `impostorIsUnaware: true` esconde do impostor que ele é o impostor até o veredito.
 3. `convex/game/modes/index.ts`: uma linha.
-4. Teste em `convex/game/__tests__`, com o `Game` de `harness.helper.ts`: uma rodada inteira e o que cada papel enxerga em cada fase.
+4. Teste em `convex/game/__tests__`, com o `Game` de `harness.helper.ts`: uma rodada inteira e o que cada papel enxerga em cada fase. Além dele, um `chaos.<id>.test.ts` de três linhas, que joga noites aleatórias com o modo:
+   ```ts
+   import { chaos } from "./chaos.helper.js";
+
+   chaos("<id>");
+   ```
 
 Modo com fases que já existem não mexe em `machine.ts` nem em `view.ts`.
+
+Fase jogada uma pessoa por vez nasce de `takingTurns(voltas)`. `turns` diz o que cada vez deixa na mesa: `"clue"` (pista, pode ser vazia) ou `"stroke"` (traço). As duas passam por `match:passTurn`. `callVoteTo` diz para onde vai o pedido de votação, e `callVoteOpen` segura esse pedido até uma condição, como as voltas mínimas do Desenho. Sem `callVoteOpen`, vale a fase toda. O exemplo é `modes/draw.ts`.
 
 Uma fase pode se repetir na mesma rodada. Na votação, só conta a última passagem por ela, mesmo que ninguém tenha votado. Para decidir se já passou, compare o `phaseSeq` dos envios em `table.submissions` com o de `table.round`. A pontuação de voto certo (`allVotes`) olha a última `voting` e a última `runoff`.
 
 ## Cliente
-1. `src/game/modes.ts`: nome, frase, arte, ajustes que o host pode mexer e os textos do modo. O TypeScript acusa se faltar. Tela nenhuma compara id de modo: se precisar de uma diferença nova, ela vira campo aqui.
+1. `src/game/modes.ts`: nome, frase, arte, ajustes que o host pode mexer e os textos do modo. Se uma fala gravada do locutor não servir, `lines` troca por outra. O TypeScript acusa se faltar. Tela nenhuma compara id de modo: se precisar de uma diferença nova, ela vira campo aqui.
 2. Arte do modo em `public/art/props/modo-<id>.webp`, no estilo de `arte.md`.
+3. Uma cena em `src/features/home/HowToPlay.tsx` que ensina o modo jogando.
+4. O modo em `e2e/match.mjs`: o nome em `MODE_LABEL` e o que cada pessoa faz na fase nova. Se o impostor não pode saber o segredo, o modo entra em `HAS_SECRET`.
+
+O varal de modos da sala se ajusta sozinho à quantidade: os modos dividem a largura e, quando não cabem, ele desliza até o escolhido.
 
 ## Fase nova
 1. Id em `PHASE_IDS`, no `types.ts`.
@@ -36,4 +47,6 @@ Uma fase pode se repetir na mesma rodada. Na votação, só conta a última pass
 São listas fechadas em `types.ts` e `validators.ts`. Papel novo também pede o texto do envelope em `src/game/phases/opening/secret.ts` e uma decisão em `view.ts` sobre quem pode saber dele. Motivo de ponto novo pede o texto no resultado.
 
 ## Conteúdo novo
-Hoje há dois tipos, `word` e `question` (`convex/defaultWordPacks.ts` e `convex/defaultContent.ts`). Um terceiro tipo pede mudança em `convex/game/content.ts`, na tabela `customPacks` e na tela de pacotes.
+Há três tipos: `word` (`convex/defaultWordPacks.ts`), `question` (`convex/defaultContent.ts`) e `drawing` (`convex/defaultDrawingPacks.ts`). Um tipo novo entra em `ContentKind` e `CATALOG`, no `convex/game/content.ts`, em `contentKindValidator`, no `convex/packs.ts`, e em `content`, no `src/game/modes.ts`.
+
+As pessoas só escrevem pacotes de `word` e `question`. `customKindOf`, no `content.ts`, diz qual deles serve para cada tipo: `drawing` aproveita os de palavras. Reaproveitar assim não mexe em banco nem em tela. Só um formato de item que ainda não existe pede mudança na tabela `customPacks` e na tela de pacotes.

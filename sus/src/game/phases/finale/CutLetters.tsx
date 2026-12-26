@@ -22,10 +22,13 @@ function sizeFor(length: number) {
 export function CutLetters({
   text,
   caret = null,
+  size,
   className,
 }: {
   text: string;
   caret?: number | null;
+  /** CSS length of a letter, when the note is not as wide as the screen. */
+  size?: string;
   className?: string;
 }) {
   const letters = Array.from(text);
@@ -43,7 +46,7 @@ export function CutLetters({
   return (
     <div
       aria-hidden
-      style={{ fontSize: sizeFor(letters.length) } as CSSProperties}
+      style={{ fontSize: size ?? sizeFor(letters.length) } as CSSProperties}
       className={cn("display flex flex-wrap items-center justify-center gap-x-[0.42em] gap-y-[0.22em]", className)}
     >
       {words.map((word, at) => (

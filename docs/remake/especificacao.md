@@ -10,24 +10,28 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
 5. **O suspense é de todos.** Vereditos e revelações seguem o relógio do servidor, então a mesa inteira vê junto.
 
 ## Regras
-| | Palavra `word` | Pergunta `question` | Mestre `master` |
-|---|---|---|---|
-| Mínimo | 3 | 3 | 4 (mestre + 3) |
-| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta |
-| O impostor sabe? | sim | sim | só no veredito |
-| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results |
+| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` |
+|---|---|---|---|---|
+| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 |
+| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada |
+| O impostor sabe? | sim | sim | só no veredito | sim |
+| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results |
 
 - **Impostores:** teto por quem pode receber o papel, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor nem conta para o teto.
 - **Mestre:** definido antes do sorteio dos impostores. Até a revelação, cada pessoa vê no debate a pergunta que recebeu, e a plateia não vê nenhuma. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
 - **Fala:** ordem sorteada, `laps` voltas, prazo por turno (0 = sem limite). Pista escrita opcional. Da tripulação o servidor recusa pista que contenha a palavra. Do impostor nunca recusa, porque a recusa entregaria a palavra. Ausente é pulado.
-- **Chamar votação:** em `speaking` e `discussion`. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
+- **Desenho:** uma folha só para a mesa. Na ordem sorteada, cada pessoa faz um traço por volta e entrega. Prazo por turno igual ao da fala. A mesa vê o traço nascer (`sketch`), e é o último rascunho que fica se o tempo acabar. Sem rascunho, a vez passa em branco. Ausente é pulado.
+  - Voltas: a votação só pode ser chamada depois de `drawLaps` voltas (1 a 5, padrão 2). O desenho segue até alguém chamar, por no máximo mais 3 voltas, e aí o debate começa sozinho. O traço que estava sendo feito quando a votação abre fica na folha.
+  - Giz: a folha é um quadrado de 1024 unidades. Cada traço tem até 160 pontos e 2400 unidades de comprimento, para ninguém desenhar tudo sozinho. O formato está em `convex/game/ink.ts`, usado pelo servidor e pela tela.
+  - Traço é público na hora: `round.drawing` sai igual para todos em todas as fases do modo. O servidor só recusa traço malformado, nunca pelo que ele parece.
+- **Chamar votação:** em `speaking` e `discussion`, e em `drawing` depois das voltas combinadas. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
 - **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.
 - **Empate:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
-- **Última chance** (Palavra): impostor pego tem 25 s para dizer a palavra. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
+- **Última chance** (Palavra e Desenho): impostor pego tem 25 s para dizer a palavra ou o tema. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
 - **Pontos:** voto em impostor +1 (sempre); impostor pego, +1 para cada tripulante; impostor não pego +3; roubo da palavra +2 ao impostor e a tripulação perde o +1 coletivo; mestre +1 quando ninguém passa de metade dos votos. O placar é a soma dos pontos por rodada, então recomeçar uma rodada não paga duas vezes.
 - **Rodada anulada (`void`):** todos os impostores saíram, a tripulação acabou ou sobrou menos gente que o mínimo. Quem só perdeu a conexão continua valendo, a não ser que restem menos de 2 votantes conectados. Sem pontos.
 - **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. A revanche começa quando a maioria dos humanos conectados pede. Ela zera o placar, mantém mesa e ajustes e soma vitórias da noite. Quem venceu e saiu continua no pódio.
-- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches.
+- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São três tipos: `word`, `question` e `drawing`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar.
 
 ## Prazos (ms)
 intro 3600 · writing 150000 (vencido: par oficial) · deal 40000 · answering 90000 · reveal 2600 + 2400 por resposta · runoff 20000 · verdict 1800 + 700 por voto + 2600 de suspense + 4200 de revelação · guess 25000 · results 45000, ou todos prontos.
@@ -37,15 +41,16 @@ Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa p
 
 - `game/api:view` query `{ code, sessionId }` → `GameView | null`
 - `game/api:peek` query `{ code }` → `{ code, status, hostName, modeId, playerCount, maxPlayers, joinable, reason } | null`
+- `game/api:sketch` query `{ code, sessionId }` → `{ playerId, turnStartedAt, ink } | null`, o traço em andamento. Fica fora da `view` porque muda várias vezes por segundo
 - `game/api:serverTime` mutation → `number`
 - `game/lobby:create` `{ sessionId, name, avatarSeed, avatarImageUrl?, modeId? }` → `{ code }`
 - `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl?, keepPuppet? }` → `{ code, asSpectator }`. Sem `keepPuppet`, quem chega com o boneco de outra pessoa recebe um livre
 - `game/lobby:leave`, `:kick { targetId }`, `:addBot`, `:removeBot { targetId }`, `:setMode { modeId }`, `:updateSettings { patch }`, `:setPack { ref }`, `:updateMe { name, avatarSeed, avatarImageUrl? }`
-- `game/match:start`, `:ready`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue? }`, `:toggleCallVote`, `:vote { targetId }`, `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/match:start`, `:ready { seenAt? }`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue?, ink?, seenAt? }` (`ink` em `drawing`, obrigatório; `seenAt` é o início da vez que a pessoa tinha na tela, e o pedido é ignorado se ela já passou), `:sketch { ink, seenAt? }` (o traço enquanto a mão anda; vazio apaga; ignorado fora da vez), `:toggleCallVote { seenAt? }`, `:vote { targetId, seenAt? }` (nestes três, `seenAt` é o início da fase que a pessoa tinha na tela, e o toque atrasado é ignorado), `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking` e `drawing`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
 - `game/social:send { kind: "text" | "emoji" | "throw", text, targetId? }`, `:recent` query `{ code, sessionId }`, `:setTyping { typing }`, `:typing` query
 - `game/presence:beat { code, sessionId }` a cada 15 s, ausente após 40 s
 
-Tabelas novas: `gameRooms`, `gamePlayers`, `gameRounds`, `roundSeats` (papel e segredo por jogador e rodada), `submissions` (confirmação, resposta, pista, voto, palpite), `matchPacks` (cópia do pacote próprio usado na partida), `presence`, `stageEvents`, `typing`. As antigas ficam no schema, marcadas como legado, para a publicação não falhar com dados de produção.
+Tabelas novas: `gameRooms`, `gamePlayers`, `gameRounds`, `roundSeats` (papel e segredo por jogador e rodada), `submissions` (confirmação, resposta, pista, traço, voto, palpite), `sketches` (o traço em andamento, uma linha por sala), `matchPacks` (cópia do pacote próprio usado na partida), `presence`, `stageEvents`, `typing`. As antigas ficam no schema, marcadas como legado, para a publicação não falhar com dados de produção.
 
 ## Cliente
 ```
@@ -55,7 +60,7 @@ src/ui/        botões, cartões, campos, diálogos, chave, contador
 src/game/      GameProvider (uma consulta), registro de fases e telas
 src/app/       rotas finas
 ```
-- Tela só usa `useGame()`. Nenhuma tela chama `useQuery` de partida por conta própria.
+- Tela só usa `useGame()`. Nenhuma tela chama `useQuery` de partida por conta própria. A exceção é o traço ao vivo, em `game/api:sketch`.
 - Movimento ocioso em CSS (`transform`, `opacity`). `motion` só para entrada, saída, layout e momentos-chave, sempre com `m` de `motion/react-m`.
 - Proibido: `backdrop-filter`, `filter: blur` animado, relógio em estado React fora do componente folha, texto sem acento, ícone buscado na rede.
 - Alvo de toque mínimo 44 px, campo com fonte de 16 px ou mais, foco visível, `aria-live` nas mudanças de fase, movimento reduzido respeitado.

@@ -1,4 +1,5 @@
 import type { Doc } from "../../_generated/dataModel.js";
+import type { ContentKind } from "../content.js";
 import type { Points, Random, ScoreInput } from "../core.js";
 import type {
   GateView,
@@ -33,7 +34,7 @@ export type RoundPatch = Partial<
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
-export type BotAct = "clue" | "answer" | "vote" | "guess";
+export type BotAct = "clue" | "stroke" | "answer" | "vote" | "guess";
 
 export type PhaseSpec = {
   /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
@@ -47,10 +48,12 @@ export type PhaseSpec = {
   isComplete?: (table: Table) => boolean;
   /** A complete gate shortens the clock to this instead of moving on at once. */
   graceMs?: number;
-  /** Players act one at a time, following `round.speaking`. */
-  turns?: boolean;
+  /** Players act one at a time, following `round.speaking`. Says what each turn leaves. */
+  turns?: "clue" | "stroke";
   /** Where a majority asking for the ballot goes. */
   callVoteTo?: PhaseId;
+  /** When the ballot may be called. Left out, any time during the phase. */
+  callVoteOpen?: (table: Table) => boolean;
   /** The outcome is settled: people leaving no longer voids the round. */
   decided?: boolean;
   /**
@@ -64,7 +67,7 @@ export type PhaseSpec = {
 
 export type ModeDefinition = {
   id: ModeId;
-  content: "word" | "question";
+  content: ContentKind;
   minPlayers: number;
   hasMaster: boolean;
   firstPhase: PhaseId;

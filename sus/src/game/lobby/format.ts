@@ -20,7 +20,8 @@ export function summarize(mode: ModeInfo, settings: RoomSettings, masterName: st
     return [first, masterName ? `Mestre: ${masterName}` : "Mestre em rodízio"];
   }
   if (mode.settings.includes("turnTime")) {
-    return [first, settings.turnTime ? `${formatTime(settings.turnTime)} por fala` : "Fala sem limite"];
+    const turn = mode.evidence === "drawing" ? "traço" : "fala";
+    return [first, settings.turnTime ? `${formatTime(settings.turnTime)} por ${turn}` : `${turn === "fala" ? "Fala" : "Traço"} sem limite`];
   }
   return [first, `${formatTime(settings.discussionTime)} de debate`];
 }

@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import type { PlayerId, PublicPlayer } from "../../convex/game/types";
 import { cn } from "@/lib/cn";
 import { CastMember, type CastMemberProps } from "./CastMember";
+import css from "./cast.module.css";
 
 /**
  * The troupe behind the ledge at the bottom of the screen. Up to six in one
@@ -16,12 +17,15 @@ export function CastRow({
   meId,
   doneIds = [],
   propsFor,
+  slim = false,
   className,
 }: {
   players: PublicPlayer[];
   meId: PlayerId;
   doneIds?: PlayerId[];
   propsFor?: (player: PublicPlayer) => Partial<CastMemberProps>;
+  /** On phones, one line of heads without names, however many they are. */
+  slim?: boolean;
   className?: string;
 }) {
   const rows = players.length > 6 ? 2 : 1;
@@ -31,7 +35,7 @@ export function CastRow({
       <ul
         aria-label="Quem está na mesa"
         style={{ "--phone": columns, "--wide": Math.max(6, players.length) } as CSSProperties}
-        className="mx-auto flex max-w-6xl flex-wrap-reverse justify-center px-2 pb-1"
+        className={cn("mx-auto flex max-w-6xl flex-wrap-reverse justify-center px-2 pb-1", slim && css.slim, slim && rows > 1 && css.crowd)}
       >
         <AnimatePresence initial={false}>
           {players.map((player) => (

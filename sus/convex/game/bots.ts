@@ -5,7 +5,9 @@ import { pickOne } from "./core.js";
 import { officialPacks } from "./content.js";
 import { currentSpeaker, loadTable, maybeAdvance, type LiveTable } from "./machine.js";
 import { seatOf } from "./modes/shared.js";
-import { castVote, sendAnswer, speak, tryGuess } from "./moves.js";
+import { doodle } from "./ink.js";
+import { MODES } from "./modes/index.js";
+import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
 import { clueLeaksWord } from "./text.js";
 import { LIMITS } from "./types.js";
 
@@ -60,9 +62,8 @@ function clueFor(table: LiveTable): string | null {
 function guessFor(table: LiveTable): string {
   const { content } = table.round;
   if (content && Math.random() < RIGHT_GUESS_CHANCE) return content.main.slice(0, LIMITS.guessLength);
-  const pack =
-    officialPacks("word").find((entry) => entry.title === content?.category) ??
-    officialPacks("word")[0]!;
+  const packs = officialPacks(MODES[table.round.modeId].content);
+  const pack = packs.find((entry) => entry.title === content?.category) ?? packs[0]!;
   const others = pack.items.filter((item) => item.main !== content?.main);
   return pickOne(others, Math.random).main.slice(0, LIMITS.guessLength);
 }
@@ -73,7 +74,13 @@ export const act = internalMutation({
     playerId: v.id("gamePlayers"),
     phaseSeq: v.number(),
     step: v.union(v.number(), v.null()),
-    act: v.union(v.literal("clue"), v.literal("answer"), v.literal("vote"), v.literal("guess")),
+    act: v.union(
+      v.literal("clue"),
+      v.literal("stroke"),
+      v.literal("answer"),
+      v.literal("vote"),
+      v.literal("guess")
+    ),
   },
   handler: async (ctx, args): Promise<null> => {
     const round = await ctx.db.get("gameRounds", args.roundId);
@@ -88,6 +95,12 @@ export const act = internalMutation({
     if (args.act === "clue") {
       if (currentSpeaker(table) !== seat.playerId) return null;
       await speak(ctx, table, seat.playerId, clueFor(table));
+    } else if (args.act === "stroke") {
+      if (currentSpeaker(table) !== seat.playerId) return null;
+      const drawn = table.submissions.flatMap((entry) =>
+        entry.kind === "stroke" && entry.text ? [entry.text] : []
+      );
+      await drawStroke(ctx, table, seat.playerId, doodle(drawn, Math.random));
     } else if (args.act === "answer") {
       await sendAnswer(ctx, table, seat.playerId, fresh(ANSWERS, table.submissions, "answer"));
     } else if (args.act === "guess") {

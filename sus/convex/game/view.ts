@@ -8,10 +8,12 @@ import { scoresOf } from "./core.js";
 import { findOfficialPack } from "./content.js";
 import { podiumOf, resultsOf, roundsOfMatch, type RoundResult } from "./finish.js";
 import {
+  ballotToCall,
   callVoteProgress,
   gateProgress,
   loadTable,
   rematchProgress,
+  settingsOf,
   specOf,
   type LiveTable,
 } from "./machine.js";
@@ -74,7 +76,7 @@ function packOf(room: RoomDoc): RoomView["pack"] {
 }
 
 function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
-  const { settings } = room;
+  const settings = settingsOf(room);
   const reason =
     room.status === "playing" ? "A partida já começou." : whyNotReady(room, people);
   return {
@@ -89,6 +91,7 @@ function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
       hintLevel: settings.hintLevel,
       lastChance: settings.lastChance,
       laps: settings.laps,
+      drawLaps: settings.drawLaps,
       turnTime: settings.turnTime,
       discussionTime: settings.discussionTime,
       votingTime: settings.votingTime,
@@ -103,8 +106,8 @@ function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
 }
 
 function speakingView(table: LiveTable): SpeakingView | null {
-  const { speaking, phase } = table.round;
-  if (!speaking || phase !== "speaking") return null;
+  const { speaking } = table.round;
+  if (!speaking || !specOf(table).turns) return null;
   const isHere = (id: PlayerId) => !seatOf(table, id)?.isOut;
   return {
     // Whoever left is gone from `players` too, so the index shifts with them.
@@ -114,6 +117,21 @@ function speakingView(table: LiveTable): SpeakingView | null {
     laps: speaking.laps,
     turnStartedAt: speaking.turnStartedAt,
     turnEndsAt: speaking.turnEndsAt,
+  };
+}
+
+/** Strokes are made in front of everybody, so there is nothing to hold back. */
+function drawingView(table: LiveTable): RoundView["drawing"] {
+  if (!MODES[table.round.modeId].phases.drawing) return null;
+  return {
+    strokes: table.submissions
+      .filter((entry) => entry.kind === "stroke")
+      .map((entry) => ({
+        playerId: entry.playerId,
+        ink: entry.text ?? null,
+        lap: entry.lap ?? 1,
+      })),
+    palette: table.seats.map((seat) => seat.playerId),
   };
 }
 
@@ -177,7 +195,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
     const seat = seatOf(table, id);
     return seat !== null && !seat.isOut;
   };
-  const calls = spec.callVoteTo ? callVoteProgress(table) : null;
+  const calls = ballotToCall(table) ? callVoteProgress(table) : null;
   const isMaster = meId === round.masterId;
   return {
     id: round._id,
@@ -203,6 +221,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
         lap: entry.lap ?? 1,
       })),
     speaking: speakingView(table),
+    drawing: drawingView(table),
     answers: answersView(table),
     questionMain: questionView(table, meId),
     callVote: calls ? { byIds: calls.byIds, needed: calls.needed } : null,

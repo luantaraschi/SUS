@@ -13,7 +13,7 @@ const times = (count: number) => (count === 1 ? "" : ` ${count} vezes`);
 
 /** The one thing worth remembering about that night. */
 function highlight(match: Match): string {
-  if (match.wordsStolen > 0) return `De SUS, roubou a palavra${times(match.wordsStolen)}`;
+  if (match.wordsStolen > 0) return `De SUS, roubou ${modeInfo(match.mode).secret.the}${times(match.wordsStolen)}`;
   if (match.timesSurvived > 0) return `De SUS, escapou${times(match.timesSurvived)}`;
   if (match.correctVotes > 0) return `Acertou ${match.correctVotes === 1 ? "um voto" : `${match.correctVotes} votos`} no SUS`;
   if (match.timesDetected > 0) return `De SUS, caiu${times(match.timesDetected)}`;

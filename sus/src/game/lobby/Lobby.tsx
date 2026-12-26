@@ -17,7 +17,7 @@ import { Counter } from "./Counter";
 import { summarize } from "./format";
 import { ModeRack } from "./ModeRack";
 import { RoomCode } from "./RoomCode";
-import { packNoun, SettingsDesk } from "./SettingsDesk";
+import { SettingsDesk } from "./SettingsDesk";
 import { Ticket } from "./Ticket";
 import { Troupe } from "./Troupe";
 import { useDesk } from "./useDesk";
@@ -81,7 +81,7 @@ export function Lobby() {
       <Ticket
         packTitle={desk.pack?.title ?? null}
         packCount={desk.pack?.count ?? 0}
-        packNoun={packNoun(desk)}
+        secret={desk.mode.secret}
         lines={summarize(desk.mode, desk.settings, masterName)}
         canEdit={isHost}
         onOpenPack={() => {

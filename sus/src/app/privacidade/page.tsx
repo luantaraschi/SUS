@@ -34,7 +34,7 @@ const SECTIONS: PaperSection[] = [
     body: (
       <>
         <p>
-          Enquanto a sala existe, o servidor guarda nome, boneco ou foto, papel, pistas, respostas, votos, palpites, pontos, mensagens
+          Enquanto a sala existe, o servidor guarda nome, boneco ou foto, papel, pistas, desenhos, respostas, votos, palpites, pontos, mensagens
           e reações.
         </p>
         <ul>

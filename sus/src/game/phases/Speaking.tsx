@@ -79,7 +79,7 @@ export function Speaking() {
 
       <div className="relative z-1 mx-auto w-full max-w-xl px-3 pb-3 pt-3 lg:col-start-2 lg:row-start-2 lg:pb-5">
         {isMine ? (
-          <MyTurn key={turnStartedAt} endsAt={speaking?.turnEndsAt ?? null} />
+          <MyTurn key={turnStartedAt} seenAt={turnStartedAt} endsAt={speaking?.turnEndsAt ?? null} />
         ) : (
           <>
             <Next />
@@ -114,20 +114,20 @@ function Lectern({ name, isMine, isAway, turnKey }: { name: string; isMine: bool
 }
 
 /** What I do on my turn: write it if I want to, and say I am done. */
-function MyTurn({ endsAt }: { endsAt: number | null }) {
+function MyTurn({ seenAt, endsAt }: { seenAt: number; endsAt: number | null }) {
   const [passTurn, passing] = useGameMutation(api.game.match.passTurn);
   const [clue, setClue] = useState("");
   const [bornAt] = useState(() => Date.now());
   const dock = useKeyboardLift<HTMLFormElement>();
 
   useLastCall(endsAt, LAST_CALL_MS, () => {
-    if (clue.trim()) void passTurn({ clue: clue.trim() });
+    if (clue.trim()) void passTurn({ clue: clue.trim(), seenAt });
   });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (Date.now() - bornAt < SETTLE_MS) return;
-    void passTurn({ clue: clue.trim() || undefined });
+    void passTurn({ clue: clue.trim() || undefined, seenAt });
   };
 
   return (

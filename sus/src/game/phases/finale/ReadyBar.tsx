@@ -43,7 +43,7 @@ export function ReadyBar({ isLastRound, shown }: { isLastRound: boolean; shown: 
             onClick={() => {
               playSfx("ready");
               buzz(20);
-              void confirm({});
+              void confirm({ seenAt: round.phaseStartedAt });
             }}
           >
             {isLastRound ? "Bora pro pódio" : "Bora pra próxima"}

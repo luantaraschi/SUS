@@ -1,8 +1,16 @@
 /** Phase building blocks. A mode is a selection of these plus its own rules. */
 import type { Id } from "../../_generated/dataModel.js";
-import { orderBallots, shuffle, tallyVotes, type Points, type ScoreInput } from "../core.js";
+import {
+  baseScore,
+  orderBallots,
+  shuffle,
+  stealScore,
+  tallyVotes,
+  type Points,
+  type ScoreInput,
+} from "../core.js";
 import { matchesSecret } from "../text.js";
-import type { PhaseId, PlayerId, RoundOutcome } from "../types.js";
+import type { PhaseId, PlayerId, RoomSettings, RoundOutcome } from "../types.js";
 import type { ModeDefinition, PhaseSpec, Seat, Table } from "./definition.js";
 
 const SECOND = 1000;
@@ -73,24 +81,29 @@ export const writing = (next: PhaseId): PhaseSpec => ({
   next: () => next,
 });
 
-export const speaking = (): PhaseSpec => ({
+/** One person at a time, in an order drawn once, for as many laps as it takes. */
+export const takingTurns = (laps: (settings: RoomSettings) => number): PhaseSpec => ({
   duration: ({ settings }) => (settings.turnTime > 0 ? settings.turnTime * SECOND : null),
   gate: "none",
   eligible: none,
-  turns: true,
+  turns: "clue",
   callVoteTo: "voting",
   enter: (table, now, random) => ({
     speaking: {
       order: shuffle(ids(voters(table)), random),
       index: 0,
       lap: 1,
-      laps: table.settings.laps,
+      laps: laps(table.settings),
       turnStartedAt: now,
       turnEndsAt: null,
     },
   }),
-  bots: { act: "clue", delay: () => [3 * SECOND, 9 * SECOND] },
   next: () => "discussion",
+});
+
+export const speaking = (): PhaseSpec => ({
+  ...takingTurns((settings) => settings.laps),
+  bots: { act: "clue", delay: () => [3 * SECOND, 9 * SECOND] },
 });
 
 export const answering = (): PhaseSpec => ({
@@ -180,6 +193,14 @@ export const verdict = (next: (table: Table) => PhaseId): PhaseSpec => ({
   next,
 });
 
+/** A caught impostor gets one shot at the secret, when the room allows it. */
+export function lastChanceOrResults(table: Table): PhaseId {
+  const { verdict: read } = table.round;
+  const accused = seatOf(table, read?.accusedId ?? null);
+  const canGuess = read?.accusedIsImpostor && accused && !isAbsent(accused);
+  return table.settings.lastChance && canGuess ? "guess" : "results";
+}
+
 export const guess = (): PhaseSpec => ({
   duration: () => 25 * SECOND,
   gate: "none",
@@ -248,6 +269,29 @@ export const results = (
   },
   next: () => "end",
 });
+
+// ------------------------------------------------------------ shared by words
+
+export const wordRules: Pick<
+  ModeDefinition,
+  "secretFor" | "impostorIsUnaware" | "isQuestionPublic" | "unveil" | "score"
+> = {
+  secretFor: (role, content, settings) => {
+    if (role !== "impostor") return { kind: "word", text: content.main };
+    return settings.hintLevel === "hint" && content.alt
+      ? { kind: "hint", text: content.alt }
+      : null;
+  },
+  impostorIsUnaware: false,
+  isQuestionPublic: () => false,
+  unveil: (content) => ({
+    word: content.main,
+    hint: content.alt,
+    questionMain: null,
+    questionImpostor: null,
+  }),
+  score: (input) => [...baseScore(input), ...stealScore(input)],
+};
 
 // -------------------------------------------------------- shared by questions
 

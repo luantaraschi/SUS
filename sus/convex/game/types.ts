@@ -7,7 +7,7 @@
  */
 import type { Id } from "../_generated/dataModel.js";
 
-export const MODE_IDS = ["word", "question", "master"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [
@@ -15,6 +15,7 @@ export const PHASE_IDS = [
   "writing",
   "deal",
   "speaking",
+  "drawing",
   "answering",
   "reveal",
   "discussion",
@@ -40,6 +41,7 @@ export const LIMITS = {
   maxRounds: 10,
   maxImpostors: 3,
   maxLaps: 3,
+  maxDrawLaps: 5,
   nameLength: 16,
   answerLength: 140,
   questionLength: 160,
@@ -75,6 +77,8 @@ export type RoomSettings = {
   lastChance: boolean;
   /** Word mode: how many times the table goes around before the debate. */
   laps: number;
+  /** Draw mode: laps before the table may call the ballot. */
+  drawLaps: number;
   turnTime: number;
   discussionTime: number;
   votingTime: number;
@@ -108,6 +112,8 @@ export type PublicPlayer = {
 };
 
 export type Clue = { playerId: PlayerId; text: string | null; lap: number };
+/** `ink` is read with `decodeInk`, from `ink.ts`. Null when the turn ran out blank. */
+export type Stroke = { playerId: PlayerId; ink: string | null; lap: number };
 export type Answer = { playerId: PlayerId; text: string | null };
 export type Ballot = { voterId: PlayerId; targetId: PlayerId };
 
@@ -201,7 +207,14 @@ export type RoundView = {
   gate: GateView;
   /** Present from "speaking" on (word mode). */
   clues: Clue[];
+  /** Whose turn it is, in the phases played one at a time (clues, strokes). */
   speaking: SpeakingView | null;
+  /** The paper everybody draws on, in modes that have one. Public from the first stroke. */
+  drawing: {
+    strokes: Stroke[];
+    /** Everybody dealt in, including who left: the place here is the pen colour. */
+    palette: PlayerId[];
+  } | null;
   /** Present from "reveal" on (question modes). */
   answers: Answer[];
   /**
@@ -210,7 +223,7 @@ export type RoundView = {
    * audience reads none): comparing the two would tell the impostor who they are.
    */
   questionMain: string | null;
-  /** Asking to open the ballot early, during speaking and discussion. */
+  /** Asking to open the ballot early. Null while the phase does not allow it. */
   callVote: { byIds: PlayerId[]; needed: number } | null;
   /** Who can be voted for, during voting and runoff. */
   candidateIds: PlayerId[];
@@ -291,6 +304,9 @@ export type GameView = {
    */
   departed?: PublicPlayer[];
 };
+
+/** `game/api:sketch`: the stroke being drawn right now, before it is handed in. */
+export type Sketch = { playerId: PlayerId; turnStartedAt: number; ink: string };
 
 /** `game/api:peek` */
 export type RoomPeek = {

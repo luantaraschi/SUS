@@ -9,7 +9,7 @@ const gabarito = Gabarito({ subsets: ["latin"], variable: "--font-gabarito" });
 
 const title = "SUS: tem alguém mentindo nessa mesa";
 const description =
-  "Jogo de dedução para 3 a 12 pessoas, cada uma no seu celular. Todo mundo recebe a palavra, menos o SUS. Sem cadastro.";
+  "Jogo de dedução para 3 a 12 pessoas, cada uma no seu celular. Todo mundo sabe o segredo, menos o SUS. Dê pistas, responda ou desenhe, e ache quem finge. Sem cadastro.";
 
 export const viewport: Viewport = {
   themeColor: "#1a0f12",
