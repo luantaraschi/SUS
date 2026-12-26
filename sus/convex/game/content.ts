@@ -1,11 +1,16 @@
 import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
+import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { drawUnused } from "./core.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question";
+export type ContentKind = "word" | "question" | "drawing";
+
+/** What a pack people wrote must hold to serve a kind: any word can be drawn. */
+export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] =>
+  kind === "question" ? "question" : "word";
 
 export type ContentItem = { main: string; alt: string | null; aliases: readonly string[] };
 export type ContentPack = { key: string; title: string; icon: string; items: ContentItem[] };
@@ -14,17 +19,20 @@ export type ContentPack = { key: string; title: string; icon: string; items: Con
 type WordSource = { word: string; hint: string; aliases?: readonly string[] };
 type QuestionSource = { question: string; impostorQuestion: string };
 
-const CATALOG: Record<ContentKind, ContentPack[]> = {
-  word: DEFAULT_WORD_PACKS.map((pack) => ({
-    key: pack.key,
-    title: pack.title,
-    icon: pack.icon,
-    items: pack.items.map((item: WordSource) => ({
-      main: item.word,
-      alt: item.hint || null,
-      aliases: item.aliases ?? [],
-    })),
+const wordPack = (pack: { key: string; title: string; icon: string; items: WordSource[] }) => ({
+  key: pack.key,
+  title: pack.title,
+  icon: pack.icon,
+  items: pack.items.map((item) => ({
+    main: item.word,
+    alt: item.hint || null,
+    aliases: item.aliases ?? [],
   })),
+});
+
+const CATALOG: Record<ContentKind, ContentPack[]> = {
+  word: DEFAULT_WORD_PACKS.map(wordPack),
+  drawing: DEFAULT_DRAWING_PACKS.map(wordPack),
   question: DEFAULT_QUESTION_PACKS.map((pack) => ({
     key: pack.key,
     title: pack.title,
@@ -93,7 +101,7 @@ export async function snapshotPack(
   const existing = await snapshotOf(ctx, room._id);
   const pack = await ctx.db.get("customPacks", ref.id);
   // A rematch may still use the copy made for the previous match.
-  if (!pack || pack.mode !== kind) return existing !== null && existing.title === room.pack.title;
+  if (!pack || pack.mode !== customKindOf(kind)) return existing !== null && existing.title === room.pack.title;
   if (existing) await ctx.db.delete("matchPacks", existing._id);
   await ctx.db.insert("matchPacks", {
     roomId: room._id,

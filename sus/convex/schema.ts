@@ -132,6 +132,16 @@ export default defineSchema({
     .index("by_round", ["roundId"])
     .index("by_room", ["roomId"]),
 
+  /** The stroke on the pen right now. One row per room, reused turn after turn. */
+  sketches: defineTable({
+    roomId: v.id("gameRooms"),
+    roundId: v.id("gameRounds"),
+    playerId: v.id("gamePlayers"),
+    phaseSeq: v.number(),
+    step: v.number(),
+    ink: v.string(),
+  }).index("by_room", ["roomId"]),
+
   /** Custom pack items frozen when the match starts. */
   matchPacks: defineTable({
     roomId: v.id("gameRooms"),

@@ -18,6 +18,8 @@ export const settingsValidator = v.object({
   hintLevel: v.union(v.literal("none"), v.literal("hint")),
   lastChance: v.boolean(),
   laps: v.number(),
+  /** Rooms opened before the draw mode do not have it. */
+  drawLaps: v.optional(v.number()),
   turnTime: v.number(),
   discussionTime: v.number(),
   votingTime: v.number(),
@@ -129,6 +131,7 @@ export const submissionKindValidator = v.union(
   v.literal("ready"),
   v.literal("answer"),
   v.literal("clue"),
+  v.literal("stroke"),
   v.literal("vote"),
   v.literal("guess"),
   v.literal("note")

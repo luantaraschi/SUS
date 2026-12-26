@@ -2,12 +2,13 @@ import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
 import { auth } from "./auth.js";
-import { officialPacks, type ContentKind } from "./game/content.js";
+import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
 import { cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const contentKindValidator = v.union(v.literal("word"), v.literal("question"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"));
+const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
 
 export type PackOption = {
   key: string;
@@ -39,7 +40,7 @@ async function packsOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"customP
 }
 
 export const getMyPacks = query({
-  args: { mode: v.optional(contentKindValidator) },
+  args: { mode: v.optional(customKindValidator) },
   handler: async (ctx, args) => {
     const userId = await auth.getUserId(ctx);
     if (!userId) return [];
@@ -61,7 +62,7 @@ export const getMergedPackOptions = query({
     return [
       ...defaultOptions(args.mode),
       ...custom
-        .filter((pack) => pack.mode === args.mode)
+        .filter((pack) => pack.mode === customKindOf(args.mode))
         .map((pack) => ({
           key: pack._id,
           title: pack.title,
@@ -83,7 +84,7 @@ export const savePack = mutation({
   args: {
     packId: v.optional(v.id("customPacks")),
     title: v.string(),
-    mode: contentKindValidator,
+    mode: customKindValidator,
     items: v.array(v.object({ content: v.string(), hint: v.string() })),
   },
   handler: async (ctx, args): Promise<Id<"customPacks">> => {

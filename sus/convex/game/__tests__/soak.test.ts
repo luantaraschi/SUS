@@ -5,6 +5,7 @@
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
+import { encodeInk } from "../ink.js";
 import { MODE_IDS, type GameView, type ModeId } from "../types.js";
 import { Game } from "./harness.helper.js";
 
@@ -38,7 +39,7 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
   const questionIsOut = ["discussion", "voting", "runoff", "verdict", "results"].includes(phase);
 
   if (content && !over && view.my?.role !== "master") {
-    const isWord = view.room.modeId === "word";
+    const isWord = view.room.modeId === "word" || view.room.modeId === "draw";
     const mayKnowMain =
       (view.me && !impostors.includes(name) && view.my?.role !== "spectator") ||
       (!isWord && questionIsOut);
@@ -69,7 +70,7 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
   const game = await Game.open(names, {
     modeId,
     bots: seed % 3,
-    settings: { rounds: 3, impostors: 2, laps: 2, turnTime: seed % 2 ? 20 : 0, discussionTime: 30 },
+    settings: { rounds: 3, impostors: 2, laps: 2, drawLaps: 1, turnTime: seed % 2 ? 20 : 0, discussionTime: 30 },
   });
   await game.start();
   const startedAt = Date.now();
@@ -93,7 +94,12 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
         ready: () => game.t.mutation(api.game.match.ready, who),
         answer: () => game.answer(name, `r${name}`),
         vote: () => game.t.mutation(api.game.match.vote, { ...who, targetId: target }),
-        pass: () => game.pass(name, "pista"),
+        pass: () =>
+          game.t.mutation(api.game.match.passTurn, {
+            ...who,
+            clue: "pista",
+            ink: encodeInk([[100, 100], [300, 260]]),
+          }),
         guess: () => game.t.mutation(api.game.match.guess, { ...who, text: "palpite" }),
         call: () => game.call(name),
         write: () =>

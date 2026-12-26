@@ -60,6 +60,7 @@ const ROOM_TABLES = [
   "stageEvents",
   "typing",
   "matchPacks",
+  "sketches",
   "gamePlayers",
 ] as const;
 

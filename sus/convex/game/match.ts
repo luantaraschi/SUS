@@ -5,6 +5,9 @@ import { fail } from "./errors.js";
 import { saveHistory } from "./finish.js";
 import { deleteRound } from "./janitor.js";
 import {
+  ballotToCall,
+  currentSketch,
+  currentSpeaker,
   dropFinishedMatches,
   enterPhase,
   forceAdvance,
@@ -15,8 +18,17 @@ import {
   startRound,
   type LiveTable,
 } from "./machine.js";
+import { decodeInk } from "./ink.js";
 import { isVoter, seatOf } from "./modes/shared.js";
-import { castVote, record, requireEligible, sendAnswer, speak, tryGuess } from "./moves.js";
+import {
+  castVote,
+  drawStroke,
+  record,
+  requireEligible,
+  sendAnswer,
+  speak,
+  tryGuess,
+} from "./moves.js";
 import { peopleIn } from "./roster.js";
 import { whyNotReady } from "./seating.js";
 import { cleanText, normalizeText } from "./text.js";
@@ -129,24 +141,64 @@ export const answer = mutation({
 });
 
 export const passTurn = mutation({
-  args: { ...callerArgs, clue: v.optional(v.string()) },
+  args: {
+    ...callerArgs,
+    clue: v.optional(v.string()),
+    /** The stroke, in the phases that are drawn. See `ink.ts`. */
+    ink: v.optional(v.string()),
+  },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await requireTable(ctx, caller);
     const speaking = table.round.speaking;
-    if (table.round.phase !== "speaking" || !speaking) return null;
+    const kind = specOf(table).turns;
+    if (!kind || !speaking) return null;
     const spoke = table.submissions.some(
       (entry) =>
-        entry.kind === "clue" &&
+        entry.kind === kind &&
         entry.playerId === caller.player._id &&
         entry.phaseSeq === table.round.phaseSeq
     );
     const isTurn = speaking.order[speaking.index] === caller.player._id;
     // Second tap on "pass": the turn is already somebody else's.
     if (!isTurn && spoke) return null;
-    const clue = args.clue === undefined ? null : cleanText(args.clue, LIMITS.clueLength) || null;
-    await speak(ctx, table, caller.player._id, clue);
+    if (kind === "stroke") {
+      await drawStroke(ctx, table, caller.player._id, args.ink ?? "");
+    } else {
+      const clue = args.clue === undefined ? null : cleanText(args.clue, LIMITS.clueLength) || null;
+      await speak(ctx, table, caller.player._id, clue);
+    }
     await maybeAdvance(ctx, caller.room._id);
+    return null;
+  },
+});
+
+/**
+ * The pen while it moves, so the table watches the stroke being made. It is also
+ * what goes on the paper if the turn runs out. Empty text rubs it out.
+ */
+export const sketch = mutation({
+  args: { ...callerArgs, ink: v.string() },
+  handler: async (ctx, args): Promise<null> => {
+    const caller = await requirePlayer(ctx, args);
+    const table = await loadTable(ctx, caller.room);
+    // Whatever was still in flight when the turn ended.
+    if (!table || specOf(table).turns !== "stroke") return null;
+    if (currentSpeaker(table) !== caller.player._id) return null;
+    if (args.ink && !decodeInk(args.ink)) return null;
+    const { _id: roundId, phaseSeq, step } = table.round;
+    const current = await currentSketch(ctx, table.round);
+    if (current) {
+      if (current.ink !== args.ink) await ctx.db.patch("sketches", current._id, { ink: args.ink });
+      return null;
+    }
+    const stale = await ctx.db
+      .query("sketches")
+      .withIndex("by_room", (q) => q.eq("roomId", caller.room._id))
+      .first();
+    const row = { roomId: caller.room._id, roundId, playerId: caller.player._id, phaseSeq, step };
+    if (stale) await ctx.db.replace("sketches", stale._id, { ...row, ink: args.ink });
+    else await ctx.db.insert("sketches", { ...row, ink: args.ink });
     return null;
   },
 });
@@ -156,7 +208,7 @@ export const toggleCallVote = mutation({
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await loadTable(ctx, caller.room);
-    const target = table && specOf(table).callVoteTo;
+    const target = table && ballotToCall(table);
     if (!table || !target) return null;
     if (caller.isHost) {
       await enterPhase(ctx, table, target);
@@ -255,7 +307,7 @@ export const hostSkip = mutation({
     const table = await loadTable(ctx, room);
     if (!table) return null;
     const { round } = table;
-    const openedAt = round.speaking && round.phase === "speaking"
+    const openedAt = round.speaking && specOf(table).turns
       ? round.speaking.turnStartedAt
       : round.phaseStartedAt;
     if (seenAt !== undefined && seenAt !== openedAt) return null;

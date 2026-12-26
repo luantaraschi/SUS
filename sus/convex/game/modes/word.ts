@@ -1,22 +1,20 @@
-import { baseScore, stealScore } from "../core.js";
 import type { ModeDefinition } from "./definition.js";
 import {
   deal,
   discussion,
   guess,
   intro,
-  isAbsent,
+  lastChanceOrResults,
   results,
   runoff,
-  seatOf,
   speaking,
   verdict,
   voting,
+  wordRules,
 } from "./shared.js";
 
-const score: ModeDefinition["score"] = (input) => [...baseScore(input), ...stealScore(input)];
-
 export const wordMode: ModeDefinition = {
+  ...wordRules,
   id: "word",
   content: "word",
   minPlayers: 3,
@@ -30,28 +28,8 @@ export const wordMode: ModeDefinition = {
     discussion: discussion(),
     voting: voting(),
     runoff: runoff(),
-    verdict: verdict((table) => {
-      const { verdict: read } = table.round;
-      const accused = seatOf(table, read?.accusedId ?? null);
-      const canGuess = read?.accusedIsImpostor && accused && !isAbsent(accused);
-      return table.settings.lastChance && canGuess ? "guess" : "results";
-    }),
+    verdict: verdict(lastChanceOrResults),
     guess: guess(),
-    results: results(score),
+    results: results(wordRules.score),
   },
-  secretFor: (role, content, settings) => {
-    if (role !== "impostor") return { kind: "word", text: content.main };
-    return settings.hintLevel === "hint" && content.alt
-      ? { kind: "hint", text: content.alt }
-      : null;
-  },
-  impostorIsUnaware: false,
-  isQuestionPublic: () => false,
-  unveil: (content) => ({
-    word: content.main,
-    hint: content.alt,
-    questionMain: null,
-    questionImpostor: null,
-  }),
-  score,
 };
