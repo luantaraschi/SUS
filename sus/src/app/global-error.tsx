@@ -1,7 +1,7 @@
 "use client";
 
 /** Last resort: the root layout itself failed, so no shared styles here. */
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="pt-BR">
       <body
@@ -25,7 +25,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
         </p>
         <button
           type="button"
-          onClick={reset}
+          onClick={() => retry()}
           style={{
             minHeight: "3.25rem",
             padding: "0 1.75rem",

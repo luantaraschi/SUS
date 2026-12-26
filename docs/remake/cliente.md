@@ -20,4 +20,4 @@ Contrato da base do cliente. Quem escreve tela usa estas peças e não cria outr
 
 ## Ver uma tela sem partida
 `/dev/cena` (só em desenvolvimento) monta qualquer fase com dados inventados:
-`?phase=intro|writing|deal|speaking|answering|reveal|discussion|voting|runoff|verdict|guess|results|lobby|podium&mode=word|question|master&n=3..12&role=crew|impostor|master|spectator&outcome=caught|stolen|escaped|tied|silent&host=0|1&done=0|1`
+`?phase=intro|writing|deal|speaking|answering|reveal|discussion|voting|runoff|verdict|guess|results|lobby|podium&mode=word|question|master&n=3..12&role=crew|impostor|master|spectator&outcome=caught|stolen|escaped|tied|silent|void&host=0|1&done=0|1&sus=1..3&stress=0|1`

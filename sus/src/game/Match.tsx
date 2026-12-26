@@ -2,18 +2,22 @@
 
 import { AnimatePresence, LayoutGroup } from "motion/react";
 import * as m from "motion/react-m";
+import { useState, type ReactNode } from "react";
+import type { MyRoundView, RoundView } from "../../convex/game/types";
 import { PHASE_CUES } from "@/director/cues";
 import { useDirector } from "@/director/useDirector";
+import { cn } from "@/lib/cn";
 import { CastRow } from "./CastRow";
-import { useRound } from "./GameProvider";
+import { GameContext, useGameState, useRound, type GameState } from "./GameProvider";
 import { PHASES } from "./registry";
 import { SocialLayer } from "./social/SocialLayer";
 import { TopBar } from "./TopBar";
 
 /** The frame around every phase: bar, screen, troupe. */
 export function Match() {
-  const { round, players, me } = useRound();
+  const { round, my, players, me } = useRound();
   const phase = PHASES[round.phase];
+  const title = titleFor(round, my) ?? phase.title;
   useDirector(PHASE_CUES[round.phase], round.phaseSeq, round.phaseStartedAt);
 
   const borrowed = phase.borrows?.(round) ?? [];
@@ -21,19 +25,26 @@ export function Match() {
 
   return (
     <LayoutGroup>
-      <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
-        {phase.bare ? <span /> : <TopBar title={phase.title} />}
+      <div className="relative grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
+        {phase.bare ? null : <TopBar title={title} />}
         <main className="relative min-h-0">
-          <AnimatePresence initial={false}>
+          {/* Popped out at its own size: the bar and the ledge come and go, and a
+              screen that is leaving must not jump because of them. */}
+          <AnimatePresence initial={false} mode="popLayout">
             <m.section
               key={round.phaseSeq}
-              aria-label={phase.title}
+              aria-label={title}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { duration: 0.35, delay: 0.08 } }}
               exit={{ opacity: 0, transition: { duration: 0.18 } }}
-              className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain"
+              className={cn(
+                "no-scrollbar absolute inset-x-0 bottom-0 overflow-y-auto overflow-x-clip overscroll-contain",
+                phase.bare ? "top-0" : "top-[calc(max(0.6rem,env(safe-area-inset-top))+3.75rem)] sm:top-19",
+              )}
             >
-              <phase.Screen />
+              <PhaseMemory seq={round.phaseSeq}>
+                <phase.Screen />
+              </PhaseMemory>
             </m.section>
           </AnimatePresence>
         </main>
@@ -42,16 +53,42 @@ export function Match() {
             players={troupe}
             meId={me.id}
             doneIds={round.gate.kind === "none" ? [] : round.gate.doneIds}
-            propsFor={(player) => ({ note: player.id === round.masterId ? "mestre" : undefined })}
+            propsFor={(player) => ({ isMaster: player.id === round.masterId })}
           />
         ) : (
           <span />
         )}
       </div>
       <p aria-live="polite" className="sr-only">
-        Rodada {round.number}. {phase.title}.
+        Rodada {round.number}. {title}.
       </p>
       <SocialLayer />
     </LayoutGroup>
   );
+}
+
+/** The same phase asks different things of different chairs. */
+function titleFor(round: RoundView, my: MyRoundView): string | null {
+  switch (round.phase) {
+    case "writing":
+      return my.role === "master" ? "Arme a cilada" : "Hora do mestre";
+    case "deal":
+      return my.secret ? null : "Os envelopes";
+    case "answering":
+      return my.role === "crew" || my.role === "impostor" ? null : "A mesa responde";
+    default:
+      return null;
+  }
+}
+
+/**
+ * While a screen fades out the game already holds the next phase. This keeps
+ * handing it the last view that was its own, so nothing blanks on the way out.
+ */
+function PhaseMemory({ seq, children }: { seq: number; children: ReactNode }) {
+  const live = useGameState();
+  const [kept, setKept] = useState<GameState>(live);
+  const isOurs = live.view?.round?.phaseSeq === seq;
+  if (isOurs && live !== kept) setKept(live);
+  return <GameContext value={isOurs ? live : kept}>{children}</GameContext>;
 }

@@ -1,0 +1,517 @@
+/* ---------------------------------------------------------------- frame */
+.lobby {
+  --code: min(27vw, 13dvh);
+  display: grid;
+  height: 100dvh;
+  grid-template-rows: auto auto minmax(8rem, 1fr) max-content auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: calc(max(0.6rem, env(safe-area-inset-top)) + 3.125rem);
+  padding: max(0.6rem, env(safe-area-inset-top)) 0.75rem 0;
+}
+/* Same buttons, same places as the bar of the match. */
+@media (min-width: 40rem) {
+  .bar {
+    gap: 0.65rem;
+    height: 4.5rem;
+    padding: 1rem 1.5rem 0;
+  }
+}
+.code {
+  z-index: 1;
+}
+.modes {
+  width: min(100%, 38rem);
+  margin-inline: auto;
+  padding: 0.5rem 0.75rem 0;
+}
+.ticket {
+  margin-block: 0.35rem 0.4rem;
+  max-width: min(28rem, 100% - 1.5rem);
+  animation: caption-in 0.5s var(--ease-stage) 0.5s backwards;
+}
+.people {
+  width: 100%;
+}
+.counter {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+}
+.desk,
+.programme {
+  display: none;
+}
+
+/*
+ * Wide: shows, code and desk along the top, and the troupe gets the whole
+ * floor below, up to the desk. The code hangs in the middle, in the light.
+ */
+@media (min-width: 64rem) {
+  .lobby {
+    --code: min(11vw, 19dvh, 14rem);
+    --edge: 1.25rem;
+    --desk: clamp(20rem, 27vw, 25rem);
+    --rack: clamp(8.5rem, 23dvh, 16rem);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bar bar bar"
+      "modes code desk"
+      "people people people"
+      "counter counter counter";
+    column-gap: 1rem;
+  }
+  .bar {
+    grid-area: bar;
+  }
+  .code {
+    grid-area: code;
+    align-self: start;
+    margin-top: -1.5rem;
+  }
+  .modes {
+    grid-area: modes;
+    align-self: start;
+    width: auto;
+    max-width: 38rem;
+    height: calc(var(--rack) + 3.9rem);
+    margin: -1.5rem 0 0;
+    padding: 0 0 0 var(--edge);
+  }
+  .ticket {
+    display: none;
+  }
+  .people {
+    grid-area: people;
+    align-self: end;
+  }
+  .counter {
+    grid-area: counter;
+  }
+  .desk,
+  .programme {
+    grid-area: 2 / 3 / 4 / 4;
+    z-index: 2;
+    display: block;
+    /* From the top, so the first rows stay put when the mode changes. */
+    align-self: start;
+    justify-self: end;
+    width: var(--desk);
+    margin: 0.5rem var(--edge) 1rem 0;
+    max-height: calc(100% - 1.5rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #7a4c4f transparent;
+    padding: 1rem 1.1rem 0;
+  }
+  /* Says "there is more" when the desk does not fit. */
+  .desk::after {
+    content: "";
+    position: sticky;
+    bottom: 0;
+    display: block;
+    height: 1.1rem;
+    background: linear-gradient(transparent, #201014 70%);
+    pointer-events: none;
+  }
+  .programme {
+    padding-bottom: 1rem;
+    transform: rotate(0.8deg);
+  }
+}
+
+/* Clear of the lamps on the frame. */
+@media (min-width: 80rem) {
+  .lobby {
+    --edge: 2rem;
+  }
+  .desk,
+  .programme {
+    padding-inline: 1.35rem;
+  }
+}
+@media (min-width: 100rem) {
+  .lobby {
+    --edge: 4.75rem;
+  }
+}
+
+/* ---------------------------------------------------------------- code */
+.letter {
+  position: relative;
+  display: block;
+  height: 0.86em;
+  color: var(--color-paper);
+  text-shadow:
+    0 0.035em 0 var(--color-paper-deep),
+    0 0.075em 0 rgb(26 15 18 / 0.9),
+    0 0.12em 0.25em rgb(10 4 6 / 0.6);
+  transform: rotate(var(--tilt));
+}
+.cord {
+  position: absolute;
+  bottom: 92%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 0.7em;
+  background: linear-gradient(transparent, #b98a52);
+}
+.flip {
+  animation: flip-in 0.45s var(--ease-pop) calc(var(--i) * 55ms) backwards;
+}
+.blank {
+  display: block;
+  width: 0.42em;
+  height: 0.6em;
+  margin-block: 0.13em;
+  border-radius: 0.09em;
+  background: var(--color-velvet);
+  box-shadow: 0 0.05em 0 var(--color-velvet-deep);
+}
+.wave .letter {
+  animation: hop 0.5s var(--ease-stage) calc(var(--i) * 60ms) backwards;
+}
+.wave .flip {
+  animation: none;
+}
+.hint {
+  padding-top: 0.125rem;
+  color: var(--color-sand);
+  line-height: 1.375;
+  transition: color 0.3s;
+}
+/* Small phones give this line to the troupe; it still answers the tap. */
+@media (max-height: 49.99rem) and (max-width: 63.99rem) {
+  .hint {
+    position: absolute;
+    top: 100%;
+    transition: opacity 0.3s;
+  }
+  .quiet {
+    opacity: 0;
+  }
+}
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(6em) rotateX(-90deg);
+  }
+}
+@keyframes hop {
+  0% {
+    transform: rotate(var(--tilt));
+  }
+  35% {
+    transform: translate3d(0, -13%, 0) rotate(calc(var(--tilt) * -2));
+  }
+  70% {
+    transform: translate3d(0, 2%, 0) rotate(var(--tilt));
+  }
+}
+
+/* --------------------------------------------------------------- modes */
+.rack {
+  container-type: size;
+}
+/* One size whatever the length of the line below, so the shows never jump. */
+@media (min-width: 64rem) {
+  .rack {
+    flex: none;
+    height: var(--rack);
+  }
+}
+.show {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  border-radius: var(--radius-felt);
+}
+.hanger {
+  position: relative;
+  display: block;
+  width: min(100%, 100cqh - 1.6rem);
+  max-width: 13rem;
+  aspect-ratio: 1;
+  transform: translate3d(0, -7%, 0) scale(0.78);
+  transform-origin: 50% 40%;
+  transition: transform 0.6s var(--ease-pop);
+}
+/* What it hangs from, lost in the dark above. */
+.swing::before {
+  content: "";
+  position: absolute;
+  bottom: 95%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 4.5rem;
+  background: linear-gradient(transparent, #b98a52);
+}
+.swing {
+  position: absolute;
+  inset: 0;
+  opacity: 0.75;
+  transform-origin: 50% 4%;
+  transition: opacity 0.35s ease-out;
+}
+.glow {
+  position: absolute;
+  inset: -22%;
+  background: radial-gradient(closest-side, rgb(255 183 50 / 0.34), rgb(255 183 50 / 0.1) 55%, transparent);
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+.label {
+  position: relative;
+  color: var(--color-sand);
+  text-align: center;
+  transition: color 0.3s ease-out;
+}
+.show[data-on] .hanger {
+  transform: none;
+}
+.show[data-on] .swing {
+  opacity: 1;
+  animation: swing 1.7s ease-out;
+}
+.show[data-on] .glow {
+  opacity: 1;
+}
+.show[data-on] .label {
+  color: var(--color-tungsten);
+}
+.pickable:active .hanger {
+  transform: translate3d(0, 2%, 0) scale(0.84);
+  transition-duration: 0.12s;
+}
+.pickable[data-on]:active .hanger {
+  transform: scale(0.95);
+}
+@media (hover: hover) {
+  .pickable:hover:not([data-on]) .swing {
+    opacity: 0.95;
+  }
+  .pickable:hover:not([data-on]) .label {
+    color: var(--color-paper);
+  }
+}
+@keyframes swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  14% {
+    transform: rotate(9deg);
+  }
+  36% {
+    transform: rotate(-6.5deg);
+  }
+  57% {
+    transform: rotate(3.8deg);
+  }
+  78% {
+    transform: rotate(-1.6deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* -------------------------------------------------------------- people */
+/*
+ * Puppets are as big as the screen allows: by columns, and by the height that
+ * is left once the fixed parts of the screen are paid for. On phones that
+ * height is always taken, so nothing the host is touching moves when somebody
+ * arrives. Rows and columns come from Troupe.tsx.
+ */
+.house {
+  --cap: 9rem;
+  --room: calc(87dvh - 24.75rem);
+  isolation: isolate;
+  container-type: inline-size;
+  display: flex;
+  min-height: var(--room);
+  align-items: flex-end;
+}
+.troupe {
+  --cols: var(--cols-short);
+  --rows: var(--rows-short);
+  --w: min(var(--cap), (100cqw - 1rem) / var(--cols), var(--room) / var(--rows) - 0.8rem);
+  width: calc(var(--w) * var(--cols));
+  margin-inline: auto;
+}
+.troupe > li {
+  width: var(--w);
+}
+/* The riser the back rows stand on. Hidden by the counter in the front row. */
+.troupe > li::before {
+  content: "";
+  position: absolute;
+  inset: auto -1px -1.05rem;
+  height: 1.05rem;
+  background: url("/art/stage/bancada.webp") 0 0 / auto 100% repeat-x;
+  filter: brightness(0.62);
+}
+@media (min-height: 44rem) {
+  .troupe {
+    --cols: var(--cols-medium);
+    --rows: var(--rows-medium);
+  }
+}
+@media (min-height: 50rem), (min-width: 64rem) {
+  .troupe {
+    --cols: var(--cols-tall);
+    --rows: var(--rows-tall);
+  }
+}
+@media (min-height: 50rem) {
+  .house {
+    --cap: 12rem;
+    --room: calc(87dvh - 28.5rem);
+  }
+}
+/* Tablets have the width: more people side by side. */
+@media (min-width: 40rem) {
+  .house {
+    --cap: 15rem;
+  }
+  .troupe {
+    --cols: var(--cols-medium);
+    --rows: var(--rows-medium);
+  }
+}
+@media (min-width: 64rem) {
+  .house {
+    --left: var(--edge);
+    --right: calc(var(--desk) + var(--edge) + 1.5rem);
+    --cap: min(17vw, 19rem);
+    --room: calc(100dvh - 17.6rem - var(--rack));
+    min-height: 0;
+    padding-inline: var(--left) var(--right);
+  }
+  .troupe {
+    --cols: var(--cols-wide);
+    --rows: var(--rows-wide);
+    --all: calc(var(--w) * var(--cols));
+    /* Under the code while there is room for it, then as far left as needed. */
+    margin-inline: clamp(0px, 50vw - var(--left) - var(--all) / 2, 100cqw - var(--all)) 0;
+  }
+}
+/* A small phone with the browser bar on show: faces before slogans. */
+@media (max-height: 38rem) and (max-width: 63.99rem) {
+  .pitch {
+    display: none;
+  }
+  .lobby {
+    grid-template-rows: auto auto minmax(6.75rem, 1fr) max-content auto auto;
+  }
+  .house {
+    --room: calc(100dvh - 27.75rem);
+  }
+}
+@media (max-height: 30rem) {
+  .house {
+    --room: 9rem;
+  }
+}
+.rise {
+  animation: rise 0.72s cubic-bezier(0.3, 1.42, 0.5, 1) backwards;
+}
+.squash {
+  position: relative;
+  transform-origin: 50% 100%;
+  transition: transform 0.3s var(--ease-pop);
+}
+.squash:has(button:active) {
+  transform: scale(1.06, 0.9);
+  transition-duration: 0.07s;
+}
+.crown {
+  position: absolute;
+  top: -3%;
+  left: 50%;
+  width: 23%;
+  height: auto;
+  aspect-ratio: 1;
+  margin-left: -11.5%;
+  color: var(--color-ink);
+  fill: var(--color-tungsten);
+  filter: drop-shadow(0 0.12rem 0 var(--color-tungsten-deep));
+  transform: rotate(-7deg);
+}
+.seat {
+  display: grid;
+  width: 68%;
+  height: 74%;
+  place-items: center;
+  border: 2px dashed rgb(217 191 157 / 0.65);
+  border-bottom: 0;
+  border-radius: 48% 48% 0 0;
+  background: rgb(26 15 18 / 0.55);
+  color: var(--color-sand);
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.25s var(--ease-pop),
+    color 0.2s;
+}
+button:hover > span > .seat {
+  color: var(--color-paper);
+}
+button:active > span > .seat {
+  transform: scale(1.05, 0.88);
+}
+@keyframes rise {
+  from {
+    transform: translate3d(0, 118%, 0) rotate(7deg);
+  }
+}
+
+/* --------------------------------------------------------------- small */
+.caption {
+  animation: caption-in 0.36s var(--ease-stage) backwards;
+}
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.45rem, 0);
+  }
+}
+.hop {
+  animation: button-hop 0.6s var(--ease-stage) 0.25s backwards;
+}
+@keyframes button-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translate3d(0, -14%, 0) rotate(-0.8deg);
+  }
+  62% {
+    transform: translate3d(0, 3%, 0);
+  }
+}
+
+/* Phone on its side: let the page scroll and keep the button in reach. */
+@media (max-height: 30rem) {
+  .lobby {
+    --code: 5rem;
+    display: block;
+  }
+  .modes {
+    display: flex;
+    height: 13rem;
+  }
+}

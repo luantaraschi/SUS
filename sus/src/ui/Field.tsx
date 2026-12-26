@@ -51,8 +51,9 @@ function Frame({
 function Count({ value, max }: { value: unknown; max?: number }) {
   const length = typeof value === "string" ? value.length : 0;
   if (!max || length < max * 0.6) return null;
+  // Ink on paper, paper on velvet: the counter takes the colour of where it sits.
   return (
-    <span className={cn("ml-auto text-base tabular-nums text-sand", length >= max && "text-blush")}>
+    <span className={cn("ml-auto text-base tabular-nums opacity-80", length >= max && "font-bold opacity-100")}>
       {length}/{max}
     </span>
   );

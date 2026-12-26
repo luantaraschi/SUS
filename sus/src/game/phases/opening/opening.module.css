@@ -1,0 +1,244 @@
+/* Pieces of the opening phases. Fractions below are measured on the 512px art:
+   hinge at 42.5%, pocket tip at 70.5%, bottom edge at 81%. */
+
+.scene {
+  container-type: size;
+  padding-top: 0.6rem;
+  perspective: 60rem;
+}
+
+.hold {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------ envelope */
+.envelope {
+  --w: min(94cqw, 38rem, 128cqh);
+  /* How much envelope shows below the card once it is out. */
+  --tuck: 0.27;
+  /* Card: as tall as the room allows, never taller than its own width. */
+  --card-h: min(calc(100cqh - var(--tuck) * var(--w)), 0.66 * var(--w));
+  position: relative;
+  display: block;
+  width: var(--w);
+  height: calc(var(--card-h) + var(--tuck) * var(--w));
+  animation: envelope-land 0.75s var(--ease-stage) backwards;
+}
+@keyframes envelope-land {
+  from {
+    transform: translate3d(0, -110cqh, 0) rotate(-16deg);
+  }
+  60% {
+    transform: translate3d(0, 2%, 0) rotate(2deg);
+  }
+}
+
+/* Both halves of the envelope move as one. Shut, it rests higher up; open, it
+   gives way to the card. */
+.body {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(-0.19 * var(--w));
+  height: var(--w);
+  perspective: 60rem;
+}
+.body,
+.slot {
+  pointer-events: none;
+  transform: translate3d(0, calc(var(--card-h) * -0.42), 0);
+  transition: transform 0.3s 0.08s var(--ease-stage);
+}
+.envelope[data-open] .body,
+.envelope[data-open] .slot {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.42s var(--ease-stage);
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  background: url("/art/props/envelope-aberto.webp") 0 0 / 100% 100%;
+}
+.back {
+  clip-path: inset(42% 0 0 0);
+}
+.pocket {
+  clip-path: polygon(0 43.6%, 8.5% 43.6%, 49.5% 70.3%, 91.5% 43.6%, 100% 43.6%, 100% 84%, 0 84%);
+}
+.flapUp {
+  clip-path: inset(0 0 57% 0);
+  transform-origin: 50% 43%;
+  transform: rotateX(-90deg);
+  transition: transform 0.1s 0.14s ease-in;
+}
+.envelope[data-open] .flapUp {
+  transform: rotateX(0deg);
+  transition: transform 0.16s 0.1s var(--ease-pop);
+}
+/* The sealed photo is the whole face while shut, so no seam ever shows. */
+.flapDown {
+  background-image: url("/art/props/envelope-fechado.webp");
+  clip-path: polygon(
+    5% 41%, 95% 41%, 94% 45.5%, 59.5% 63.5%, 59.5% 70%, 56% 75.5%, 50% 77.5%, 43% 76%, 38.5% 71.5%, 37.5% 65%,
+    6.5% 45.5%
+  );
+  transform-origin: 50% 42%;
+  transform: rotateX(0deg);
+  transition:
+    transform 0.14s 0.22s ease-out,
+    opacity 0s 0.22s;
+}
+.envelope[data-open] .flapDown {
+  opacity: 0;
+  transform: rotateX(90deg);
+  transition:
+    transform 0.1s ease-in,
+    opacity 0s 0.09s;
+}
+.envelope[data-invite] .flapDown {
+  animation: flap-invite 3.2s 1.4s ease-in-out infinite;
+}
+@keyframes flap-invite {
+  0%,
+  62%,
+  100% {
+    transform: rotateX(0deg);
+  }
+  74% {
+    transform: rotateX(26deg);
+  }
+  84% {
+    transform: rotateX(6deg);
+  }
+  90% {
+    transform: rotateX(16deg);
+  }
+}
+
+/* Clips the card at the bottom of the pocket, so it comes out of the paper. */
+.slot {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(-100% 0 calc(0.02 * var(--w)) 0);
+}
+.slide {
+  position: absolute;
+  top: 0;
+  left: 7.5%;
+  width: 85%;
+  height: var(--card-h);
+  visibility: hidden;
+  transform: translate3d(0, 78%, 0) scale(0.94);
+  transition:
+    transform 0.17s ease-in,
+    visibility 0s 0.17s;
+}
+.envelope[data-open] .slide {
+  visibility: visible;
+  transform: translate3d(0, 0, 0) rotate(-0.8deg);
+  transition:
+    transform 0.4s 0.15s cubic-bezier(0.3, 1.28, 0.5, 1),
+    visibility 0s 0.13s;
+}
+
+/* A question on a small phone needs every line, so there the card ends up in
+   front of the pocket instead of tucked into it. */
+@container (max-height: 17rem) {
+  .envelope[data-question] {
+    --w: min(94cqw, 145cqh);
+    --tuck: 0.1;
+  }
+  .envelope[data-question][data-open] .pocket {
+    opacity: 0;
+    transition: opacity 0.14s 0.3s linear;
+  }
+}
+
+/* ---------------------------------------------------------------- card */
+.card {
+  container-type: size;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: min(0.6rem, 3cqh);
+  padding: 0.75rem 0.9rem 0;
+  text-align: center;
+}
+.slide .card {
+  padding-bottom: calc(var(--w) * 0.05);
+}
+.word {
+  margin-block: auto;
+  font-size: min(calc(100cqw * var(--k)), 42cqh);
+}
+.question {
+  margin-block: auto;
+  font-size: clamp(1.05rem, min(7.6cqw, 12cqh), 2.4rem);
+  line-height: 1.18;
+}
+.questionLong {
+  margin-block: auto;
+  font-size: clamp(1rem, min(5.2cqw, 9cqh), 1.5rem);
+  line-height: 1.18;
+}
+.lead {
+  font-size: clamp(1rem, 4.4cqw, 1.35rem);
+}
+.foot {
+  font-size: clamp(0.875rem, 3.7cqw, 1.15rem);
+}
+/* A long question on a small phone needs the room more than the aside does. */
+@container (max-height: 9rem) {
+  .footLong {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------- sign and ropes */
+.rope {
+  width: 0.55rem;
+  border-radius: 0.3rem;
+  background: repeating-linear-gradient(-32deg, #d9a441 0 0.22rem, #9c6a1f 0.22rem 0.36rem);
+  box-shadow: 0.12rem 0 0.3rem rgb(10 4 6 / 0.5);
+}
+
+/* ---------------------------------------------------------- paper line */
+.cord {
+  background: linear-gradient(#d9a441, #8f5f1a);
+  box-shadow: 0 0.15rem 0.3rem rgb(10 4 6 / 0.55);
+}
+
+/* ----------------------------------------------------------- limelight */
+/* The blur is static: it only softens the edges of the cut. */
+.beam {
+  filter: blur(9px);
+}
+.beam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(255 214 130 / 0.36), rgb(255 190 80 / 0.06) 88%, transparent);
+  clip-path: polygon(41% 0, 59% 0, 94% 100%, 6% 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .flapUp,
+  .flapDown,
+  .slide,
+  .slot,
+  .envelope[data-open] .body,
+  .envelope[data-open] .slot,
+  .envelope[data-open] .flapUp,
+  .envelope[data-open] .flapDown,
+  .envelope[data-open] .slide {
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
+  }
+}

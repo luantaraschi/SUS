@@ -1,0 +1,259 @@
+"use client";
+
+import { useMutation } from "convex/react";
+import dynamic from "next/dynamic";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../../../convex/_generated/api";
+import { playSfx } from "@/director/audio";
+import { errorText } from "@/game/GameProvider";
+import { cn } from "@/lib/cn";
+import { stage } from "@/stage";
+import { Button, Segmented, TextArea, TextField } from "@/ui";
+import { toast } from "@/ui/toast";
+import { savePackDraft, type PackDraft } from "./packDraft";
+import { PACK_LIMITS, parsePack, type PackKind, type PackLine } from "./parsePack";
+import { useAccount } from "./useAccount";
+
+const SignInSheet = dynamic(() => import("./SignInSheet").then((mod) => mod.SignInSheet), { ssr: false });
+
+const ENOUGH = 10;
+
+const COPY: Record<PackKind, { one: string; many: string; hint: string; placeholder: string }> = {
+  word: {
+    one: "palavra",
+    many: "palavras",
+    hint: "Uma por linha. A dica do impostor vem depois de dois pontos e é opcional.",
+    placeholder: "Feijoada: pede uma soneca depois\nTia do zap: figurinha às seis da manhã\nFusca",
+  },
+  question: {
+    one: "par",
+    many: "pares",
+    hint: "Um par por linha: a pergunta da mesa e, logo depois, a do impostor.",
+    placeholder:
+      "Que comida lembra a casa da sua avó? Que comida você faria para impressionar?\nQuantos cafés você toma por dia? Quantos alarmes você põe para acordar?",
+  },
+};
+
+export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: () => void }) {
+  const [title, setTitle] = useState(initial.title);
+  const [kind, setKind] = useState<PackKind>(initial.kind);
+  const [text, setText] = useState(initial.text);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<{ field: "title" | "text" | "save"; text: string } | null>(null);
+  const [signIn, setSignIn] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const account = useAccount();
+  const createPack = useMutation(api.packs.createPack);
+  const deletePack = useMutation(api.packs.deletePack);
+  const desk = useRef<HTMLDivElement>(null);
+
+  const saveOnceIn = useRef(false);
+
+  const copy = COPY[kind];
+  // The list can be long; typing never waits for the preview.
+  const deferredText = useDeferredValue(text);
+  const lines = useMemo(() => parsePack(deferredText, kind), [deferredText, kind]);
+  const good = useMemo(() => lines.filter((line) => !line.problem), [lines]);
+  const broken = lines.length - good.length;
+
+  const draft = useRef<PackDraft>(initial);
+  useEffect(() => {
+    draft.current = { packId: initial.packId, title, kind, text };
+    // Opening a pack just to look leaves no draft behind.
+    if (title === initial.title && kind === initial.kind && text === initial.text) return;
+    const timer = setTimeout(() => savePackDraft(draft.current), 400);
+    return () => clearTimeout(timer);
+  }, [initial, title, kind, text]);
+
+  const fieldOf = (selector: "input" | "textarea") =>
+    desk.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector === "input" ? 'input[name="titulo"]' : "textarea");
+
+  /** Puts the cursor on the line that needs fixing, already selected. */
+  const goToLine = (line: number) => {
+    const area = fieldOf("textarea") as HTMLTextAreaElement | null | undefined;
+    if (!area) return;
+    const rows = text.split("\n");
+    const start = rows.slice(0, line - 1).reduce((sum, row) => sum + row.length + 1, 0);
+    area.focus();
+    area.setSelectionRange(start, start + (rows[line - 1]?.length ?? 0));
+    area.scrollTop = (area.scrollHeight / rows.length) * Math.max(0, line - 3);
+    area.scrollIntoView({ block: "center" });
+  };
+
+  const save = async () => {
+    const current = parsePack(text, kind).filter((line) => !line.problem);
+    if (!title.trim()) {
+      setProblem({ field: "title", text: "Dê um nome ao pacote." });
+      playSfx("error");
+      return fieldOf("input")?.focus();
+    }
+    if (current.length === 0) {
+      setProblem({ field: "text", text: `Escreva pelo menos ${kind === "word" ? "uma palavra" : "um par"}.` });
+      playSfx("error");
+      return fieldOf("textarea")?.focus();
+    }
+    setProblem(null);
+    if (account.status !== "member") {
+      savePackDraft({ packId: initial.packId, title, kind, text });
+      setTouched(true);
+      saveOnceIn.current = true;
+      return setSignIn(true);
+    }
+    setSaving(true);
+    try {
+      await createPack({ title: title.trim(), mode: kind, items: current.map(({ content, hint }) => ({ content, hint })) });
+      // The backend has no update yet: write the new one first, then drop the
+      // old, so a failure leaves a copy instead of a hole.
+      if (initial.packId) await deletePack({ packId: initial.packId }).catch(() => undefined);
+      savePackDraft(null);
+      playSfx("confetti");
+      stage.burst("confetti", { amount: 60 });
+      toast(`${title.trim()} está no baú.`);
+      onDone();
+    } catch (error) {
+      setProblem({ field: "save", text: errorText(error) });
+      setSaving(false);
+    }
+  };
+
+  // Signing in was a detour on the way to saving: pick up where it stopped.
+  // The ref has to hold this render's `save`, so it is written first.
+  const latestSave = useRef(save);
+  useEffect(() => {
+    latestSave.current = save;
+  });
+  useEffect(() => {
+    if (account.status !== "member" || !saveOnceIn.current) return;
+    saveOnceIn.current = false;
+    void latestSave.current();
+  }, [account.status]);
+
+  return (
+    <div ref={desk} className="lg:grid lg:grid-cols-2 lg:gap-12">
+      <div className="flex flex-col gap-5">
+        <Segmented
+          label="Tipo de pacote"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "word", label: "Palavras" },
+            { value: "question", label: "Pares de perguntas" },
+          ]}
+        />
+        <TextField
+          label="Nome do pacote"
+          name="titulo"
+          value={title}
+          maxLength={PACK_LIMITS.title}
+          counter
+          autoComplete="off"
+          placeholder="Coisas da firma"
+          onChange={(event) => {
+            setTitle(event.target.value);
+            if (problem?.field === "title") setProblem(null);
+          }}
+          error={problem?.field === "title" ? problem.text : null}
+        />
+        <TextArea
+          label="A lista"
+          value={text}
+          spellCheck
+          wrap={kind === "word" ? "off" : "soft"}
+          placeholder={copy.placeholder}
+          onChange={(event) => {
+            setText(event.target.value);
+            if (problem?.field === "text") setProblem(null);
+          }}
+          hint={copy.hint}
+          error={problem?.field === "text" ? problem.text : null}
+          className="h-[38dvh] min-h-52 lg:h-[33dvh]"
+        />
+      </div>
+
+      <div className="mt-8 lg:mt-0">
+        <Preview lines={lines} kind={kind} onFix={goToLine} />
+      </div>
+
+      <div className="sticky bottom-0 z-1 -mx-5 mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-ink px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 lg:col-span-2 lg:mx-0 lg:px-0">
+        <p aria-live="polite" className="text-base text-sand">
+          {problem?.field === "save" ? (
+            <span className="font-semibold text-blush">{problem.text}</span>
+          ) : good.length === 0 ? (
+            "O rascunho fica guardado neste aparelho."
+          ) : broken > 0 ? (
+            `${broken === 1 ? "1 linha com problema fica" : `${broken} linhas com problema ficam`} de fora.`
+          ) : good.length < ENOUGH ? (
+            `Com ${ENOUGH} ou mais, a noite rende.`
+          ) : (
+            "Tudo certo com a lista."
+          )}
+        </p>
+        <Button size="lg" pending={saving} onClick={save} className="w-full px-6 text-2xl sm:w-auto sm:text-3xl">
+          {saving
+            ? "Guardando"
+            : good.length === 0
+              ? "Guardar pacote"
+              : `Guardar ${good.length} ${good.length === 1 ? copy.one : copy.many}`}
+        </Button>
+      </div>
+
+      {touched ? (
+        <SignInSheet
+          open={signIn}
+          onOpenChange={setSignIn}
+          description="O pacote mora na sua conta, para abrir em qualquer aparelho. O que você escreveu não se perde."
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; onFix: (line: number) => void }) {
+  const isWord = kind === "word";
+  return (
+    <section aria-labelledby="previa">
+      <h2 id="previa" className="display text-2xl">
+        Como fica na mesa
+      </h2>
+      {lines.length === 0 ? (
+        <p className="mt-2 text-lg text-sand">
+          {isWord
+            ? "Escreva ou cole a lista. Cada linha vira um papel de envelope."
+            : "Escreva ou cole a lista. Cada linha vira duas perguntas: uma para a mesa, outra para o impostor."}
+        </p>
+      ) : (
+        <ol className="paper no-scrollbar mt-3 divide-y-2 divide-dashed divide-paper-deep px-4 lg:max-h-[58dvh] lg:overflow-y-auto">
+          {lines.map((line) => (
+            <li key={line.line} className="flex gap-3 py-2.5">
+              <span className="display w-7 shrink-0 text-right text-xl leading-7 tabular-nums text-ink/65">{line.line}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className={cn("block font-bold leading-7", isWord && "text-lg", line.problem && "line-through decoration-2 decoration-tomato-deep")}>
+                  {line.content || line.hint}
+                </span>
+                {line.problem ? (
+                  <button
+                    type="button"
+                    onClick={() => onFix(line.line)}
+                    className="min-h-11 text-left font-semibold leading-snug text-tomato-deep underline decoration-2 underline-offset-4"
+                  >
+                    {line.problem}
+                  </button>
+                ) : (
+                  <span className="block leading-snug text-ink/75">
+                    {line.hint ? (
+                      <>
+                        <span className="font-semibold">Impostor:</span> {line.hint}
+                      </>
+                    ) : (
+                      "Impostor sem dica"
+                    )}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

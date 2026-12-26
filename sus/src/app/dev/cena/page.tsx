@@ -5,7 +5,7 @@ import type { SceneOptions } from "@/game/dev/fixtures";
 
 /**
  * Any screen, any table, no match needed. Development only.
- * /dev/cena?phase=verdict&mode=word&n=8&role=impostor&outcome=escaped&host=1&done=1
+ * /dev/cena?phase=verdict&mode=word&n=8&role=impostor&outcome=escaped&host=1&done=1&sus=2&stress=1
  */
 export default async function ScenePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (process.env.NODE_ENV === "production") notFound();
@@ -20,6 +20,8 @@ export default async function ScenePage({ searchParams }: { searchParams: Promis
       host={query.host !== "0"}
       outcome={(query.outcome ?? "caught") as SceneOptions["outcome"]}
       done={query.done === "1"}
+      impostors={Math.min(3, Math.max(1, Number(query.sus ?? 1)))}
+      stress={query.stress === "1"}
     />
   );
 }

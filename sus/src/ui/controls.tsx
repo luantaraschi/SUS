@@ -127,7 +127,8 @@ export function Stepper({
         <IconButton label={`Diminuir ${label.toLowerCase()}`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}>
           <Minus className="size-5" strokeWidth={3} />
         </IconButton>
-        <output aria-live="polite" className="display min-w-10 text-center text-3xl tabular-nums">
+        {/* One width for "3" and "2 min", so minus and plus never move under the thumb. */}
+        <output aria-live="polite" className="display min-w-[4.4rem] text-center text-[1.6rem] tabular-nums">
           {format(value)}
         </output>
         <IconButton label={`Aumentar ${label.toLowerCase()}`} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>

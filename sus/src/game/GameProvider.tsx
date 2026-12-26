@@ -77,18 +77,19 @@ export type Game = GameView & {
 export function useGame(): Game {
   const { view, code } = useGameState();
   if (!view?.me) throw new Error("useGame needs a joined room");
-  const { me, players } = view;
+  const { me, players, departed } = view;
   return useMemo(() => {
     const byId = new Map(players.map((player) => [player.id, player]));
+    const gone = new Map(departed?.map((player) => [player.id, player]));
     return {
       ...view,
       me,
       code,
       isHost: me.isHost,
       player: (id) => (id ? byId.get(id) : undefined),
-      nameOf: (id) => (id ? (byId.get(id)?.name ?? "Quem saiu") : ""),
+      nameOf: (id) => (id ? ((byId.get(id) ?? gone.get(id))?.name ?? "Quem saiu") : ""),
     };
-  }, [view, me, players, code]);
+  }, [view, me, players, departed, code]);
 }
 
 /** For phase screens: the round is guaranteed. */

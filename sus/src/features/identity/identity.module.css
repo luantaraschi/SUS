@@ -1,0 +1,78 @@
+/* The troupe comes up from behind the counter once the curtain is out of the way. */
+.rise {
+  animation: rise 0.9s cubic-bezier(0.3, 1.35, 0.5, 1) var(--late, 0.9s) backwards;
+}
+@keyframes rise {
+  from {
+    transform: translate3d(0, 105%, 0);
+  }
+}
+
+.say {
+  transform-origin: 50% 118%;
+  animation: say 0.42s cubic-bezier(0.34, 1.5, 0.64, 1) var(--late, 0s) backwards;
+}
+.tail {
+  top: calc(100% - 1px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Beside the head: the same square the picker gives its hero, 3rem of ledge included. */
+.asideLg,
+.asideXl {
+  display: contents;
+}
+@media (min-width: 64rem) {
+  .asideLg {
+    position: absolute;
+    bottom: 3rem;
+    left: 50%;
+    z-index: 10;
+    display: block;
+    height: min(100% - 3rem, 34rem);
+    aspect-ratio: 1;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .asideLg .say {
+    transform-origin: -12% 80%;
+    pointer-events: auto;
+  }
+  .asideLg .tail {
+    top: auto;
+    bottom: 1.1rem;
+    left: auto;
+    right: calc(100% - 0.4rem);
+    transform: rotate(82deg);
+  }
+}
+@media (min-width: 80rem) {
+  .asideXl {
+    position: absolute;
+    bottom: 3rem;
+    left: 50%;
+    z-index: 10;
+    display: block;
+    height: min(100% - 3rem, 34rem);
+    aspect-ratio: 1;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .asideXl .say {
+    transform-origin: -12% 80%;
+    pointer-events: auto;
+  }
+  .asideXl .tail {
+    top: auto;
+    bottom: 1.1rem;
+    left: auto;
+    right: calc(100% - 0.4rem);
+    transform: rotate(82deg);
+  }
+}
+@keyframes say {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.6rem, 0) scale(0.86) rotate(2deg);
+  }
+}

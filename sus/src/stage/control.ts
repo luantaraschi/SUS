@@ -67,9 +67,11 @@ export const CURTAIN_MS = { close: 700, open: 950 } as const;
 /** Phone vibration; silently ignored where unsupported. */
 export function buzz(pattern: number | number[]) {
   if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+  // Chrome logs an error for every buzz before the first tap on the page.
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try {
     navigator.vibrate(pattern);
   } catch {
-    // Some browsers throw before the first user gesture.
+    // Some embedded browsers throw instead of ignoring it.
   }
 }

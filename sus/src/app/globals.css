@@ -63,6 +63,8 @@
   z-index: 60;
 }
 
+/* Room for two columns: a desktop, or a phone lying down. */
+@custom-variant sidebyside (@media ((min-width: 64rem) or ((max-height: 30rem) and (min-width: 36rem))));
 /* Phones in landscape, or with the keyboard up. */
 @custom-variant short (@media (max-height: 30rem));
 
@@ -173,7 +175,11 @@
   .paper {
     position: relative;
     border-radius: var(--radius-paper);
-    background: url("/art/texture/felt.webp") 0 0 / 16rem, var(--color-paper);
+    /* The same fibres as felt, washed out: people read text on this. */
+    background:
+      linear-gradient(rgb(255 240 214 / 0.62) 0 0),
+      url("/art/texture/felt.webp") 0 0 / 16rem,
+      var(--color-paper);
     color: var(--color-ink);
     box-shadow:
       0 1px 0 #fffaf0 inset,
@@ -408,6 +414,17 @@ html:not([data-curtain]) .curtain-right {
   }
 }
 
+/* A slab nobody can press yet is out of the light, but still easy to read.
+   Outside the layers, so it wins over the tone and opacity utilities. */
+button.felt:disabled {
+  --felt: #38212a;
+  --felt-edge: #1d0f14;
+  --stitch: #6d4a4e;
+  color: #cdb394;
+  opacity: 1;
+  filter: none;
+}
+
 /* Dialogs and toasts (Base UI data attributes). */
 .sheet-backdrop {
   background: rgb(10 4 6 / 0.72);
@@ -444,6 +461,10 @@ html:not([data-curtain]) .curtain-right {
   .curtain-panel,
   .sheet-popup {
     transition-duration: 0.01ms !important;
+  }
+  .dial-ring {
+    animation: none !important;
+    stroke-dashoffset: var(--gone);
   }
   /* A curtain that jumps is worse than one that fades. */
   [data-camera] {

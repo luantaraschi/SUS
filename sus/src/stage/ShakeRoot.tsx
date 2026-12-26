@@ -29,8 +29,11 @@ export function ShakeRoot({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div ref={ref} className="z-play relative min-h-dvh">
-      {children}
+    // The clip keeps a shaken, slightly turned page from flashing scrollbars.
+    <div className="z-play relative min-h-dvh overflow-clip">
+      <div ref={ref} className="min-h-dvh">
+        {children}
+      </div>
     </div>
   );
 }

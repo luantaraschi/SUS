@@ -8,7 +8,10 @@ import { useRound } from "./GameProvider";
 
 const GameMenu = dynamic(() => import("./GameMenu").then((mod) => mod.GameMenu), { ssr: false });
 
-/** Time on the left, where we are in the middle, menu on the right. */
+/**
+ * Time, where we are, and two round buttons: talk and menu. The talk button is
+ * drawn by <SocialLayer>, so the bar only keeps its place free.
+ */
 export function TopBar({ title }: { title: string }) {
   const { round, room } = useRound();
   const [open, setOpen] = useState(false);
@@ -19,17 +22,20 @@ export function TopBar({ title }: { title: string }) {
   const endsAt = turn ? turn.turnEndsAt : round.phaseEndsAt;
 
   return (
-    <header className="relative flex items-center justify-between gap-3 px-3 pb-1 pt-[max(0.6rem,env(safe-area-inset-top))] sm:px-6 sm:pt-4">
-      <div className="size-14">
-        {endsAt ? <Countdown key={endsAt} startedAt={startedAt} endsAt={endsAt} /> : null}
-      </div>
-      <div className="min-w-0 text-center">
-        <h1 className="display display-shadow truncate text-3xl sm:text-4xl">{title}</h1>
-        <p className="text-base font-medium text-sand">
+    <header className="absolute inset-x-0 top-0 z-1 flex items-center gap-2.5 px-3 pb-1 pt-[max(0.6rem,env(safe-area-inset-top))] sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-6 sm:pt-4">
+      {/* The set has gold fringe and lamps up here: a soft shadow keeps the words legible. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-2 left-0 -z-1 h-[150%] w-full bg-[radial-gradient(60%_70%_at_34%_30%,rgb(14_6_8/0.86),rgb(14_6_8/0.55)_55%,transparent)] sm:left-1/2 sm:w-[44rem] sm:-translate-x-1/2 sm:bg-[radial-gradient(50%_56%_at_50%_34%,rgb(14_6_8/0.9),rgb(14_6_8/0.62)_50%,transparent)]"
+      />
+      {endsAt ? <Countdown key={endsAt} startedAt={startedAt} endsAt={endsAt} /> : <span className="h-14 max-sm:w-1" />}
+      <div className="min-w-0 flex-1 sm:text-center">
+        <h1 className="display display-shadow truncate text-[min(6.7vw,1.9rem)] sm:text-4xl">{title}</h1>
+        <p className="text-base font-medium leading-tight text-sand">
           Rodada {round.number} de {room.settings.rounds}
         </p>
       </div>
-      <div className="grid size-14 place-items-center">
+      <div className="flex w-[6.1rem] shrink-0 justify-end sm:w-auto">
         <IconButton
           label="Menu da partida"
           onClick={() => {

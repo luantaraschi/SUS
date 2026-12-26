@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { stage } from "@/stage";
+import { Mishap } from "@/features/account/Mishap";
 import { ButtonLink } from "@/ui";
 import { toast } from "@/ui/toast";
 import { GameProvider, useGameState } from "./GameProvider";
@@ -25,7 +26,8 @@ export function Room({ code }: { code: string }) {
 /** One address for lobby, match and podium: the set never leaves the screen. */
 function RoomSwitch() {
   const { view } = useGameState();
-  const notice = view?.room.notice ?? null;
+  // Whoever is still at the door has not met these people yet.
+  const notice = view?.me ? view.room.notice : null;
   const noticeId = notice?.id;
 
   useEffect(() => () => stage.reset(), []);
@@ -42,7 +44,7 @@ function RoomSwitch() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per notice id
   }, [noticeId]);
 
-  if (view === undefined) return <p className="sr-only">Procurando a sala</p>;
+  if (view === undefined) return <Looking />;
   if (view === null) return <NoRoom />;
   if (!view.me) return <JoinGate />;
   if (view.room.status === "playing" && view.round) return <Match />;
@@ -50,14 +52,34 @@ function RoomSwitch() {
   return <Lobby />;
 }
 
+/** The set is already on screen, so words only come if the server takes its time. */
+function Looking() {
+  return (
+    <main className="grid min-h-dvh place-content-center px-6 text-center">
+      <p role="status" className="room-looking display display-shadow text-3xl text-sand">
+        Procurando a sala
+      </p>
+      <style href="room-looking" precedence="default">{`
+        .room-looking { animation: room-looking 0.5s ease-out 1.2s backwards; }
+        @keyframes room-looking { from { opacity: 0; } }
+      `}</style>
+    </main>
+  );
+}
+
 function NoRoom() {
   return (
-    <main className="grid min-h-dvh place-content-center justify-items-center gap-6 px-6 text-center">
-      <h1 className="display display-shadow text-6xl">Essa sala fechou</h1>
-      <p className="max-w-sm text-lg text-sand">O código pode estar errado, ou a mesa já foi embora.</p>
-      <ButtonLink href="/" size="lg">
-        Voltar para o começo
-      </ButtonLink>
-    </main>
+    <Mishap
+      cast="filtro"
+      light="suspense"
+      title="Aqui não tem sala"
+      actions={
+        <ButtonLink href="/" size="lg">
+          Voltar para o começo
+        </ButtonLink>
+      }
+    >
+      <p>O código veio errado, ou a mesa já foi embora. Peça outro convite ou abra uma sala sua.</p>
+    </Mishap>
   );
 }

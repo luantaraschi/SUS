@@ -1,0 +1,416 @@
+"use client";
+
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { useState, type ReactNode } from "react";
+import { playSfx } from "@/director/audio";
+import { cn } from "@/lib/cn";
+import { buzz, Puppet, type CastId } from "@/stage";
+import { Button, Sheet } from "@/ui";
+
+const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
+
+/** Four little scenes that teach by being played. One idea each. */
+const SCENES = [Envelopes, Suspect, Question, Master];
+const TITLES = ["Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre"];
+
+export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [at, setAt] = useState(0);
+  const [way, setWay] = useState(1);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    // Rewind while nobody is looking, not while the sheet is leaving.
+    setWasOpen(open);
+    if (open) setAt(0);
+  }
+  const Scene = SCENES[at];
+  const isLast = at === SCENES.length - 1;
+
+  const go = (next: number) => {
+    setWay(next > at ? 1 : -1);
+    setAt(next);
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Como joga"
+      wide
+      className="px-0 py-0"
+      footer={
+        <nav aria-label="Cenas" className="flex items-center justify-between gap-4">
+          <div className="-ml-3 flex">
+            {TITLES.map((title, i) => (
+              <button
+                key={title}
+                type="button"
+                aria-label={title}
+                aria-current={i === at ? "step" : undefined}
+                onClick={() => {
+                  playSfx("tap");
+                  go(i);
+                }}
+                className="grid size-11 place-items-center"
+              >
+                <span
+                  className={cn(
+                    "size-3.5 rounded-full transition-[transform,background-color] duration-300 ease-pop",
+                    i === at ? "scale-125 bg-tungsten" : "bg-ink shadow-[inset_0_0_0_2px_#8a5a5c]",
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <Button tone={isLast ? "tomato" : "tungsten"} onClick={() => (isLast ? onOpenChange(false) : go(at + 1))}>
+            {isLast ? "Bora jogar" : "Próxima"}
+          </Button>
+        </nav>
+      }
+    >
+      <section
+        aria-label={`Cena ${at + 1} de ${SCENES.length}: ${TITLES[at]}`}
+        className="relative h-[24rem] overflow-hidden sm:h-[26rem] lg:h-[min(33rem,60dvh)]"
+      >
+        <AnimatePresence initial={false} custom={way}>
+          <m.div
+            key={at}
+            custom={way}
+            variants={{
+              enter: (side: number) => ({ x: `${side * 60}%`, opacity: 0 }),
+              here: { x: 0, opacity: 1 },
+              gone: (side: number) => ({ x: `${side * -60}%`, opacity: 0 }),
+            }}
+            initial="enter"
+            animate="here"
+            exit="gone"
+            transition={{ type: "spring", stiffness: 260, damping: 30 }}
+            className="absolute inset-0 flex flex-col"
+          >
+            <Scene />
+          </m.div>
+        </AnimatePresence>
+      </section>
+    </Sheet>
+  );
+}
+
+/** Stage above, one sentence below. The sentence answers what was just done. */
+function Frame({ title, children, line }: { title: string; children: ReactNode; line: ReactNode }) {
+  return (
+    <>
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-ink bg-[url(/art/stage/palco-paisagem.webp)] bg-cover bg-[50%_88%]">
+        {children}
+      </div>
+      <div className="relative z-1 h-27 shrink-0 px-6 pt-4">
+        <h3 className="display text-2xl text-tungsten">{title}</h3>
+        <p aria-live="polite" className="mt-1 text-lg leading-snug">
+          {line}
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** Hides where the puppets end, and holds whatever is on the counter. */
+function Counter({ children }: { children?: ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-velvet-deep bg-[url(/art/stage/bancada.webp)] bg-[length:auto_100%] bg-center bg-repeat-x">
+      {children}
+    </div>
+  );
+}
+
+/* 1. Everybody has the same word but one. ------------------------------- */
+
+const HANDS: { id: CastId; word: string | null }[] = [
+  { id: "caramelo", word: "Coxinha" },
+  { id: "onca", word: "Coxinha" },
+  { id: "pombo", word: null },
+];
+
+function Envelopes() {
+  const [opened, setOpened] = useState<CastId[]>([]);
+  const foundSus = opened.includes("pombo");
+  const all = opened.length === HANDS.length;
+
+  return (
+    <Frame
+      title="Cada celular recebe um envelope"
+      line={
+        !opened.length
+          ? "Toque nos três para ver o que veio."
+          : all
+            ? "Quem tirou o SUS não sabe a palavra. E vai jurar que sabe."
+            : foundSus
+              ? "Opa. Esse aí não ganhou palavra nenhuma."
+              : "A mesma palavra. Continua abrindo."
+      }
+    >
+      {all ? <GreenGlow /> : null}
+      <ul className="absolute inset-0 flex items-end justify-center gap-1 px-2">
+        {HANDS.map(({ id, word }) => {
+          const isOpen = opened.includes(id);
+          return (
+            <li key={id} className="relative w-1/3 max-w-40 lg:max-w-52">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-label={isOpen ? (word ? `Palavra: ${word}` : "Este é o SUS") : "Abrir envelope"}
+                onClick={() => {
+                  if (isOpen) return;
+                  playSfx("envelopeOpen");
+                  buzz(12);
+                  setOpened((list) => [...list, id]);
+                }}
+                className="block w-full"
+              >
+                <Puppet
+                  seed={id}
+                  pose={isOpen && !word ? "flagra" : "base"}
+                  eager
+                  sizes="(min-width: 64rem) 208px, 160px"
+                  className="mb-13 sm:mb-16 lg:mb-21"
+                />
+                <span className="absolute inset-x-0 bottom-0 block h-28 sm:h-32 lg:h-40">
+                  <m.span
+                    className={cn(
+                      "absolute inset-x-[6%] bottom-3 block rounded-paper px-1 pb-10 pt-1.5 text-center lg:pb-18 text-ink",
+                      word ? "bg-paper" : "bg-sus",
+                    )}
+                    initial={false}
+                    animate={{ y: isOpen ? "-12%" : "35%", opacity: isOpen ? 1 : 0, rotate: isOpen ? -2 : 0 }}
+                    transition={POP}
+                  >
+                    <span className="display block whitespace-nowrap text-[clamp(1.05rem,5vw,1.25rem)] sm:text-2xl lg:text-3xl">{word ?? "Você é o SUS"}</span>
+                  </m.span>
+                  <Envelope open={isOpen} className="absolute inset-x-[2%] bottom-1 w-[96%]" />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Frame>
+  );
+}
+
+function Envelope({ open, className }: { open: boolean; className?: string }) {
+  return (
+    <span aria-hidden className={cn("block aspect-[512/212] overflow-hidden", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
+      <img
+        src={open ? "/art/props/envelope-aberto.webp" : "/art/props/envelope-fechado.webp"}
+        alt=""
+        width={512}
+        height={512}
+        className="absolute bottom-[-46%] left-0 block w-full"
+      />
+    </span>
+  );
+}
+
+/* 2. Clues give people away; the ballot box settles it. ------------------ */
+
+const CLUES: { id: CastId; clue: string }[] = [
+  { id: "caramelo", clue: "Festa de criança" },
+  { id: "pombo", clue: "É... bom, né?" },
+  { id: "onca", clue: "Tem catupiry" },
+];
+
+function Suspect() {
+  const [vote, setVote] = useState<CastId | null>(null);
+  const caught = vote === "pombo";
+
+  return (
+    <Frame
+      title="Uma pista cada, depois a urna"
+      line={
+        !vote
+          ? "A palavra é coxinha. Toque em quem está enrolando."
+          : caught
+            ? "Pegou! Mas se o SUS acertar a palavra no chute final, rouba os pontos."
+            : "Era inocente, e o SUS escapou. Tenta outra vez."
+      }
+    >
+      {caught ? <GreenGlow /> : null}
+      <ul className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-1 px-2">
+        {CLUES.map(({ id, clue }, i) => (
+          <li key={id} className="w-1/3 max-w-40 lg:max-w-52">
+            <button
+              type="button"
+              aria-label={`Votar em quem disse: ${clue}`}
+              aria-pressed={vote === id}
+              onClick={() => {
+                playSfx(id === "pombo" ? "guessRight" : "ballotDrop");
+                buzz(id === "pombo" ? [20, 40, 60] : 14);
+                setVote(id);
+              }}
+              className="block w-full"
+            >
+              <m.span
+                className="relative mx-auto mb-2 block w-fit rounded-paper bg-paper px-2.5 py-1.5 text-base font-semibold leading-tight text-ink shadow-[0_0.12rem_0_var(--color-paper-deep)]"
+                initial={{ scale: 0, y: 16 }}
+                animate={{ scale: 1, y: 0 }}
+                transition={{ ...POP, delay: 0.25 + i * 0.3 }}
+              >
+                {clue}
+              </m.span>
+              <Puppet seed={id} pose={vote === id ? "flagra" : "base"} eager sizes="(min-width: 64rem) 208px, 160px" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Counter>
+        <Urn dropKey={vote} />
+      </Counter>
+    </Frame>
+  );
+}
+
+function Urn({ dropKey }: { dropKey: string | null }) {
+  return (
+    <div aria-hidden className="absolute bottom-3 left-1/2 w-18 -translate-x-1/2 sm:w-22">
+      <AnimatePresence>
+        {dropKey ? (
+          <m.span
+            key={dropKey}
+            initial={{ y: -90, rotate: -24, opacity: 1 }}
+            animate={{ y: 6, rotate: 4, opacity: [1, 1, 0] }}
+            transition={{ duration: 0.5, ease: [0.5, 0, 0.9, 0.6] }}
+            className="absolute left-1/2 top-0 -ml-3 h-9 w-6.5 rounded-[0.2rem] bg-paper"
+          />
+        ) : null}
+      </AnimatePresence>
+      {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
+      <img src="/art/props/urna.webp" alt="" width={512} height={512} className="relative w-full" />
+    </div>
+  );
+}
+
+/* 3. Question mode: the odd answer had an odd question. ------------------ */
+
+const ANSWERS: { id: CastId; answer: string; question: string }[] = [
+  { id: "capivara", answer: "Oito", question: "Quantas horas você dorme?" },
+  { id: "tucano", answer: "Seis e olhe lá", question: "Quantas horas você dorme?" },
+  { id: "filtro", answer: "Uns 40", question: "Quantas meias você tem?" },
+];
+
+function Question() {
+  const [shown, setShown] = useState(false);
+  return (
+    <Frame
+      title="Modo Pergunta"
+      line={
+        shown
+          ? "O SUS recebeu outra pergunta, sabe disso e vai ter que explicar essa resposta."
+          : "Todo mundo responde. Tem um papel estranho aí: vire para ver as perguntas."
+      }
+    >
+      <ul className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-1 px-2">
+        {ANSWERS.map(({ id, answer, question }, i) => (
+          <li key={id} className="w-1/3 max-w-40 lg:max-w-52">
+            <button
+              type="button"
+              aria-label={shown ? `Pergunta: ${question}` : `Resposta: ${answer}. Virar`}
+              onClick={() => {
+                playSfx("answerFlip");
+                setShown((now) => !now);
+              }}
+              className="block w-full"
+            >
+              <m.span
+                key={shown ? "question" : "answer"}
+                initial={{ rotateY: 80, scale: 0.94 }}
+                animate={{ rotateY: 0, scale: 1 }}
+                transition={{ ...POP, delay: i * 0.09 }}
+                className={cn(
+                  "mx-auto grid h-22 w-[94%] place-items-center rounded-paper px-1.5 text-center leading-tight text-ink shadow-[0_0.15rem_0_rgb(26_15_18/0.5)]",
+                  shown ? "bg-tungsten text-base font-semibold" : "display bg-paper text-2xl",
+                )}
+              >
+                {shown ? question : answer}
+              </m.span>
+              <Puppet seed={id} pose={shown && id === "filtro" ? "flagra" : "base"} eager sizes="(min-width: 64rem) 208px, 160px" className="-mt-1" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Counter />
+    </Frame>
+  );
+}
+
+/* 4. Master mode: one person writes and pulls the strings. ---------------- */
+
+function Master() {
+  const [pulled, setPulled] = useState(false);
+  return (
+    <Frame
+      title="Modo Mestre"
+      line={
+        pulled
+          ? "Se o voto da mesa se dividir, ponto do mestre. Na próxima rodada, troca."
+          : "Uma pessoa escreve as duas perguntas e escolhe a vítima. Puxe os fios."
+      }
+    >
+      <button
+        type="button"
+        aria-pressed={pulled}
+        aria-label="Puxar os fios"
+        onClick={() => {
+          playSfx("toggle");
+          buzz(14);
+          setPulled((now) => !now);
+        }}
+        className="absolute inset-0 block w-full"
+      >
+        <span className="absolute bottom-9 left-[6%] block w-[38%] max-w-44 lg:max-w-60">
+          <Puppet seed="tamandua" sizes="176px" />
+        </span>
+        <span className="absolute bottom-9 right-[8%] block w-[40%] max-w-44 lg:max-w-60">
+          <m.span
+            className="block"
+            initial={false}
+            animate={{ y: pulled ? "3%" : "19%", rotate: pulled ? 3 : 0 }}
+            transition={{ type: "spring", stiffness: 260, damping: 11 }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
+            <img src="/art/props/cruzeta.webp" alt="" width={512} height={512} className="mx-auto -mb-[46%] w-[66%]" />
+            <Puppet seed="coxinha" pose={pulled ? "flagra" : "base"} eager sizes="208px" />
+          </m.span>
+        </span>
+        <Counter>
+          <Tag className="left-[25%] bg-tungsten">Mestre</Tag>
+          <Tag className="left-[72%] bg-sus">SUS</Tag>
+        </Counter>
+      </button>
+    </Frame>
+  );
+}
+
+function Tag({ children, className }: { children: ReactNode; className: string }) {
+  return (
+    <span
+      className={cn(
+        "display absolute top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-2 rounded-paper px-3 py-1.5 text-xl text-ink shadow-[0_0.15rem_0_rgb(26_15_18/0.6)]",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Acid light from below. Only once the scene has said who it is. */
+function GreenGlow() {
+  return (
+    <m.span
+      aria-hidden
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.5 }}
+      className="absolute inset-0 bg-[radial-gradient(70%_90%_at_50%_110%,rgb(198_244_50/0.5),transparent)]"
+    />
+  );
+}

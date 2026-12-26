@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { playSfx } from "@/director/audio";
 import { serverNow } from "@/director/clock";
 import { cn } from "@/lib/cn";
@@ -61,7 +61,14 @@ function Dial({ startedAt, endsAt, className, audible = true }: CountdownProps) 
           strokeDasharray="1"
           strokeWidth="4"
           stroke={urgent ? "var(--color-tomato)" : "var(--color-tungsten)"}
-          style={{ animation: `countdown-drain ${endsAt - startedAt}ms linear ${delay}ms both` }}
+          className="dial-ring"
+          style={
+            {
+              animation: `countdown-drain ${endsAt - startedAt}ms linear ${delay}ms both`,
+              // Reduced motion steps once a second instead of draining.
+              "--gone": 1 - Math.min(1, (left * 1000) / (endsAt - startedAt)),
+            } as CSSProperties
+          }
         />
       </svg>
       <span className={cn("display relative text-2xl tabular-nums", left >= 60 && "text-xl", urgent && "text-blush")}>
