@@ -22,18 +22,19 @@ const SETTLE_AT = 3000;
 
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
-  const { my } = useRound();
   const { drawing } = useMaterial();
   if (!drawing) return <Talk />;
   return (
     <DrawingBoard drawing={drawing} canGrow className="mx-auto h-full max-w-7xl px-3 pb-2 sm:px-6 lg:px-16 short:pr-18">
-      <CallVote>{my.secret ? <PeekSecret /> : null}</CallVote>
+      <CallVote>
+        <PeekSecret />
+      </CallVote>
     </DrawingBoard>
   );
 }
 
 function Talk() {
-  const { round, my } = useRound();
+  const { round } = useRound();
   const { isQuestion, title, hasWords } = useMaterial();
   // In master mode the audience has no question of its own to watch fall.
   const hasDrop = isQuestion && title !== null;
@@ -125,7 +126,9 @@ function Talk() {
           )}
           inert={!settled}
         >
-          <CallVote>{my.secret ? <PeekSecret /> : null}</CallVote>
+          <CallVote>
+        <PeekSecret />
+      </CallVote>
         </div>
       </div>
     </div>
