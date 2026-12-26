@@ -7,9 +7,9 @@ import { deleteRound } from "./janitor.js";
 import {
   ballotToCall,
   currentSketch,
+  openBallot,
   currentSpeaker,
   dropFinishedMatches,
-  enterPhase,
   forceAdvance,
   loadTable,
   maybeAdvance,
@@ -140,12 +140,19 @@ export const answer = mutation({
   },
 });
 
+/**
+ * Start of the turn the player was looking at. Something sent on one lap and
+ * delivered on the next must not spend a turn they have not played.
+ */
+const turnSeenAt = v.optional(v.number());
+
 export const passTurn = mutation({
   args: {
     ...callerArgs,
     clue: v.optional(v.string()),
     /** The stroke, in the phases that are drawn. See `ink.ts`. */
     ink: v.optional(v.string()),
+    seenAt: turnSeenAt,
   },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
@@ -153,6 +160,7 @@ export const passTurn = mutation({
     const speaking = table.round.speaking;
     const kind = specOf(table).turns;
     if (!kind || !speaking) return null;
+    if (args.seenAt !== undefined && args.seenAt !== speaking.turnStartedAt) return null;
     const spoke = table.submissions.some(
       (entry) =>
         entry.kind === kind &&
@@ -178,13 +186,14 @@ export const passTurn = mutation({
  * what goes on the paper if the turn runs out. Empty text rubs it out.
  */
 export const sketch = mutation({
-  args: { ...callerArgs, ink: v.string() },
+  args: { ...callerArgs, ink: v.string(), seenAt: turnSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await loadTable(ctx, caller.room);
     // Whatever was still in flight when the turn ended.
     if (!table || specOf(table).turns !== "stroke") return null;
     if (currentSpeaker(table) !== caller.player._id) return null;
+    if (args.seenAt !== undefined && args.seenAt !== table.round.speaking?.turnStartedAt) return null;
     if (args.ink && !decodeInk(args.ink)) return null;
     const { _id: roundId, phaseSeq, step } = table.round;
     const current = await currentSketch(ctx, table.round);
@@ -211,7 +220,7 @@ export const toggleCallVote = mutation({
     const target = table && ballotToCall(table);
     if (!table || !target) return null;
     if (caller.isHost) {
-      await enterPhase(ctx, table, target);
+      await openBallot(ctx, table, target);
     } else {
       const seat = seatOf(table, caller.player._id);
       if (!seat || seat.isOut || !isVoter(seat)) fail("Só quem vota pode chamar a votação.");

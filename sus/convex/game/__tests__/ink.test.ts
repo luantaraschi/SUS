@@ -19,6 +19,17 @@ test("only strokes a pen could make are accepted", () => {
   expect(decodeInk(across(3))).toBeNull();
 });
 
+test("a stroke that used the whole pen survives rounding, whichever way it falls", () => {
+  // Back and forth between two points that both round outwards.
+  const span = 10.02;
+  const zigzag = Array.from({ length: INK.maxPoints }, (_, index): Point => {
+    const at = index % 2 ? 100.49 + span : 100.49;
+    return [at, at];
+  });
+  expect(inkLength(zigzag)).toBeLessThanOrEqual(INK.maxLength);
+  expect(decodeInk(encodeInk(zigzag))).not.toBeNull();
+});
+
 test("a bot always leaves a stroke the rules accept", () => {
   const drawn: string[] = [];
   let state = 7;

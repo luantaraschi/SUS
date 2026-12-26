@@ -206,11 +206,36 @@ export async function currentSketch(
   return isCurrent ? sketch : null;
 }
 
+async function openSketch(ctx: QueryCtx, table: Table): Promise<string | null> {
+  if (specOf(table).turns !== "stroke") return null;
+  return (await currentSketch(ctx, table.round))?.ink || null;
+}
+
 /** The turn ended without its owner handing anything in. */
 async function closeTurn(ctx: MutationCtx, table: LiveTable): Promise<void> {
-  const sketch =
-    specOf(table).turns === "stroke" ? await currentSketch(ctx, table.round) : null;
-  await nextTurn(ctx, table, sketch?.ink || null);
+  await nextTurn(ctx, table, await openSketch(ctx, table));
+}
+
+async function leaveOnTable(ctx: MutationCtx, table: LiveTable, playerId: PlayerId, text: string | null) {
+  const { round } = table;
+  await ctx.db.insert("submissions", {
+    roomId: table.room._id,
+    roundId: round._id,
+    playerId,
+    kind: specOf(table).turns ?? "clue",
+    phase: round.phase,
+    phaseSeq: round.phaseSeq,
+    text,
+    lap: round.speaking?.lap,
+  });
+}
+
+/** The table cut the talk short. A stroke it was watching stays on the paper. */
+export async function openBallot(ctx: MutationCtx, table: LiveTable, ballot: PhaseId): Promise<void> {
+  const speakerId = currentSpeaker(table);
+  const sketch = speakerId && (await openSketch(ctx, table));
+  if (sketch) await leaveOnTable(ctx, table, speakerId, sketch);
+  await enterPhase(ctx, table, ballot);
 }
 
 /** Closes the current turn (null = left nothing) and hands over to the next. */
@@ -224,16 +249,7 @@ export async function nextTurn(
   const speakerId = currentSpeaker(table);
   if (!speaking || !speakerId) return await leavePhase(ctx, table);
 
-  await ctx.db.insert("submissions", {
-    roomId: table.room._id,
-    roundId: round._id,
-    playerId: speakerId,
-    kind: specOf(table).turns ?? "clue",
-    phase: round.phase,
-    phaseSeq: round.phaseSeq,
-    text,
-    lap: speaking.lap,
-  });
+  await leaveOnTable(ctx, table, speakerId, text);
 
   const wraps = speaking.index + 1 >= speaking.order.length;
   if (wraps && speaking.lap >= speaking.laps) return await leavePhase(ctx, table);
@@ -443,7 +459,7 @@ async function advanceOnce(ctx: MutationCtx, table: LiveTable): Promise<boolean>
   if (ballot) {
     const { byIds, needed } = callVoteProgress(table);
     if (byIds.length >= needed) {
-      await enterPhase(ctx, table, ballot);
+      await openBallot(ctx, table, ballot);
       return true;
     }
   }

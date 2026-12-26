@@ -37,7 +37,7 @@ const UNTOUCHED: Pen = { status: "ready", isDry: false, nudges: 0 };
  * React only hears when it starts and when it ends. `turn` is null while the
  * paper is somebody else's.
  */
-export function usePen(turn: number | null, share: (ink: string) => Promise<unknown>) {
+export function usePen(turn: number | null, share: (ink: string, turn: number) => Promise<unknown>) {
   const pad = useRef<HTMLDivElement>(null);
   const line = useRef<SVGPathElement>(null);
   const crayon = useRef<HTMLDivElement>(null);
@@ -55,7 +55,7 @@ export function usePen(turn: number | null, share: (ink: string) => Promise<unkn
     const el = pad.current;
     if (turn === null || !el) return;
     const bornAt = performance.now();
-    const relay = createRelay((ink) => latestShare.current(ink), SHARE_MS);
+    const relay = createRelay((ink) => latestShare.current(ink, turn), SHARE_MS);
     let stroke: OpenStroke = { points: [], used: 0 };
     let status: Pen["status"] = "ready";
     let pointer: number | null = null;

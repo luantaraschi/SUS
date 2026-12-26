@@ -19,8 +19,8 @@ export const INK = {
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const POINT_SIZE = 4;
-/** Rounding every point to the grid can stretch a legal stroke this much. */
-const ROUNDING = 1.02;
+/** Rounding every point to the grid can stretch a legal stroke by 9.4%. */
+const ROUNDING = 1.1;
 
 const clamp = (value: number) => Math.min(INK.grid - 1, Math.max(0, Math.round(value)));
 const digits = (value: number) => DIGITS[value >> 6]! + DIGITS[value & 63]!;

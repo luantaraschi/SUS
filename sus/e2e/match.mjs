@@ -131,7 +131,8 @@ async function act(player) {
   if (/um traço cada/i.test(phase)) await drawTurn(player);
   // While drawing, the button only shows up once the agreed laps are done.
   if (/debate|um traço cada/i.test(phase) && player.name === "Ana") {
-    if (await tap(page, "Abrir votação", 200)) await tap(page, "Abrir a urna", 800);
+    // The check may still be on its way in when the first try gives up.
+    if (!(await tap(page, "Abrir a urna", 100)) && (await tap(page, "Abrir votação", 200))) await tap(page, "Abrir a urna", 800);
   }
   if (/votação|desempate/i.test(phase)) {
     const choice = page.getByRole("radio", { name: /^Votar em/ }).or(page.getByRole("button", { name: /^Votar em .*\./ }));

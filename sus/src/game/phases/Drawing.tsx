@@ -55,8 +55,8 @@ function Easel({ drawing, speaking }: { drawing: Sheet; speaking: SpeakingView }
   const isPresent = useIsPresent();
 
   const share = useMutation(api.game.match.sketch);
-  const { pen, pad, line, crayon, stub, hand } = usePen(isMine ? turnStartedAt : null, async (ink) => {
-    if (sessionId) await share({ code, sessionId, ink });
+  const { pen, pad, line, crayon, stub, hand } = usePen(isMine ? turnStartedAt : null, async (ink, seenAt) => {
+    if (sessionId) await share({ code, sessionId, ink, seenAt });
   });
 
   // On my turn, only until I touch the paper: it brings my stroke back after a reload.
@@ -197,7 +197,7 @@ function Easel({ drawing, speaking }: { drawing: Sheet; speaking: SpeakingView }
 
         <div className={css.slot}>
           {isMine ? (
-            <MyTurn key={turnStartedAt} pen={pen} hand={hand} endsAt={turnEndsAt} />
+            <MyTurn key={turnStartedAt} seenAt={turnStartedAt} pen={pen} hand={hand} endsAt={turnEndsAt} />
           ) : (
             <Flip key={canCall ? "call" : "laps"}>
               <CallVoteOrLaps canCall={canCall} speaking={speaking} agreedLaps={agreedLaps} />
@@ -451,13 +451,13 @@ function Stub({ pen, stub, color }: { pen: Pen; stub: RefObject<HTMLDivElement |
 }
 
 /** Redo, hand in, peek. Nothing here knows the role. */
-function MyTurn({ pen, hand, endsAt }: { pen: Pen; hand: RefObject<Hand | null>; endsAt: number | null }) {
+function MyTurn({ seenAt, pen, hand, endsAt }: { seenAt: number; pen: Pen; hand: RefObject<Hand | null>; endsAt: number | null }) {
   const [passTurn, passing] = useGameMutation(api.game.match.passTurn);
   const isDone = pen.status === "done";
 
   useLastCall(endsAt, LAST_CALL_MS, () => {
     const ink = hand.current?.seal();
-    if (ink) void passTurn({ ink });
+    if (ink) void passTurn({ ink, seenAt });
   });
 
   return (
@@ -480,7 +480,7 @@ function MyTurn({ pen, hand, endsAt }: { pen: Pen; hand: RefObject<Hand | null>;
           pending={passing}
           onClick={() => {
             const ink = hand.current?.ink();
-            if (ink) void passTurn({ ink });
+            if (ink) void passTurn({ ink, seenAt });
           }}
           className="min-w-0 flex-1 px-3 text-4xl"
         >

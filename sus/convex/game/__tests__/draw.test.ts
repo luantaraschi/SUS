@@ -105,6 +105,25 @@ describe("the turn", () => {
     expect(strokes.map((stroke) => stroke.ink)).toEqual([line(40), null]);
   });
 
+  test("is not spent by something sent on the lap before", async () => {
+    const game = await atTheEasel({ drawLaps: 2, turnTime: 20 });
+    const first = await game.speaker();
+    const seenAt = (await game.round()).speaking!.turnStartedAt;
+    await game.wait(20_500);
+    for (let turn = 1; turn < TABLE.length; turn += 1) await draw(game, await game.speaker(), line(60));
+    expect(await game.speaker()).toBe(first);
+
+    const other = TABLE.find((name) => name !== first)!;
+    await game.t.mutation(api.game.match.sketch, { ...game.who(first), ink: line(70), seenAt });
+    expect(await watch(game, other)).toBeNull();
+    await game.t.mutation(api.game.match.passTurn, { ...game.who(first), ink: line(70), seenAt });
+    expect(await game.speaker()).toBe(first);
+
+    const now = (await game.round()).speaking!.turnStartedAt;
+    await game.t.mutation(api.game.match.passTurn, { ...game.who(first), ink: line(80), seenAt: now });
+    expect((await game.view(other)).round!.drawing!.strokes.at(-1)).toMatchObject({ ink: line(80), lap: 2 });
+  });
+
   test("of somebody who left is skipped, and their strokes keep their colour", async () => {
     const game = await atTheEasel();
     const first = await game.speaker();
@@ -142,6 +161,21 @@ describe("the ballot", () => {
     expect(await game.phase()).toBe("voting");
     expect((await game.view("Bia")).round!.drawing!.strokes).toHaveLength(8);
   });
+
+  test.each([["the host", ["Ana"]], ["the majority", ["Bia", "Caio", "Duda"]]])(
+    "called by %s in the middle of a stroke keeps what the table was watching",
+    async (_, callers) => {
+      const game = await atTheEasel();
+      await drawLap(game);
+      const artist = await game.speaker();
+      await sketch(game, artist, line(90));
+      for (const name of callers) await game.call(name);
+      expect(await game.phase()).toBe("voting");
+      const { strokes } = (await game.view("Ana")).round!.drawing!;
+      expect(strokes).toHaveLength(5);
+      expect(strokes.at(-1)).toEqual({ playerId: await game.id(artist), ink: line(90), lap: 2 });
+    }
+  );
 
   test("comes by itself, after a debate, when nobody calls it", async () => {
     const game = await atTheEasel();
