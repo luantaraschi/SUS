@@ -27,7 +27,7 @@
   inset-inline: 0;
   top: 1px;
   aspect-ratio: 960 / 36;
-  background: url("/art/brand/logo.webp") 50% 0 / 100% auto no-repeat;
+  background: url("/art/brand/logo-640.webp") 50% 0 / 100% auto no-repeat;
   transform: scaleY(-9);
   transform-origin: 50% 0;
 }
@@ -36,7 +36,7 @@
 .skirt {
   background:
     linear-gradient(rgb(26 10 13 / 0.62), rgb(26 10 13 / 0.86)),
-    url("/art/stage/cortina-esquerda.webp") 50% 0 / 26rem auto repeat-x,
+    var(--cloth-left) 50% 0 / 26rem auto repeat-x,
     var(--color-velvet-deep);
 }
 

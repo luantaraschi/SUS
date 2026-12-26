@@ -280,6 +280,18 @@
   transition-duration: 0.04s;
 }
 
+/* The cloth. Phones get a lighter cut of the same photo. */
+:root {
+  --cloth-left: url("/art/stage/cortina-esquerda.webp");
+  --cloth-right: url("/art/stage/cortina-direita.webp");
+}
+@media (max-width: 40rem) {
+  :root {
+    --cloth-left: url("/art/stage/cortina-esquerda-celular.webp");
+    --cloth-right: url("/art/stage/cortina-direita-celular.webp");
+  }
+}
+
 .curtain-panel {
   position: absolute;
   inset-block: -2%;
@@ -290,10 +302,12 @@
   will-change: transform;
 }
 .curtain-left {
+  background-image: var(--cloth-left);
   left: 0;
   transform: translate3d(-104%, 0, 0);
 }
 .curtain-right {
+  background-image: var(--cloth-right);
   right: 0;
   transform: translate3d(104%, 0, 0);
 }

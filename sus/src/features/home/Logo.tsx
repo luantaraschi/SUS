@@ -10,6 +10,8 @@ export function Logo({ className }: { className?: string }) {
         {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art, needed at first paint */}
         <img
           src="/art/brand/logo.webp"
+          srcSet="/art/brand/logo-640.webp 640w, /art/brand/logo.webp 960w"
+          sizes="(min-width: 64rem) 480px, 300px"
           alt="SUS"
           width={960}
           height={480}

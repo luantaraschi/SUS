@@ -30,14 +30,8 @@ export function Stage({ children }: { children: React.ReactNode }) {
 
       <div aria-hidden className="stage-blackout z-blackout fixed inset-0" />
       <div aria-hidden className="z-curtain pointer-events-none fixed inset-0 overflow-hidden">
-        <div
-          className="curtain-panel curtain-left"
-          style={{ backgroundImage: "url(/art/stage/cortina-esquerda.webp)" }}
-        />
-        <div
-          className="curtain-panel curtain-right"
-          style={{ backgroundImage: "url(/art/stage/cortina-direita.webp)" }}
-        />
+        <div className="curtain-panel curtain-left" />
+        <div className="curtain-panel curtain-right" />
       </div>
       <Particles />
     </>

@@ -17,16 +17,16 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
 | O impostor sabe? | sim | sim | só no veredito |
 | Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results |
 
-- **Impostores:** teto pelos participantes reais, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor.
-- **Mestre:** definido antes do sorteio dos impostores. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
+- **Impostores:** teto por quem pode receber o papel, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor nem conta para o teto.
+- **Mestre:** definido antes do sorteio dos impostores. Até a revelação, cada pessoa vê no debate a pergunta que recebeu, e a plateia não vê nenhuma. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
 - **Fala:** ordem sorteada, `laps` voltas, prazo por turno (0 = sem limite). Pista escrita opcional. Da tripulação o servidor recusa pista que contenha a palavra. Do impostor nunca recusa, porque a recusa entregaria a palavra. Ausente é pulado.
 - **Chamar votação:** em `speaking` e `discussion`. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
-- **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s.
+- **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.
 - **Empate:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
 - **Última chance** (Palavra): impostor pego tem 25 s para dizer a palavra. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
 - **Pontos:** voto em impostor +1 (sempre); impostor pego, +1 para cada tripulante; impostor não pego +3; roubo da palavra +2 ao impostor e a tripulação perde o +1 coletivo; mestre +1 quando ninguém passa de metade dos votos. O placar é a soma dos pontos por rodada, então recomeçar uma rodada não paga duas vezes.
-- **Rodada anulada (`void`):** todos os impostores saíram, ou sobrou menos gente que o mínimo. Sem pontos.
-- **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. Revanche zera o placar, mantém mesa e ajustes e soma vitórias da noite.
+- **Rodada anulada (`void`):** todos os impostores saíram, a tripulação acabou ou sobrou menos gente que o mínimo. Quem só perdeu a conexão continua valendo, a não ser que restem menos de 2 votantes conectados. Sem pontos.
+- **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. A revanche começa quando a maioria dos humanos conectados pede. Ela zera o placar, mantém mesa e ajustes e soma vitórias da noite. Quem venceu e saiu continua no pódio.
 - **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches.
 
 ## Prazos (ms)
@@ -41,11 +41,11 @@ Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa p
 - `game/lobby:create` `{ sessionId, name, avatarSeed, avatarImageUrl?, modeId? }` → `{ code }`
 - `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl? }` → `{ code, asSpectator }`
 - `game/lobby:leave`, `:kick { targetId }`, `:addBot`, `:removeBot { targetId }`, `:setMode { modeId }`, `:updateSettings { patch }`, `:setPack { ref }`, `:updateMe { name, avatarSeed, avatarImageUrl? }`
-- `game/match:start`, `:ready`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue? }`, `:toggleCallVote`, `:vote { targetId }`, `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip` (adianta qualquer fase), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/match:start`, `:ready`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue? }`, `:toggleCallVote`, `:vote { targetId }`, `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip` (adianta qualquer fase; em `speaking`, só a vez atual), `:restartRound`, `:rematch`, `:backToLobby`
 - `game/social:send { kind: "text" | "emoji" | "throw", text, targetId? }`, `:recent` query `{ code, sessionId }`, `:setTyping { typing }`, `:typing` query
 - `game/presence:beat { code, sessionId }` a cada 15 s, ausente após 40 s
 
-Tabelas novas: `gameRooms`, `gamePlayers`, `gameRounds`, `roundSeats` (papel e segredo por jogador e rodada), `submissions` (confirmação, resposta, pista, voto, palpite), `presence`, `stageEvents`, `typing`. As antigas ficam no schema, marcadas como legado, para a publicação não falhar com dados de produção.
+Tabelas novas: `gameRooms`, `gamePlayers`, `gameRounds`, `roundSeats` (papel e segredo por jogador e rodada), `submissions` (confirmação, resposta, pista, voto, palpite), `matchPacks` (cópia do pacote próprio usado na partida), `presence`, `stageEvents`, `typing`. As antigas ficam no schema, marcadas como legado, para a publicação não falhar com dados de produção.
 
 ## Cliente
 ```

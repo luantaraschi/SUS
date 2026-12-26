@@ -33,4 +33,4 @@ Jogo de dedução social em tempo real, em português, para grupos com um celula
 
 ## Convenções
 - Código, comentários e commits em inglês (Conventional Commits). Texto de tela em português, com acento.
-- Mudou regra do motor, entra teste em `convex/game/__tests__`. `harness.helper.ts` monta uma mesa em poucas linhas.
+- Mudou regra do motor, atualiza `especificacao.md` e entra teste em `convex/game/__tests__`. `harness.helper.ts` monta uma mesa em poucas linhas.
