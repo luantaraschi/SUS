@@ -72,7 +72,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
       run: () => {
         if (guess) {
           playSfx(guess.correct ? "guessRight" : "guessWrong");
-          say(guess.correct ? "stolen" : "failed");
+          say(guess.correct ? (modeInfo(game.room.modeId).lines?.stolen ?? "stolen") : "failed");
         }
         if (outcome === "caught") {
           playSfx("applause");

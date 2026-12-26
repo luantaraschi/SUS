@@ -1,4 +1,5 @@
 import type { ModeId, RoomSettings } from "../../convex/game/types";
+import type { LineId } from "@/director/audio";
 
 export type SettingKey = keyof RoomSettings;
 
@@ -16,6 +17,8 @@ export type ModeInfo = {
   evidence: "clues" | "answers" | "drawing";
   /** What the SUS does not know, as the texts call it. */
   secret: { the: string; one: string; many: string; that: string };
+  /** Announcer lines to swap where the usual recording says "palavra". */
+  lines?: Partial<Record<LineId, LineId>>;
   /** Name of the `turnTime` knob, in modes played one person at a time. */
   turnLabel?: string;
   /** Foot of the card for whoever holds the real secret. */
@@ -81,6 +84,7 @@ const BY_ID = {
     evidence: "drawing",
     turnLabel: "Cada traço",
     secret: { the: "o tema", one: "tema", many: "temas", that: "esse" },
+    lines: { guess: "guessTheme", stolen: "stolenTheme" },
     cardFoot: "Desenhe sem entregar.",
     susFoot: { hinted: "Isso é só uma dica. Risque com convicção.", blind: "Olhe os traços e finja que sabe." },
   },

@@ -16,7 +16,7 @@ export type LineId =
   | "welcome" | "round1" | "round2" | "round3" | "round4" | "round5" | "round6" | "round7"
   | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "answering" | "writing" | "reveal"
   | "discussion" | "voting" | "runoff" | "verdict" | "itWas" | "caught" | "innocent" | "escaped"
-  | "silent" | "guess" | "stolen" | "failed" | "podium" | "rematch";
+  | "silent" | "guess" | "guessTheme" | "stolen" | "stolenTheme" | "failed" | "podium" | "rematch";
 
 export type PreloadGroup = "lobby" | "round" | "verdict" | "podium";
 
@@ -131,7 +131,7 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
     ],
     music: ["vote"],
     lines: [
-      "voting", "runoff", "verdict", "itWas", "caught", "innocent", "escaped", "silent", "guess", "stolen", "failed",
+      "voting", "runoff", "verdict", "itWas", "caught", "innocent", "escaped", "silent", "guess", "guessTheme", "stolen", "stolenTheme", "failed",
     ],
   },
   podium: {

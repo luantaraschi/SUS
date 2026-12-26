@@ -9,16 +9,19 @@ import { useDirector } from "@/director/useDirector";
 import { cn } from "@/lib/cn";
 import { CastRow } from "./CastRow";
 import { GameContext, useGameState, useRound, type GameState } from "./GameProvider";
+import { modeInfo } from "./modes";
 import { PHASES } from "./registry";
 import { SocialLayer } from "./social/SocialLayer";
 import { TopBar } from "./TopBar";
 
 /** The frame around every phase: bar, screen, troupe. */
 export function Match() {
-  const { round, my, players, me } = useRound();
+  const { room, round, my, players, me } = useRound();
   const phase = PHASES[round.phase];
   const title = titleFor(round, my) ?? phase.title;
-  useDirector(PHASE_CUES[round.phase], round.phaseSeq, round.phaseStartedAt);
+  const cue = PHASE_CUES[round.phase];
+  const line = cue.line && (modeInfo(room.modeId).lines?.[cue.line] ?? cue.line);
+  useDirector({ ...cue, line }, round.phaseSeq, round.phaseStartedAt);
 
   const borrowed = phase.borrows?.(round) ?? [];
   const troupe = players.filter((player) => round.participantIds.includes(player.id) && !borrowed.includes(player.id));

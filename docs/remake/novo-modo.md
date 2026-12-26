@@ -23,7 +23,7 @@ Fase jogada uma pessoa por vez nasce de `takingTurns(voltas)`. `turns` diz o que
 Uma fase pode se repetir na mesma rodada. Na votação, só conta a última passagem por ela, mesmo que ninguém tenha votado. Para decidir se já passou, compare o `phaseSeq` dos envios em `table.submissions` com o de `table.round`. A pontuação de voto certo (`allVotes`) olha a última `voting` e a última `runoff`.
 
 ## Cliente
-1. `src/game/modes.ts`: nome, frase, arte, ajustes que o host pode mexer e os textos do modo. O TypeScript acusa se faltar. Tela nenhuma compara id de modo: se precisar de uma diferença nova, ela vira campo aqui.
+1. `src/game/modes.ts`: nome, frase, arte, ajustes que o host pode mexer e os textos do modo. Se uma fala gravada do locutor não servir, `lines` troca por outra. O TypeScript acusa se faltar. Tela nenhuma compara id de modo: se precisar de uma diferença nova, ela vira campo aqui.
 2. Arte do modo em `public/art/props/modo-<id>.webp`, no estilo de `arte.md`.
 3. Uma cena em `src/features/home/HowToPlay.tsx` que ensina o modo jogando.
 4. O modo em `e2e/match.mjs`: o nome em `MODE_LABEL` e o que cada pessoa faz na fase nova. Se o impostor não pode saber o segredo, o modo entra em `HAS_SECRET`.
