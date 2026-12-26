@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { PlayerId, RoundId } from "../../../../convex/game/types";
 import { useRound } from "@/game/GameProvider";
+import { modeInfo } from "@/game/modes";
 import { nameOf } from "../finale/people";
 
 /** What one person put on the table: an answer, or one clue per lap. */
@@ -20,7 +21,7 @@ export function useMaterial() {
   const game = useRound();
   const { round, me } = game;
   return useMemo(() => {
-    const isQuestion = game.room.modeId !== "word";
+    const isQuestion = modeInfo(game.room.modeId).evidence === "answers";
     let lines: Line[];
     if (isQuestion) {
       lines = round.answers.map((answer) => ({

@@ -7,6 +7,7 @@ import { useBeats, useTimeline } from "@/director/clock";
 import { CastMember } from "@/game/CastMember";
 import { Ledge } from "@/game/CastRow";
 import { useRound } from "@/game/GameProvider";
+import { modeInfo } from "@/game/modes";
 import { cn } from "@/lib/cn";
 import { useMaterial, type Line } from "./table/material";
 import { useScreen } from "./table/seats";
@@ -62,9 +63,7 @@ export function Reveal() {
               <div className="absolute inset-x-0 bottom-[30cqh] flex flex-col items-center gap-3 text-center lg:bottom-[42cqh] short:bottom-[45cqh]">
                 <p className="display display-shadow text-6xl sm:text-8xl short:text-5xl">Hora de ler</p>
                 <p className="max-w-xs text-lg text-sand sm:max-w-md sm:text-xl">
-                  {room.modeId === "master"
-                    ? "Alguém respondeu outra pergunta e nem desconfia. Você desconfia?"
-                    : "A pergunta de verdade só aparece no debate. Por enquanto, desconfie."}
+                  {modeInfo(room.modeId).revealTeaser}
                 </p>
               </div>
             )}

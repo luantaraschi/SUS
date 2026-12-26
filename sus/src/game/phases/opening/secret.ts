@@ -1,4 +1,5 @@
 import type { ModeId, MyRoundView } from "../../../../convex/game/types";
+import { modeInfo } from "@/game/modes";
 
 export type SecretCopy = {
   lead: string;
@@ -28,11 +29,12 @@ export function secretCopy(my: MyRoundView, modeId: ModeId, nameOf: (id: string)
       : { lead: "Você é o SUS", text: "Sem dica", foot: "Ouça bem e finja que sabe.", isSus: true, isQuestion };
   }
   if (my.role !== "crew" || !text) return null;
-  if (!isQuestion) return { lead: "A palavra é", text, foot: "Prove que sabe, sem entregar.", isSus: false, isQuestion };
+  const foot = modeInfo(modeId).cardFoot;
+  if (!isQuestion) return { lead: "A palavra é", text, foot, isSus: false, isQuestion };
   return {
     lead: "Sua pergunta",
     text,
-    foot: modeId === "master" ? "Nem o SUS sabe que é o SUS." : "Alguém recebeu outra parecida.",
+    foot,
     isSus: false,
     isQuestion,
   };

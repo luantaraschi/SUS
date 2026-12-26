@@ -9,7 +9,7 @@ import { Puppet } from "@/stage";
 import { Stepper, Toggle } from "@/ui";
 import { formatTime, plural } from "./format";
 import css from "./lobby.module.css";
-import type { SettingKey } from "./modes";
+import type { SettingKey } from "../modes";
 import type { Desk } from "./useDesk";
 
 const MAX_LAPS = 3;

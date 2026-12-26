@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { ModeId, PackRef, RoomSettings, RoomView } from "../../../convex/game/types";
 import { useGame, useGameMutation, useGameState } from "../GameProvider";
-import { lobbyMode } from "./modes";
+import { modeInfo } from "../modes";
 import { useOptimisticPatch } from "./useOptimisticPatch";
 
 type Choice = { modeId: ModeId; pack: RoomView["pack"] };
@@ -30,10 +30,10 @@ export function useDesk() {
   const settings = useOptimisticPatch<RoomSettings>(room.settings, online ? sendSettings : null);
   const choice = useOptimisticPatch<Choice>({ modeId: room.modeId, pack: room.pack }, online ? sendChoice : null);
 
-  const mode = lobbyMode(choice.value.modeId);
+  const mode = modeInfo(choice.value.modeId);
   // The server swaps the pack along with the kind of content. Until it says
   // which one came in, show none rather than the one that is on its way out.
-  const packIsStale = online && lobbyMode(room.modeId).content !== mode.content && choice.value.pack === room.pack;
+  const packIsStale = online && modeInfo(room.modeId).content !== mode.content && choice.value.pack === room.pack;
 
   const { change: changeSettings, settled: settingsSettled } = settings;
   const { change: changeChoice, settled: choiceSettled } = choice;

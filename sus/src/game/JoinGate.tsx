@@ -3,7 +3,6 @@
 import { useMutation } from "convex/react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
-import type { ModeId } from "../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { LOBBY_CUE } from "@/director/cues";
 import { useDirector } from "@/director/useDirector";
@@ -17,13 +16,7 @@ import { cn } from "@/lib/cn";
 import { buzz, Puppet } from "@/stage";
 import { Button, ButtonLink } from "@/ui";
 import { errorText, useGameState } from "./GameProvider";
-
-const MODE_NAME: Record<ModeId, string> = { word: "Palavra", question: "Pergunta", master: "Mestre" };
-const MODE_ART: Record<ModeId, string> = {
-  word: "/art/props/modo-palavra.webp",
-  question: "/art/props/modo-pergunta.webp",
-  master: "/art/props/modo-mestre.webp",
-};
+import { modeInfo } from "./modes";
 
 /** "Bia", "Bia e Caio", "Bia, Caio e mais 4". */
 function listNames(names: string[]) {
@@ -120,14 +113,14 @@ export function JoinGate() {
                 {host ? `Mesa de ${host.name}` : `Sala ${room.code}`}
               </h1>
               <p className="mt-1.5 text-base font-semibold sm:text-lg">
-                Modo {MODE_NAME[room.modeId]}, sala <span className="font-bold tracking-wide">{room.code}</span>
+                Modo {modeInfo(room.modeId).name}, sala <span className="font-bold tracking-wide">{room.code}</span>
               </p>
               <p className="text-base text-paper/90 sm:text-lg">
                 {listNames(seated.map((player) => player.name))} em cena
               </p>
               {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
               <img
-                src={MODE_ART[room.modeId]}
+                src={modeInfo(room.modeId).art}
                 alt=""
                 width={512}
                 height={512}

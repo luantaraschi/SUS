@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
 import { Ledge } from "../../CastRow";
 import { useRound } from "../../GameProvider";
+import { modeInfo } from "../../modes";
 import { Actor, Strings, SusGlow } from "./Actor";
 import { fitClass, nameOf, plural, someone } from "./people";
 import { useBooth } from "./useBooth";
@@ -135,7 +136,7 @@ export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; star
     isCaught,
     total,
     many: game.round.impostorCount > 1,
-    lastChance: game.room.modeId === "word" && game.room.settings.lastChance,
+    lastChance: modeInfo(game.room.modeId).settings.includes("lastChance") && game.room.settings.lastChance,
   });
   const closing = act !== "urn" && act !== "count";
 

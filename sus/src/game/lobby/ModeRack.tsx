@@ -6,7 +6,7 @@ import type { ModeId } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import css from "./lobby.module.css";
-import { LOBBY_MODES, type LobbyMode } from "./modes";
+import { MODES, type ModeInfo } from "../modes";
 
 /**
  * The three shows, hanging from the flies. The one that is on comes down into
@@ -18,7 +18,7 @@ export function ModeRack({
   onChange,
   className,
 }: {
-  mode: LobbyMode;
+  mode: ModeInfo;
   canEdit: boolean;
   onChange: (id: ModeId) => void;
   className?: string;
@@ -37,7 +37,7 @@ export function ModeRack({
             }}
             className={cn(list, "h-full")}
           >
-            {LOBBY_MODES.map((item) => (
+            {MODES.map((item) => (
               <Radio.Root
                 key={item.id}
                 value={item.id}
@@ -50,7 +50,7 @@ export function ModeRack({
           </RadioGroup>
         ) : (
           <ul className={cn(list, "h-full")}>
-            {LOBBY_MODES.map((item) => (
+            {MODES.map((item) => (
               <li key={item.id} aria-current={item.id === mode.id || undefined} data-on={item.id === mode.id ? "" : undefined} className={css.show}>
                 <Show mode={item} />
               </li>
@@ -72,7 +72,7 @@ export function ModeRack({
   );
 }
 
-function Show({ mode }: { mode: LobbyMode }) {
+function Show({ mode }: { mode: ModeInfo }) {
   return (
     <>
       <span aria-hidden className={css.hanger}>

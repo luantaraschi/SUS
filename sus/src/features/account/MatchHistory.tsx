@@ -3,13 +3,11 @@
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
-import type { ModeId } from "../../../convex/game/types";
+import { modeInfo } from "@/game/modes";
 import { cn } from "@/lib/cn";
 import { useSessionId } from "@/lib/useSessionId";
 
 type Match = FunctionReturnType<typeof api.history.getPlayerHistory>[number];
-
-const MODE_NAMES: Record<ModeId, string> = { word: "Palavra", question: "Pergunta", master: "Mestre" };
 
 const times = (count: number) => (count === 1 ? "" : ` ${count} vezes`);
 
@@ -85,7 +83,7 @@ function Row({ match }: { match: Match }) {
       <span className="min-w-0 flex-1">
         <span className="block font-semibold leading-snug">{highlight(match)}</span>
         <span className="block text-base leading-snug text-ink/75">
-          {MODE_NAMES[match.mode]}, {match.totalPlayers} na mesa, {when(match.playedAt)}
+          {modeInfo(match.mode).name}, {match.totalPlayers} na mesa, {when(match.playedAt)}
         </span>
       </span>
       <span className={cn("shrink-0 text-right leading-none", match.finalScore === 0 && "text-ink/65")}>
