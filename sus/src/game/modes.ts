@@ -10,7 +10,7 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing" | "pair";
+  content: "word" | "question" | "drawing" | "pair" | "scale";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, or the paper. */
@@ -107,6 +107,20 @@ const BY_ID = {
     susIsUnaware: true,
     cardFoot: "Alguém recebeu a irmã dela. Vai que é você.",
     susFoot: { hinted: "A mesa recebeu a irmã desta." },
+  },
+  scale: {
+    id: "scale",
+    name: "De 0 a 10",
+    pitch: "Todo mundo vê a escala, só a mesa sabe o número. Dê um exemplo que valha aquilo.",
+    art: "/art/props/modo-escala.webp",
+    content: "scale",
+    settings: ["rounds", "impostors", "hintLevel", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "clues",
+    turnLabel: "Cada fala",
+    secret: { the: "o número", one: "número", many: "números", that: "esse" },
+    packUnit: { one: "escala", many: "escalas" },
+    cardFoot: "Dê exemplos. O número, nunca.",
+    susFoot: { hinted: "É só uma faixa. Fale com convicção.", blind: "Escute os exemplos e faça as contas." },
   },
 } satisfies Record<ModeId, ModeInfo>;
 

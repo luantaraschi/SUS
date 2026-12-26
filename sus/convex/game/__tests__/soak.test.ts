@@ -39,11 +39,13 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
   const questionIsOut = ["discussion", "voting", "runoff", "verdict", "results"].includes(phase);
 
   if (content && !over && view.my?.role !== "master") {
-    const isWord = view.room.modeId === "word" || view.room.modeId === "draw";
+    const isWord = view.room.modeId !== "question" && view.room.modeId !== "master";
     const mayKnowMain =
       (view.me && !impostors.includes(name) && view.my?.role !== "spectator") ||
       (!isWord && questionIsOut);
-    if (!mayKnowMain) expect(text).not.toContain(JSON.stringify(content.main).slice(1, -1));
+    // A number shows up inside dates and ids: there, look for the whole value.
+    const secret = JSON.stringify(content.main);
+    if (!mayKnowMain) expect(text).not.toContain(content.scale ? secret : secret.slice(1, -1));
     if (content.alt && !impostors.includes(name)) {
       expect(view.my?.secret?.text).not.toBe(content.alt);
     }

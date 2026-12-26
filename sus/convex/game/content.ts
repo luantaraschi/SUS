@@ -3,11 +3,13 @@ import type { MutationCtx } from "../_generated/server.js";
 import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
 import { DEFAULT_PAIR_PACKS } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
+import { DEFAULT_SCALE_PACKS } from "../defaultScalePacks.js";
 import { drawUnused } from "./core.js";
+import { drawNumber, hintAround, hintText, joinPoles, polesOf } from "./scale.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question" | "drawing" | "pair";
+export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale";
 
 /** What a pack people wrote must hold to serve a kind: any word can be drawn. */
 export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] =>
@@ -51,6 +53,13 @@ const CATALOG: Record<ContentKind, ContentPack[]> = {
       aliases: a.aliases ?? [],
       altAliases: b.aliases ?? [],
     })),
+  })),
+  // The item is the scale. The number on it is drawn with each round.
+  scale: DEFAULT_SCALE_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map(({ topic, ...poles }) => ({ main: topic, alt: joinPoles(poles), aliases: [] })),
   })),
   question: DEFAULT_QUESTION_PACKS.map((pack) => ({
     key: pack.key,
@@ -158,6 +167,17 @@ export async function drawContent(
     ),
   });
   const category = room.pack.title;
+  if (kind === "scale") {
+    const poles = polesOf(item.alt ?? "") ?? { low: "péssimo", high: "perfeito" };
+    const number = drawNumber(Math.random);
+    return {
+      main: String(number),
+      alt: hintText(hintAround(number, Math.random)),
+      aliases: [],
+      category,
+      scale: { topic: item.main, ...poles },
+    };
+  }
   // Somebody who knows the pack must not know which sister belongs to the table.
   if (kind === "pair" && item.alt && Math.random() < 0.5) {
     return { main: item.alt, alt: item.main, aliases: [...(item.altAliases ?? [])], category };

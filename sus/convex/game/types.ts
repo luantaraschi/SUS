@@ -6,8 +6,9 @@
  * goes through `GameView`, built field by field in `view.ts`.
  */
 import type { Id } from "../_generated/dataModel.js";
+import type { Scale } from "./scale.js";
 
-export const MODE_IDS = ["word", "question", "master", "draw", "sister"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [
@@ -201,6 +202,8 @@ export type RoundView = {
   phaseEndsAt: number | null;
   /** Shown to everyone, impostor included. */
   category: string | null;
+  /** From 0 to 10 of what. Public from the start, like the category; the number is the secret. */
+  scale: Scale | null;
   impostorCount: number;
   masterId: PlayerId | null;
   participantIds: PlayerId[];

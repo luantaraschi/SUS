@@ -6,8 +6,10 @@ import { officialPacks } from "./content.js";
 import { currentSpeaker, loadTable, maybeAdvance, type LiveTable } from "./machine.js";
 import { seatOf } from "./modes/shared.js";
 import { doodle } from "./ink.js";
+import type { Seat } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
 import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
+import { readHint, TOP } from "./scale.js";
 import { clueLeaksWord } from "./text.js";
 import { LIMITS, type ModeId, type RoomSettings } from "./types.js";
 
@@ -19,6 +21,15 @@ const CLUES = [
   "Cabe numa conversa", "É mais caro do que parece", "Tem cheiro próprio", "Rende boa história",
   "Prefiro de manhã", "Não levaria na mala", "Já sonhei com isso", "Dá para reconhecer longe",
   "Meu primo é viciado", "Depende do dia", "Clássico, né?", "Tem gente que coleciona",
+];
+
+// How high on a scale of anything. A bot cannot taste, so it points.
+const HEIGHTS: readonly (readonly [upTo: number, clues: readonly string[]])[] = [
+  [2, ["Quase no chão", "Lá no comecinho da régua", "Mal sai do lugar", "Pior que isso é difícil", "Fica no rodapé"]],
+  [4, ["Abaixo da média", "Podia ser mais", "Um degrau antes do meio", "Fica devendo um pouco", "Nem chega na metade"]],
+  [5, ["Bem no meio do caminho", "Nem lá nem cá", "Em cima do muro", "Metade e olhe lá", "Mais ou menos, literalmente"]],
+  [7, ["Passa da metade com folga", "Um pouco acima da média", "Quase chegando lá", "Já impressiona a vizinha", "Mais para lá do que para cá"]],
+  [TOP, ["Encosta no teto", "Quase não dá para passar", "Lá na ponta da régua", "Digno de troféu", "Difícil achar maior"]],
 ];
 
 const ANSWERS = [
@@ -55,14 +66,25 @@ export function safeClues(modeId: ModeId, content: Content | null, settings: Roo
 
 /** Never the word on their own card either, in the modes where they have one. */
 export function wrongGuesses(modeId: ModeId, content: Content | null): string[] {
+  if (content?.scale) {
+    return Array.from({ length: TOP + 1 }, (_, number) => String(number)).filter((number) => number !== content.main);
+  }
   const packs = officialPacks(MODES[modeId].content);
   const pack = packs.find((entry) => entry.title === content?.category) ?? packs[0]!;
   return pack.items.map(({ main }) => main).filter((word) => word !== content?.main && word !== content?.alt);
 }
 
-function clueFor(table: LiveTable): string | null {
+/** The crew points at the number, and an impostor at a guess within what they were told. */
+export function heightsFor(secret: Seat["secret"], random: () => number): readonly string[] {
+  const { from, to } = (secret?.kind === "hint" && readHint(secret.text)) || { from: 0, to: TOP };
+  const number = secret?.kind === "word" ? Number(secret.text) : from + Math.floor(random() * (to - from + 1));
+  return HEIGHTS.find(([upTo]) => number <= upTo)![1];
+}
+
+function clueFor(table: LiveTable, seat: Seat): string | null {
   if (Math.random() < SILENT_CHANCE) return null;
   const { content } = table.round;
+  if (content?.scale) return fresh([...heightsFor(seat.secret, Math.random)], table.submissions, "clue");
   // Only when the impostor was given it too, and with the same odds for every
   // role: the hint must neither reach whoever was denied it nor clear a bot.
   const given = content && MODES[table.round.modeId].secretFor("impostor", content, table.settings);
@@ -106,7 +128,7 @@ export const act = internalMutation({
 
     if (args.act === "clue") {
       if (currentSpeaker(table) !== seat.playerId) return null;
-      await speak(ctx, table, seat.playerId, clueFor(table));
+      await speak(ctx, table, seat.playerId, clueFor(table, seat));
     } else if (args.act === "stroke") {
       if (currentSpeaker(table) !== seat.playerId) return null;
       const drawn = table.submissions.flatMap((entry) =>

@@ -10,6 +10,7 @@ import type { Seat } from "./modes/definition.js";
 import { decodeInk } from "./ink.js";
 import { MODES } from "./modes/index.js";
 import { seatOf } from "./modes/shared.js";
+import { isOnScale } from "./scale.js";
 import { clueLeaksWord } from "./text.js";
 import type { PlayerId } from "./types.js";
 
@@ -98,9 +99,11 @@ export async function speak(
   // Held against the word on this person's own card. Refusing an impostor for
   // the table's word would tell them they had just found it, and in the modes
   // where they do not know, letting their own word pass would tell them too.
-  const { impostorIsUnaware } = MODES[table.round.modeId];
+  const { impostorIsUnaware, clueProblem } = MODES[table.round.modeId];
+  const problem = clue && clueProblem?.(clue, seat);
+  if (problem) fail(problem);
   const aliases = impostorIsUnaware ? [] : (table.round.content?.aliases ?? []);
-  if (clue && seat.secret?.kind === "word" && clueLeaksWord(clue, seat.secret.text, aliases)) {
+  if (clue && !clueProblem && seat.secret?.kind === "word" && clueLeaksWord(clue, seat.secret.text, aliases)) {
     fail("Essa pista entrega a palavra. Tente outra.");
   }
   await nextTurn(ctx, table, clue);
@@ -133,6 +136,7 @@ export async function tryGuess(
   if (phase !== "guess") fail("Agora não é hora de palpite.");
   requireEligible(table, playerId);
   if (!text) fail("Escreva o seu palpite.");
+  if (table.round.content?.scale && !isOnScale(text)) fail("Escolha um número de 0 a 10.");
   await ctx.db.patch("gameRounds", table.round._id, { guessDraft: text });
   await record(ctx, table, playerId, "guess", { text });
 }

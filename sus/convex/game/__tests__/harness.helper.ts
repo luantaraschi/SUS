@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { api } from "../../_generated/api.js";
 import type { Doc, Id } from "../../_generated/dataModel.js";
 import schema from "../../schema.js";
+import type { Scale } from "../scale.js";
 import type { GameView, ModeId, PhaseId, PlayerId, RoomSettings } from "../types.js";
 
 // Rooted paths: relative ones come out uneven ("../x" next to "../../y") and
@@ -125,7 +126,7 @@ export class Game {
     });
   }
 
-  async rigContent(content: { main: string; alt: string; aliases?: string[] }) {
+  async rigContent(content: { main: string; alt: string; aliases?: string[]; scale?: Scale }) {
     const round = await this.round();
     await this.t.run(async (ctx) => {
       await ctx.db.patch("gameRounds", round._id, {

@@ -5,9 +5,10 @@ import { auth } from "./auth.js";
 import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
 import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { joinPoles, POLE_LENGTH, polesOf } from "./game/scale.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"));
 const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
 
 export type PackOption = {
@@ -75,6 +76,56 @@ export const getMergedPackOptions = query({
   },
 });
 
+type PackRule = {
+  contentLimit: number;
+  hintLimit: number;
+  /** In Portuguese, or null when the item can be played. */
+  problem: (content: string, hint: string, where: string) => string | null;
+};
+
+const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
+  word: {
+    contentLimit: PACK_LIMITS.wordLength,
+    hintLimit: PACK_LIMITS.hintLength,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta a palavra no ${where}.`;
+      return clueLeaksWord(hint, content, []) ? `A dica do ${where} entrega a palavra. Escreva outra.` : null;
+    },
+  },
+  question: {
+    contentLimit: LIMITS.questionLength,
+    hintLimit: LIMITS.questionLength,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta a pergunta no ${where}.`;
+      if (!hint) return `Falta a pergunta do impostor no ${where}.`;
+      const isSame = normalizeText(hint) === normalizeText(content);
+      return isSame ? `As duas perguntas do ${where} precisam ser diferentes.` : null;
+    },
+  },
+  pair: {
+    contentLimit: PACK_LIMITS.wordLength,
+    hintLimit: PACK_LIMITS.wordLength,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta a palavra no ${where}.`;
+      if (!hint) return `Falta a palavra irmã no ${where}.`;
+      // The last chance forgives a letter or a plural, so these two would be one answer.
+      return areAlike(content, hint) ? `As palavras do ${where} são parecidas demais. Troque uma.` : null;
+    },
+  },
+  scale: {
+    contentLimit: PACK_LIMITS.wordLength,
+    hintLimit: joinPoles({ low: "", high: "" }).length + 2 * POLE_LENGTH,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta o tema da escala no ${where}.`;
+      const poles = polesOf(hint);
+      if (!poles) return `Faltam as duas pontas da escala no ${where}, com uma barra no meio.`;
+      if (normalizeText(poles.low) === normalizeText(poles.high)) return `As duas pontas do ${where} são iguais. Troque uma.`;
+      const isLong = [poles.low, poles.high].some((pole) => Array.from(pole).length > POLE_LENGTH);
+      return isLong ? `Cada ponta do ${where} pode ter até ${POLE_LENGTH} letras.` : null;
+    },
+  },
+};
+
 /**
  * Creates a pack, or rewrites the one in `packId`. When that one is gone, or
  * belongs to the account that used this browser before, it becomes a new pack:
@@ -101,31 +152,16 @@ export const savePack = mutation({
       fail(`Você já tem ${PACK_LIMITS.packsPerUser} pacotes. Apague um para criar outro.`);
     }
 
-    const isWord = args.mode === "word";
-    const isQuestion = args.mode === "question";
-    const contentLimit = isQuestion ? LIMITS.questionLength : PACK_LIMITS.wordLength;
-    const hintLimit = isWord ? PACK_LIMITS.hintLength : contentLimit;
+    const rule = RULES[args.mode];
     const seen = new Set<string>();
     const items: { content: string; hint: string }[] = [];
     for (const [index, item] of args.items.entries()) {
-      const content = cleanText(item.content, contentLimit);
-      const hint = cleanText(item.hint, hintLimit);
+      const content = cleanText(item.content, rule.contentLimit);
+      const hint = cleanText(item.hint, rule.hintLimit);
       if (!content && !hint) continue;
-      if (!content) fail(`Falta ${isQuestion ? "a pergunta" : "a palavra"} no item ${index + 1}.`);
+      const problem = rule.problem(content, hint, `item ${index + 1}`);
+      if (problem) fail(problem);
       const key = normalizeText(content);
-      if (isWord && clueLeaksWord(hint, content, [])) {
-        fail(`A dica do item ${index + 1} entrega a palavra. Escreva outra.`);
-      }
-      if (!isWord) {
-        if (!hint) fail(`Falta ${isQuestion ? "a pergunta do impostor" : "a palavra irmã"} no item ${index + 1}.`);
-        if (isQuestion && normalizeText(hint) === key) {
-          fail(`As duas perguntas do item ${index + 1} precisam ser diferentes.`);
-        }
-        // The last chance forgives a letter or a plural, so these two would be one answer.
-        if (!isQuestion && areAlike(content, hint)) {
-          fail(`As palavras do item ${index + 1} são parecidas demais. Troque uma.`);
-        }
-      }
       // Either sister may go to the table, so the same two swapped are the same pair.
       const sister = normalizeText(hint);
       if (seen.has(key) || (args.mode === "pair" && seen.has(`${sister}/${key}`))) continue;
