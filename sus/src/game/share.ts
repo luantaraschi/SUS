@@ -1,5 +1,6 @@
 import type { Award, PublicPlayer } from "../../convex/game/types";
 import { castImage, resolveCast } from "@/stage/cast";
+import type { ModeInfo } from "./modes";
 import { plural } from "./phases/finale/people";
 import { AWARDS, headline, seatsOf, stepsOf, subline, type Standing, type Step } from "./phases/finale/standings";
 
@@ -83,10 +84,12 @@ function plank(ctx: Ctx, image: HTMLImageElement, x: number, y: number, width: n
 export async function paintPoster({
   standings,
   awards,
+  secret,
   host,
 }: {
   standings: Standing[];
   awards: Award[];
+  secret: ModeInfo["secret"];
   host: string;
 }): Promise<File> {
   const canvas = document.createElement("canvas");
@@ -244,7 +247,7 @@ export async function paintPoster({
     const prize = awards[0];
     const owner = prize && standings.find((entry) => entry.player.id === prize.playerId);
     const line2 = owner
-      ? `${AWARDS[prize.id].title}: ${owner.player.name} ${AWARDS[prize.id].fact(prize.value)}`
+      ? `${AWARDS[prize.id].title}: ${owner.player.name} ${AWARDS[prize.id].fact(prize.value, secret)}`
       : "Tem alguém mentindo nessa mesa";
     ctx.fillText(fit(ctx, `${line2}.  ${host}`, text, 28, 960, 20), WIDTH / 2, HEIGHT - 26);
   }

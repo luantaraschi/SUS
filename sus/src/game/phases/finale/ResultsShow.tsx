@@ -8,16 +8,17 @@ import { useBeats, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, stage, type Light } from "@/stage";
 import { useRound } from "../../GameProvider";
+import { capitalize, modeInfo } from "../../modes";
 import { Actor, Strings, SusGlow } from "./Actor";
 import { CutLetters } from "./CutLetters";
+import { Exhibit, exhibitTimes } from "./Exhibit";
 import { listNames, nameOf, someone } from "./people";
 import { ReadyBar } from "./ReadyBar";
 import { Scoreboard } from "./Scoreboard";
 import { useBooth } from "./useBooth";
 
-const TITLES: Record<RoundOutcome, string> = {
+const TITLES: Record<Exclude<RoundOutcome, "stolen">, string> = {
   caught: "A mesa pegou!",
-  stolen: "Roubou a palavra!",
   escaped: "O SUS escapou!",
   tied: "Empatou, escapou!",
   silent: "Ninguém votou!",
@@ -54,9 +55,13 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
 
   const answerAt = guess ? GUESS_MS : isUnmasking ? WHO_MS : 0;
   const secretAt = answerAt + (outcome === "void" ? 300 : 1300);
-  const boardAt = secretAt + (isQuestion ? 5600 : 2900);
+  const drawing = result.word !== null && round.drawing?.strokes.length ? round.drawing : null;
+  const exhibit = drawing && exhibitTimes(drawing, secretAt);
+  const boardAt = exhibit ? exhibit.markAt + 2800 : secretAt + (isQuestion ? 5600 : 2900);
   const climbAt = boardAt + 900;
   const step = useTimeline(startedAt, [answerAt, secretAt, boardAt, climbAt + topScore * 190 + 450]);
+  // Nobody is asked to move on before the payoff.
+  const isMarked = useTimeline(startedAt, [exhibit?.markAt ?? secretAt]) > 0;
   const [isAnswered, hasSecret, hasBoard, isCounted] = [step > 0, step > 1, step > 2, step > 3];
 
   useBeats(startedAt, [
@@ -142,10 +147,31 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
               // Lying down, who it was and what it was stand side by side.
               "short:grid short:min-h-[calc(100dvh-12rem)] short:grid-cols-2 short:items-center short:gap-5 short:py-0",
               !hasBoard && "lg:translate-x-[calc(50%+1rem)]",
+              drawing && EXHIBITION,
             )}
           >
-            <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} />
-            <Secret result={result} isAnswered={isAnswered} hasSecret={hasSecret} />
+            <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} hasExhibit={drawing !== null} />
+            {drawing && exhibit ? (
+              <Exhibit
+                drawing={drawing}
+                impostorIds={result.impostorIds}
+                startedAt={startedAt}
+                {...exhibit}
+                isShown={hasSecret}
+                isEarly={guess !== null}
+                caption={<Theme word={result.word ?? ""} />}
+                aside={<Aside result={result} />}
+                className="w-full [@media(min-height:44rem)]:max-lg:w-[min(100%,81dvh-26rem)] lg:w-[min(100%,100dvh-26.5rem)] lg:justify-self-center short:w-full"
+              >
+                {guess && !hasSecret ? (
+                  <div className="absolute inset-0 grid place-items-center">
+                    <Chute guess={guess} isAnswered={isAnswered} size={pastedSize(guess.text)} />
+                  </div>
+                ) : null}
+              </Exhibit>
+            ) : (
+              <Secret result={result} isAnswered={isAnswered} hasSecret={hasSecret} />
+            )}
           </div>
           <m.div
             ref={board}
@@ -167,7 +193,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
           </m.div>
         </div>
       </m.div>
-      <ReadyBar isLastRound={result.isLastRound} shown={hasSecret} />
+      <ReadyBar isLastRound={result.isLastRound} shown={exhibit ? isMarked : hasSecret} />
     </div>
   );
 }
@@ -176,6 +202,13 @@ function pointsOf(result: ResultView, playerId: string) {
   return result.points.reduce((sum, entry) => (entry.playerId === playerId ? sum + entry.points : sum), 0);
 }
 
+/**
+ * With a drawing on show the two acts stand side by side under the title,
+ * except on a tall narrow screen, where there is room to stack them.
+ */
+const EXHIBITION =
+  "grid grid-cols-[1fr_1.2fr] lg:grid-cols-[1fr_1.45fr] short:grid-cols-[1fr_1.3fr] content-center items-center gap-x-4 lg:gap-x-8 [@media(min-height:44rem)]:max-lg:flex";
+
 /** One size for the whole act, so nothing moves when the impostor comes up. */
 const CROWD = {
   1: "[--size:min(56vw,27dvh)] lg:[--size:min(24rem,38dvh)]",
@@ -183,14 +216,23 @@ const CROWD = {
   3: "[--size:min(30vw,19dvh)] lg:[--size:min(13rem,24dvh)]",
 } as const;
 
+/** Half a row each, or less height than usual when stacked. */
+const SHARED = {
+  1: "[--size:min(40vw,19dvh)] lg:[--size:min(17rem,36dvh)]",
+  2: "[--size:min(20vw,17dvh)] lg:[--size:min(8.4rem,28dvh)]",
+  3: "[--size:min(13vw,14dvh)] lg:[--size:min(5.6rem,24dvh)]",
+} as const;
+
 function Unmasking({
   result,
   isAnswered,
   isUnmasking,
+  hasExhibit,
 }: {
   result: ResultView;
   isAnswered: boolean;
   isUnmasking: boolean;
+  hasExhibit: boolean;
 }) {
   const game = useRound();
   const { outcome, guess } = result;
@@ -200,13 +242,13 @@ function Unmasking({
   const isVisible = isAnswered || !isUnmasking;
   const many = ids.length > 1;
   const verdict = `${listNames(names)} ${many ? "eram os SUS" : "era o SUS"}`;
-  const title = guess && !isAnswered ? "Acertou?" : guess && outcome === "caught" ? "Errou! Deu mesa" : TITLES[outcome];
+  const title = guess && !isAnswered ? "Acertou?" : guess && outcome === "caught" ? "Errou! Deu mesa" : outcome === "stolen" ? `Roubou ${modeInfo(game.room.modeId).secret.the}!` : TITLES[outcome];
   // Two questions, an answer and an author have to fit below on a laptop.
   const isDense = result.questionMain !== null;
   const isSmug = outcome !== "caught" && outcome !== "void";
 
   return (
-    <div className="flex w-full flex-col items-center">
+    <div className={cn("flex w-full flex-col items-center", hasExhibit && "contents short:flex [@media(min-height:44rem)]:max-lg:flex")}>
       <h2
         key={title}
         className={cn(
@@ -214,63 +256,68 @@ function Unmasking({
           !isDense && "lg:text-7xl",
           title.length > 13 ? "text-[min(2.7rem,10.6vw)]" : "text-5xl",
           "short:text-3xl",
+          hasExhibit && "col-span-2",
         )}
       >
         {title}
       </h2>
-      <div className="relative mt-1 w-full">
-        <SusGlow on={isVisible && outcome !== "void"} pool className="-inset-x-[20%] -bottom-1/3 -top-1/4" />
-        {/* The plank hides the cut of the bust, so nobody shows before their cue. */}
-        <div
+      <div className="flex w-full min-w-0 flex-col items-center">
+        <div className="relative mt-1 w-full">
+          <SusGlow on={isVisible && outcome !== "void"} pool className="-inset-x-[20%] -bottom-1/3 -top-1/4" />
+          {/* The plank hides the cut of the bust, so nobody shows before their cue. */}
+          <div
+            className={cn(
+              "relative flex h-[calc(var(--size)*0.98)] items-end justify-center overflow-hidden px-1",
+              CROWD[Math.min(3, ids.length || 1) as 1 | 2 | 3],
+              isDense && "lg:[--size:min(17rem,24dvh)]",
+              "short:[--size:19dvh]",
+              hasExhibit && SHARED[Math.min(3, ids.length || 1) as 1 | 2 | 3],
+            )}
+          >
+            {isVisible
+              ? ids.map((id, index) => {
+                  const player = someone(game, id);
+                  return (
+                    <m.div
+                      key={id}
+                      initial={isUnmasking ? { y: "105%" } : false}
+                      animate={{ y: 0 }}
+                      transition={{ type: "spring", stiffness: 380, damping: 17, delay: index * 0.14 }}
+                      className="-mb-[0.4rem] w-[var(--size)]"
+                    >
+                      {player ? (
+                        <Actor player={player} eager pose={outcome === "caught" ? "flagra" : "base"} talking={isSmug && isAnswered} sizes="384px" />
+                      ) : null}
+                    </m.div>
+                  );
+                })
+              : outcome === "void"
+                ? null
+                : // Somebody was on the end of these strings.
+                  ids.map((id) => (
+                    <div key={`strings-${id}`} className="animate-sway relative h-full w-[var(--size)] origin-top">
+                      <Strings className="bottom-[36%]" />
+                    </div>
+                  ))}
+          </div>
+        </div>
+        <m.p
+          key={isVisible ? "who" : "wait"}
+          initial={isUnmasking && isVisible ? { scale: 1.25, rotate: -4 } : false}
+          animate={{ scale: 1, rotate: -1 }}
+          transition={{ type: "spring", stiffness: 420, damping: 16 }}
+          aria-live="polite"
           className={cn(
-            "relative flex h-[calc(var(--size)*0.98)] items-end justify-center overflow-hidden px-1",
-            CROWD[Math.min(3, ids.length || 1) as 1 | 2 | 3],
-            isDense && "lg:[--size:min(17rem,24dvh)]",
-            "short:[--size:19dvh]",
+            "felt display relative z-1 w-[min(100%,34rem)] px-5 pb-3 pt-2.5 text-center text-balance",
+            isVisible ? "felt-sus text-ink" : "felt-dark text-paper",
+            verdict.length > 34 ? "text-2xl" : verdict.length > 19 ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
+            "short:text-2xl",
+            hasExhibit && "px-3 text-2xl sm:text-3xl [@media(max-height:43.99rem)]:max-sm:text-xl",
           )}
         >
-          {isVisible
-            ? ids.map((id, index) => {
-                const player = someone(game, id);
-                return (
-                  <m.div
-                    key={id}
-                    initial={isUnmasking ? { y: "105%" } : false}
-                    animate={{ y: 0 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 17, delay: index * 0.14 }}
-                    className="-mb-[0.4rem] w-[var(--size)]"
-                  >
-                    {player ? (
-                      <Actor player={player} eager pose={outcome === "caught" ? "flagra" : "base"} talking={isSmug && isAnswered} sizes="384px" />
-                    ) : null}
-                  </m.div>
-                );
-              })
-            : outcome === "void"
-              ? null
-              : // Somebody was on the end of these strings.
-                ids.map((id) => (
-                  <div key={`strings-${id}`} className="animate-sway relative h-full w-[var(--size)] origin-top">
-                    <Strings className="bottom-[36%]" />
-                  </div>
-                ))}
-        </div>
+          {isVisible ? verdict : many ? "E os SUS eram..." : "E o SUS era..."}
+        </m.p>
       </div>
-      <m.p
-        key={isVisible ? "who" : "wait"}
-        initial={isUnmasking && isVisible ? { scale: 1.25, rotate: -4 } : false}
-        animate={{ scale: 1, rotate: -1 }}
-        transition={{ type: "spring", stiffness: 420, damping: 16 }}
-        aria-live="polite"
-        className={cn(
-          "felt display relative z-1 w-[min(100%,34rem)] px-5 pb-3 pt-2.5 text-center text-balance",
-          isVisible ? "felt-sus text-ink" : "felt-dark text-paper",
-          verdict.length > 34 ? "text-2xl" : verdict.length > 19 ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
-          "short:text-2xl",
-        )}
-      >
-        {isVisible ? verdict : many ? "E os SUS eram..." : "E o SUS era..."}
-      </m.p>
     </div>
   );
 }
@@ -287,27 +334,13 @@ function Secret({
   hasSecret: boolean;
 }) {
   const game = useRound();
-  const { guess, word, hint, questionMain, questionImpostor } = result;
+  const { guess, word, questionMain, questionImpostor } = result;
 
   if (word !== null) {
     if (guess && !hasSecret) {
       return (
         <div className="relative grid min-h-32 w-full place-items-center py-3">
-          <CutLetters text={guess.text} className="short:text-3xl!" />
-          <p className="sr-only">Chute: {guess.text}</p>
-          {isAnswered ? (
-            <m.p
-              initial={{ scale: 2.6, rotate: -22, opacity: 0 }}
-              animate={{ scale: 1, rotate: -9, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 520, damping: 22 }}
-              className={cn(
-                "display absolute rounded-paper border-[0.4rem] bg-ink/85 px-5 pb-2 pt-1 text-6xl",
-                guess.correct ? "border-sus text-sus" : "border-tomato text-blush",
-              )}
-            >
-              {guess.correct ? "Acertou!" : "Errou!"}
-            </m.p>
-          ) : null}
+          <Chute guess={guess} isAnswered={isAnswered} />
         </div>
       );
     }
@@ -319,7 +352,7 @@ function Secret({
         aria-hidden={!hasSecret}
         className="paper min-h-32 w-[min(100%,30rem)] px-5 pb-4 pt-3 text-center short:pb-2 short:pt-1.5"
       >
-        <p className="text-lg font-medium leading-tight">A palavra era</p>
+        <p className="text-lg font-medium leading-tight">{capitalize(modeInfo(game.room.modeId).secret.the)} era</p>
         <p
           className={cn(
             "display my-1 text-balance break-words text-tomato-deep",
@@ -328,15 +361,7 @@ function Secret({
         >
           {word}
         </p>
-        {guess ? (
-          <p className="text-base leading-snug">
-            O chute foi <b className="font-bold">{guess.text}</b>
-          </p>
-        ) : hint ? (
-          <p className="text-base leading-snug">
-            Quem era SUS só sabia <b className="font-bold">{hint}</b>
-          </p>
-        ) : null}
+        <Aside result={result} />
       </m.div>
     );
   }
@@ -373,6 +398,64 @@ function Secret({
         </m.p>
       ) : null}
       <Author result={result} on={hasSecret} />
+    </div>
+  );
+}
+
+/** The guess, cut out of old magazines, and the stamp that lands on it. */
+function Chute({ guess, isAnswered, size }: { guess: NonNullable<ResultView["guess"]>; isAnswered: boolean; size?: string }) {
+  return (
+    <>
+      <CutLetters text={guess.text} size={size} className={size ? undefined : "short:text-3xl!"} />
+      <p className="sr-only">Chute: {guess.text}</p>
+      {isAnswered ? (
+        <m.p
+          initial={{ scale: 2.6, rotate: -22, opacity: 0 }}
+          animate={{ scale: 1, rotate: -9, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 520, damping: 22 }}
+          className={cn(
+            "display absolute rounded-paper border-[0.4rem] bg-ink/85 px-5 pb-2 pt-1 text-[length:min(3.75rem,20cqw)] leading-none",
+            guess.correct ? "border-sus text-sus" : "border-tomato text-blush",
+          )}
+        >
+          {guess.correct ? "Acertou!" : "Errou!"}
+        </m.p>
+      ) : null}
+    </>
+  );
+}
+
+/** Letters for a guess glued on the sheet: in its width, and never breaking a word. */
+function pastedSize(text: string) {
+  const longest = Math.max(...text.split(" ").map((word) => word.length));
+  return `${Math.min(text.length > 18 ? 10 : 14, 100 / longest)}cqw`;
+}
+
+/** What the SUS made of it: the guess, or the little they were told. */
+function Aside({ result: { guess, hint } }: { result: ResultView }) {
+  if (guess) {
+    return (
+      <p className="text-base leading-snug">
+        O chute foi <b className="font-bold">{guess.text}</b>
+      </p>
+    );
+  }
+  return hint ? (
+    <p className="text-base leading-snug">
+      Quem era SUS só sabia <b className="font-bold">{hint}</b>
+    </p>
+  ) : null;
+}
+
+/** The same words as the card, on a slip small enough to pin over the sheet. */
+function Theme({ word }: { word: string }) {
+  const game = useRound();
+  return (
+    <div className="paper px-4 pb-2 pt-1.5 text-center">
+      <p className="text-base font-medium leading-tight">{capitalize(modeInfo(game.room.modeId).secret.the)} era</p>
+      <p className={cn("display text-balance break-words text-tomato-deep", word.length > 14 ? "text-2xl sm:text-3xl" : "text-4xl sm:text-5xl short:text-3xl")}>
+        {word}
+      </p>
     </div>
   );
 }

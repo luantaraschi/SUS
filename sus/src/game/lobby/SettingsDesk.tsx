@@ -26,12 +26,6 @@ export function SettingsDesk(props: Props) {
   return props.desk.canEdit ? <Knobs {...props} /> : <Programme {...props} />;
 }
 
-const NOUNS = { word: "palavra", question: "pergunta", drawing: "tema" } as const;
-
-export function packNoun(desk: Desk) {
-  return NOUNS[desk.mode.content];
-}
-
 /** Steps through a fixed list, so the control keeps one size for any value. */
 function TimeStepper({
   label,
@@ -86,7 +80,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
     lastChance: (
       <Toggle
         label="Última chance"
-        hint={compact ? undefined : "Se cair, o SUS ainda tenta a palavra"}
+        hint={compact ? undefined : `Se cair, o SUS ainda tenta ${desk.mode.secret.the}`}
         checked={settings.lastChance}
         onChange={(lastChance) => changeSettings({ lastChance })}
       />
@@ -94,7 +88,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
     laps: <Stepper label="Voltas" value={settings.laps} min={1} max={LIMITS.maxLaps} onChange={(laps) => changeSettings({ laps })} />,
     drawLaps: (
       <Stepper
-        label="Voltas até o voto"
+        label={"Voltas até\u00a0o\u00a0voto"}
         value={settings.drawLaps}
         min={1}
         max={LIMITS.maxDrawLaps}
@@ -132,7 +126,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
             {desk.pack?.title ?? " "}
           </span>
           <span className="block text-base leading-tight text-ink/75">
-            {desk.pack ? plural(desk.pack.count, packNoun(desk), `${packNoun(desk)}s`) : " "}
+            {desk.pack ? plural(desk.pack.count, desk.mode.secret.one, desk.mode.secret.many) : " "}
           </span>
         </span>
         <span className="flex shrink-0 items-center text-base font-semibold">

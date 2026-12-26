@@ -166,7 +166,7 @@ export function buildScene(options: SceneOptions): GameView {
           phase === "verdict"
             ? { isRevealed: options.revealed, ballots, accusedId, accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
-        guess: phase === "guess" ? { guesserId: impostorId, draft: "bolinho de baca" } : null,
+        guess: phase === "guess" ? { guesserId: impostorId, draft: mode === "draw" ? "cas" : "bolinho de baca" } : null,
         result:
           phase === "results"
             ? {
@@ -178,7 +178,7 @@ export function buildScene(options: SceneOptions): GameView {
                 hint: isWord ? hint : null,
                 questionMain: isWord ? null : "Quantas vezes por semana você finge que não viu a mensagem?",
                 questionImpostor: isWord ? null : "Quantas vezes por semana você liga pra sua mãe?",
-                guess: options.outcome === "stolen" ? { text: "bolinho de bacalhau", correct: true } : null,
+                guess: options.outcome === "stolen" ? { text: mode === "draw" ? "casa" : "bolinho de bacalhau", correct: true } : null,
                 points:
                   options.outcome === "void"
                     ? []
@@ -224,7 +224,7 @@ export function buildScene(options: SceneOptions): GameView {
         masterId: null,
       },
       impostorCap: count > 9 ? 3 : count > 6 ? 2 : 1,
-      pack: { ref: { source: "official", key: "classico" }, title: "Clássico", count: 120 },
+      pack: { ref: { source: "official", key: "classico" }, ...(mode === "draw" ? { title: "Rabisco clássico", count: 80 } : { title: "Clássico", count: 120 }) },
       roundNumber: inRound ? 2 : 0,
       readiness: count >= 3 ? { ready: true, reason: null } : { ready: false, reason: `Faltam ${3 - count} para começar` },
       notice: null,

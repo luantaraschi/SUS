@@ -2,6 +2,7 @@
 
 import * as m from "motion/react-m";
 import type { Award, PublicPlayer } from "../../../../convex/game/types";
+import type { ModeInfo } from "@/game/modes";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import { plural } from "./people";
@@ -13,12 +14,14 @@ export function Playbill({
   standings,
   players,
   meId,
+  secret,
   className,
 }: {
   awards: Award[];
   standings: Standing[];
   players: PublicPlayer[];
   meId: string;
+  secret: ModeInfo["secret"];
   className?: string;
 }) {
   const given = awards.flatMap((award) => {
@@ -47,7 +50,7 @@ export function Playbill({
                 <p className="min-w-0 flex-1 pb-2">
                   <b className="display block text-[1.7rem] font-black text-tomato-deep sm:text-3xl short:text-xl">{AWARDS[id].title}</b>
                   <span className="block text-base leading-snug sm:text-lg short:text-base">
-                    <b className="font-bold">{player.name}</b> {AWARDS[id].fact(value)}
+                    <b className="font-bold">{player.name}</b> {AWARDS[id].fact(value, secret)}
                   </span>
                 </p>
               </m.li>

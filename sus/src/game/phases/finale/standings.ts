@@ -1,4 +1,5 @@
 import type { Award, MatchSummary, PublicPlayer } from "../../../../convex/game/types";
+import type { ModeInfo } from "@/game/modes";
 import { listNames, plural } from "./people";
 
 export type Standing = { player: PublicPlayer; place: number; score: number };
@@ -54,8 +55,8 @@ export function subline(winners: Standing[]): string {
 }
 
 /** Name of the prize and what earned it, always with the real number. */
-export const AWARDS: Record<Award["id"], { title: string; fact: (value: number) => string }> = {
-  wordThief: { title: "Mão leve", fact: (value) => `roubou ${plural(value, "palavra", "palavras")}` },
+export const AWARDS: Record<Award["id"], { title: string; fact: (value: number, secret: ModeInfo["secret"]) => string }> = {
+  wordThief: { title: "Mão leve", fact: (value, { one, many }) => `roubou ${plural(value, one, many)}` },
   detective: { title: "Olho de lince", fact: (value) => `acertou ${plural(value, "voto", "votos")} no SUS` },
   pokerFace: { title: "Cara de pau", fact: (value) => `escapou ${plural(value, "vez", "vezes")} sendo SUS` },
   scapegoat: { title: "Boi de piranha", fact: (value) => `levou a culpa à toa ${plural(value, "vez", "vezes")}` },

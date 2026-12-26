@@ -10,18 +10,22 @@ import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
 import { Button } from "@/ui";
 import { CastRow } from "../CastRow";
+import { Paper } from "../drawing/Paper";
 import { useGameMutation, useRound } from "../GameProvider";
+import { modeInfo, type ModeInfo } from "../modes";
 import { Actor, Strings, SusGlow } from "./finale/Actor";
 import { CutLetters } from "./finale/CutLetters";
 import { nameOf, someone } from "./finale/people";
 
 /**
- * One shot at the word. The impostor writes straight on the big letters, and
+ * One shot at the secret. The impostor writes straight on the big letters, and
  * the whole table watches the same letters land.
  */
 export function Guess() {
   const game = useRound();
   const { round, me, players } = game;
+  const { drawing } = round;
+  const { secret } = modeInfo(game.room.modeId);
   // The last thing on the note stays up while the screen hands over to results.
   const [guess, setGuess] = useState(round.guess);
   if (round.guess && (round.guess.draft !== guess?.draft || round.guess.guesserId !== guess.guesserId)) setGuess(round.guess);
@@ -31,28 +35,41 @@ export function Guess() {
   const crowd = players.filter((player) => round.participantIds.includes(player.id) && player.id !== guess?.guesserId);
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden">
-      <div className="relative z-2 mx-auto w-full max-w-4xl shrink-0 px-5 pt-1 sm:pt-4">
+    <div className={cn("relative flex h-full flex-col overflow-hidden", drawing && "short:flex-row short:items-center short:pl-6 short:pr-18")}>
+      {drawing ? (
+        <Paper {...drawing} label="O desenho da mesa" className="hidden h-[min(92%,40vw)] shrink-0 -rotate-1 short:min-[36rem]:block" />
+      ) : null}
+      <div className="relative z-2 mx-auto w-full max-w-4xl shrink-0 px-5 pt-1 sm:pt-4 short:shrink">
         <p className="mb-3 text-center text-xl font-semibold text-balance sm:mb-5 sm:text-2xl">
-          {isMine ? "Qual era a palavra da mesa?" : `${name} está tentando a palavra`}
+          {isMine ? `Qual era ${secret.the} da mesa?` : `${name} está tentando ${secret.the}`}
           {round.category ? <span className="block text-lg font-medium text-sand">{round.category}</span> : null}
         </p>
-        {isMine ? <Pen endsAt={round.phaseEndsAt} /> : <Note draft={guess?.draft ?? ""} name={name} />}
+        {isMine ? <Pen endsAt={round.phaseEndsAt} secret={secret} /> : <Note draft={guess?.draft ?? ""} name={name} />}
       </div>
 
       <div className="relative min-h-0 flex-1 short:hidden">
         <div className="absolute inset-x-0 bottom-0 h-full translate-y-[4%] [container-type:size]">
-          <div className="absolute bottom-0 left-1/2 aspect-square w-[min(92cqw,67cqh)] -translate-x-1/2">
+          <div
+            className={cn(
+              "absolute bottom-0 left-1/2 aspect-square w-[min(92cqw,67cqh)] -translate-x-1/2",
+              drawing && "w-[min(52cqw,67cqh)] -translate-x-[102%]",
+            )}
+          >
             <Strings drop={false} />
             {guesser ? <Nerves player={guesser} draft={guess?.draft ?? ""} /> : null}
           </div>
+          {drawing ? (
+            <div className="absolute bottom-[10%] left-1/2 w-[min(42cqw,84cqh)] translate-x-[6%] rotate-2">
+              <Paper {...drawing} label="O desenho da mesa" />
+            </div>
+          ) : null}
         </div>
       </div>
       <SusGlow on className="top-1/4 short:hidden" />
       {/* The house is dark. Not `dim`, which is see-through: they stand in front of the light. */}
       <div className="relative z-2 -mt-[clamp(1rem,5dvh,3.5rem)] short:hidden">
         <div aria-hidden className="absolute inset-x-0 -top-4 bottom-0 bg-linear-to-t from-ink from-25% to-transparent" />
-        <CastRow players={crowd} meId={me.id} propsFor={() => ({ className: "brightness-60" })} />
+        <CastRow players={crowd} meId={me.id} slim={drawing !== null} propsFor={() => ({ className: "brightness-60" })} />
       </div>
     </div>
   );
@@ -125,7 +142,7 @@ function useDraft(send: (text: string) => Promise<unknown>) {
 /** The clock closes the phase on its own, so save what is on the note first. */
 const LAST_CALL_MS = 900;
 
-function Pen({ endsAt }: { endsAt: number | null }) {
+function Pen({ endsAt, secret }: { endsAt: number | null; secret: ModeInfo["secret"] }) {
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -179,7 +196,7 @@ function Pen({ endsAt }: { endsAt: number | null }) {
         <input
           ref={input}
           autoFocus
-          aria-label="Qual era a palavra?"
+          aria-label={`Qual era ${secret.the}?`}
           value={text}
           maxLength={LIMITS.guessLength}
           autoComplete="off"
@@ -210,7 +227,7 @@ function Pen({ endsAt }: { endsAt: number | null }) {
         transition={{ type: "spring", stiffness: 500, damping: 18 }}
       >
         <Button type="submit" size="lg" tone={clean ? "tomato" : "dark"} pending={pending} silent className="w-full">
-          {pending ? "Mandando" : "É essa!"}
+          {pending ? "Mandando" : `É ${secret.that}!`}
         </Button>
       </m.div>
     </form>

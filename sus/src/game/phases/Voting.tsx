@@ -9,10 +9,14 @@ import { playSfx } from "@/director/audio";
 import { CastMember } from "@/game/CastMember";
 import { Ledge } from "@/game/CastRow";
 import { useGameMutation, useRound } from "@/game/GameProvider";
+import { Paper } from "@/game/drawing/Paper";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
 import { Button } from "@/ui";
 import { Ballot, type BallotHandle } from "./table/Ballot";
+import { penOf } from "@/game/drawing/pens";
+import { DrawingEasel, DrawingSheet } from "./table/DrawingBoard";
+import { Highlight } from "./table/Highlight";
 import { useMaterial } from "./table/material";
 import { ScriptSheet } from "./table/Script";
 import { chunkRows, useSeats } from "./table/seats";
@@ -22,6 +26,7 @@ import { Urn, type UrnHandle } from "./table/Urn";
 /** Ballot and runoff. The puppets are the ballot; the box is on the table. */
 export function Voting() {
   const { round, my, me, player, nameOf } = useRound();
+  const { drawing } = useMaterial();
   const { eligibleIds, doneIds } = round.gate;
   const canVote = eligibleIds.includes(me.id);
   const isRunoff = round.phase === "runoff";
@@ -38,7 +43,7 @@ export function Voting() {
   const candidates = round.candidateIds
     .flatMap((id) => player(id) ?? [])
     .sort((a, b) => Number(a.id === me.id) - Number(b.id === me.id));
-  const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined);
+  const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined, drawing !== null);
   const saved = my.voteTargetId;
   const isSaved = picked !== null && picked === saved && !casting;
   // My own vote only counts once the paper is in the box.
@@ -67,7 +72,7 @@ export function Voting() {
 
   const missing = eligibleIds.filter((id) => !doneIds.includes(id) && id !== me.id);
 
-  return (
+  const booth = (
     <div className="flex h-full flex-col short:flex-row">
       <div className="flex min-h-0 flex-1 flex-col justify-center short:basis-[58%]">
         {chunkRows(candidates, rows).map((row, index) => (
@@ -88,7 +93,7 @@ export function Voting() {
           "short:mx-0 short:w-[42%] short:justify-center",
         )}
       >
-        <div className="flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36">
+        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
           <div className="relative h-full min-w-0 flex-1">
             {target ? (
               <Ballot
@@ -131,9 +136,16 @@ export function Voting() {
                 : `${missing.length === 1 ? "Falta" : "Faltam"} ${listNames(missing.map(nameOf))}.`}
             </p>
           )}
-          <ReadAll open={reading} onOpenChange={setReading} />
+          <ReadAll target={target} open={reading} onOpenChange={setReading} />
         </div>
       </div>
+    </div>
+  );
+  if (!drawing) return booth;
+  return (
+    <div className="mx-auto h-full max-w-[110rem] lg:grid lg:grid-cols-[1.4fr_1fr] lg:gap-6 lg:pr-18 short:block!">
+      {booth}
+      <DrawingEasel drawing={drawing} only={target} className="hidden pb-6 lg:grid short:hidden" />
     </div>
   );
 }
@@ -209,9 +221,29 @@ function Row({
 /** What is written on the ballot: the name, and what that person said. */
 function Choice({ id }: { id: PlayerId }) {
   const { nameOf } = useRound();
-  const { lineOf } = useMaterial();
+  const { lineOf, drawing } = useMaterial();
   const line = lineOf(id);
   const words = line?.said.join(" · ") ?? "";
+  if (drawing) {
+    return (
+      <div className="flex h-full flex-col gap-1.5 text-left short:gap-0.5">
+        <p className="display shrink-0 truncate pb-0.5 text-3xl text-velvet sm:text-5xl short:text-3xl">{nameOf(id)}</p>
+        <div className="flex min-h-0 flex-1 items-start gap-3">
+          {/* Wide screens have the sheet itself next to the puppets. */}
+          <Paper
+            {...drawing}
+            only={id}
+            label={`Traços de ${nameOf(id)}`}
+            className="h-full shrink-0 -rotate-1 shadow-[0_0_0_2px_var(--color-paper-deep)] lg:hidden short:block"
+          >
+            {/* At this size a pen stroke is a hair. */}
+            <Highlight strokes={drawing.strokes.filter((stroke) => stroke.playerId === id)} coats={[{ color: penOf(drawing.palette, id), width: 2 }]} />
+          </Paper>
+          <p className="min-w-0 text-base font-medium leading-tight sm:text-2xl short:text-base">{line?.silence}</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full flex-col text-left">
       <p className="display truncate text-3xl text-velvet sm:text-5xl short:text-3xl">{nameOf(id)}</p>
@@ -260,8 +292,21 @@ function Idle({
 }
 
 /** Everything said this round, without leaving the ballot. */
-function ReadAll({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isQuestion, hasWords, noun } = useMaterial();
+function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { isQuestion, hasWords, noun, drawing } = useMaterial();
+  if (drawing) {
+    return (
+      <>
+        <Button tone="dark" onClick={() => onOpenChange(true)} aria-label="Ver o desenho" className="min-h-14 shrink-0 px-2 sm:pr-4 lg:hidden short:inline-flex short:px-2">
+          <span aria-hidden className="block w-12 -rotate-3">
+            <Paper {...drawing} label="" />
+          </span>
+          <span className="hidden sm:inline short:hidden">Desenho</span>
+        </Button>
+        <DrawingSheet drawing={drawing} start={target} open={open} onOpenChange={onOpenChange} />
+      </>
+    );
+  }
   if (!hasWords) return null;
   return (
     <>

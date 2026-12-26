@@ -131,7 +131,7 @@ export function HomeScreen() {
             ) : (
               <>
                 <p className="text-lg font-semibold leading-snug lg:text-xl 2xl:text-2xl">
-                  Todo mundo aqui sabe a palavra. Menos um, que está fingindo.
+                  Todo mundo aqui sabe o segredo. Menos um, que está fingindo.
                 </p>
                 <button
                   type="button"

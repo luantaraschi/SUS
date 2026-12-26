@@ -2,20 +2,52 @@ import { INK, type Point } from "../../../convex/game/ink";
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-/** A soft line through the points, as the `d` of an SVG path. One point is a dot. */
+const DOT = 8;
+/** Turns sharper than this stay corners: roofs, doors, windows. */
+const CORNER = Math.cos((65 * Math.PI) / 180);
+
+/**
+ * A soft line through every point, as the `d` of an SVG path. It never leaves
+ * the points it was given by more than a hair, so a stroke looks the same
+ * before and after `tidyInk`. One point is a dot, a little fatter than the pen.
+ */
 export function inkPath(points: readonly Point[]): string {
   const [first] = points;
   if (!first) return "";
-  const start = `M${round(first[0])} ${round(first[1])}`;
-  if (points.length === 1) return `${start}h0.1`;
-  let d = start;
-  for (let index = 1; index < points.length - 1; index += 1) {
-    const [x, y] = points[index]!;
-    const [nextX, nextY] = points[index + 1]!;
-    d += `Q${round(x)} ${round(y)} ${round((x + nextX) / 2)} ${round((y + nextY) / 2)}`;
+  if (points.length === 1) {
+    const [x, y] = first;
+    return `M${round(x - DOT)} ${round(y)}a${DOT} ${DOT} 0 1 1 ${2 * DOT} 0a${DOT} ${DOT} 0 1 1 ${-2 * DOT} 0`;
   }
-  const [lastX, lastY] = points[points.length - 1]!;
-  return `${d}L${round(lastX)} ${round(lastY)}`;
+  let d = `M${round(first[0])} ${round(first[1])}`;
+  let leave: Point = first;
+  for (let index = 1; index < points.length; index += 1) {
+    const here = points[index]!;
+    const [arrive, next] = handles(points[index - 1]!, here, points[index + 1]);
+    d += `C${round(leave[0])} ${round(leave[1])} ${round(arrive[0])} ${round(arrive[1])} ${round(here[0])} ${round(here[1])}`;
+    leave = next;
+  }
+  return d;
+}
+
+/** Where the curve heads into `at` from, and where it leaves towards. */
+function handles(from: Point, at: Point, to: Point | undefined): [Point, Point] {
+  if (!to) return [at, at];
+  const [inX, inY] = [at[0] - from[0], at[1] - from[1]];
+  const [outX, outY] = [to[0] - at[0], to[1] - at[1]];
+  const before = Math.hypot(inX, inY);
+  const after = Math.hypot(outX, outY);
+  if (before === 0 || after === 0 || (inX * outX + inY * outY) / (before * after) < CORNER) return [at, at];
+  // The tangent of the circle through the three points.
+  const x = (inX / before) * after + (outX / after) * before;
+  const y = (inY / before) * after + (outY / after) * before;
+  const size = Math.hypot(x, y);
+  // A long straight side must not bulge because a short bend follows it.
+  const back = Math.min(before, after * 1.5) / 3 / size;
+  const ahead = Math.min(after, before * 1.5) / 3 / size;
+  return [
+    [at[0] - x * back, at[1] - y * back],
+    [at[0] + x * ahead, at[1] + y * ahead],
+  ];
 }
 
 function distanceToLine([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
@@ -54,4 +86,18 @@ export function tidyInk(points: readonly Point[]): Point[] {
     tidy = thin(points, tolerance);
   }
   return tidy;
+}
+
+/** Which line a finger on the paper means: the closest one within `reach`, newest first. */
+export function lineAt(lines: readonly (readonly Point[])[], at: Point, reach: number): number {
+  let best = -1;
+  let closest = reach;
+  for (let line = lines.length - 1; line >= 0; line -= 1) {
+    const points = lines[line]!;
+    for (let index = 0; index < points.length; index += 1) {
+      const distance = distanceToLine(at, points[index]!, points[index + 1] ?? points[index]!);
+      if (distance < closest) [best, closest] = [line, distance];
+    }
+  }
+  return best;
 }

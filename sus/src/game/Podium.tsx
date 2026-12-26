@@ -9,6 +9,7 @@ import { useDirector } from "@/director/useDirector";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
 import { useGame } from "./GameProvider";
+import { modeInfo } from "./modes";
 import { Crates } from "./phases/finale/Crates";
 import { EncoreBar } from "./phases/finale/EncoreBar";
 import { Playbill } from "./phases/finale/Playbill";
@@ -98,7 +99,14 @@ export function Podium() {
           </section>
           <div className="px-4 pb-6 pt-4 sidebyside:no-scrollbar sidebyside:col-start-2 sidebyside:row-start-1 sidebyside:min-h-0 sidebyside:self-center sidebyside:max-h-full sidebyside:overflow-y-auto sidebyside:px-1 sidebyside:pt-[12dvh] short:pt-3 sidebyside:mask-b-from-92%">
             {isOver ? (
-              <Playbill awards={match.awards} standings={standings} players={players} meId={me.id} className="mx-auto max-w-xl" />
+              <Playbill
+                awards={match.awards}
+                standings={standings}
+                players={players}
+                meId={me.id}
+                secret={modeInfo(game.room.modeId).secret}
+                className="mx-auto max-w-xl"
+              />
             ) : null}
           </div>
         </div>

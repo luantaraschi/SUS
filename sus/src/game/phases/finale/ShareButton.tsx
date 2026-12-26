@@ -5,13 +5,14 @@ import type { MatchSummary } from "../../../../convex/game/types";
 import { Button, Sheet } from "@/ui";
 import { toast } from "@/ui/toast";
 import { useGame } from "../../GameProvider";
+import { modeInfo } from "../../modes";
 import { standingsOf } from "./standings";
 
 type Poster = { file: File; url: string; text: string };
 
 /** Paints the poster only when asked. Falls back to download and copy. */
 export function ShareButton({ match }: { match: MatchSummary }) {
-  const { players, departed } = useGame();
+  const { players, departed, room } = useGame();
   const [isPainting, setPainting] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const [poster, setPoster] = useState<Poster | null>(null);
@@ -25,7 +26,12 @@ export function ShareButton({ match }: { match: MatchSummary }) {
       const { paintPoster, posterText } = await import("../../share");
       const standings = standingsOf(match, [...players, ...(departed ?? [])]);
       const text = posterText(standings, window.location.origin);
-      const file = await paintPoster({ standings, awards: match.awards, host: window.location.host });
+      const file = await paintPoster({
+        standings,
+        awards: match.awards,
+        secret: modeInfo(room.modeId).secret,
+        host: window.location.host,
+      });
       const data = { files: [file], text };
       // On a computer, saving and pasting beats the system dialog.
       if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.(data)) {

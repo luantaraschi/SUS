@@ -14,10 +14,14 @@ export type ModeInfo = {
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, or the paper. */
   evidence: "clues" | "answers" | "drawing";
+  /** What the SUS does not know, as the texts call it. */
+  secret: { the: string; one: string; many: string; that: string };
   /** Name of the `turnTime` knob, in modes played one person at a time. */
   turnLabel?: string;
   /** Foot of the card for whoever holds the real secret. */
   cardFoot: string;
+  /** Foot of the SUS card, with something written on it and with nothing at all. */
+  susFoot: { hinted: string; blind?: string };
   /** Shown before the answers are read out, by modes that have that phase. */
   revealTeaser?: string;
 };
@@ -37,7 +41,9 @@ const BY_ID = {
     settings: ["rounds", "impostors", "hintLevel", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "clues",
     turnLabel: "Cada fala",
+    secret: { the: "a palavra", one: "palavra", many: "palavras", that: "essa" },
     cardFoot: "Prove que sabe, sem entregar.",
+    susFoot: { hinted: "Isso é só uma dica. Finja que sabe.", blind: "Ouça bem e finja que sabe." },
   },
   question: {
     id: "question",
@@ -47,7 +53,9 @@ const BY_ID = {
     content: "question",
     settings: ["rounds", "impostors", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "answers",
+    secret: { the: "a pergunta", one: "pergunta", many: "perguntas", that: "essa" },
     cardFoot: "Alguém recebeu outra parecida.",
+    susFoot: { hinted: "A mesa recebeu outra, bem parecida." },
     revealTeaser: "A pergunta de verdade só aparece no debate. Por enquanto, desconfie.",
   },
   master: {
@@ -58,7 +66,9 @@ const BY_ID = {
     content: "question",
     settings: ["masterId", "rounds", "impostors", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "answers",
+    secret: { the: "a pergunta", one: "pergunta", many: "perguntas", that: "essa" },
     cardFoot: "Nem o SUS sabe que é o SUS.",
+    susFoot: { hinted: "A mesa recebeu outra, bem parecida." },
     revealTeaser: "Alguém respondeu outra pergunta e nem desconfia. Você desconfia?",
   },
   draw: {
@@ -70,9 +80,14 @@ const BY_ID = {
     settings: ["rounds", "impostors", "hintLevel", "lastChance", "drawLaps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "drawing",
     turnLabel: "Cada traço",
+    secret: { the: "o tema", one: "tema", many: "temas", that: "esse" },
     cardFoot: "Desenhe sem entregar.",
+    susFoot: { hinted: "Isso é só uma dica. Risque com convicção.", blind: "Olhe os traços e finja que sabe." },
   },
 } satisfies Record<ModeId, ModeInfo>;
+
+/** "A palavra", for the start of a sentence. */
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const MODES: readonly ModeInfo[] = Object.values(BY_ID);
 

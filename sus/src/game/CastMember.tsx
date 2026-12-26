@@ -88,6 +88,7 @@ export function CastMember({
       </m.div>
       {showName ? (
         <span
+          data-name-tag
           className={cn(
             "relative z-1 -mt-3 flex max-w-full -rotate-1 items-center gap-1 rounded-[0.25rem] bg-paper px-1.5 py-0.5 text-sm font-bold leading-tight text-ink shadow-[0_0.12rem_0_var(--color-paper-deep)]",
             "@max-[5rem]:-mt-2.5 @max-[5rem]:px-1 @max-[5rem]:tracking-tight @min-[8rem]:px-2 @min-[8rem]:text-base",

@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { inkPath } from "./path";
 import { penOf } from "./pens";
 
-export const PEN_WIDTH = 15;
+export const PEN_WIDTH = 19;
 
 type Props = {
   strokes: readonly Stroke[];
@@ -19,7 +19,7 @@ type Props = {
   /** Read out instead of the picture. */
   label: string;
   className?: string;
-  /** Goes over the drawing, in the same square. */
+  /** More wax on the same square, like a stroke still being made. It gets the tooth of the paper too. */
   children?: ReactNode;
 };
 
@@ -52,6 +52,17 @@ export function Paper({ strokes, palette, only = null, upTo = strokes.length, la
         </g>
       </svg>
       {children}
+      {/* What makes it wax: the paper shows through where the crayon skipped. One
+          still picture over everything, so it costs nothing while somebody draws.
+          Sized by the sheet, so every phone sees the same grain. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[url(/art/texture/giz.webp)] bg-[length:62%]"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(95%_95%_at_32%_18%,rgb(255_226_160/0.28),transparent_55%,rgb(92_48_20/0.16))]"
+      />
     </div>
   );
 }

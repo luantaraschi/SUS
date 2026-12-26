@@ -36,7 +36,7 @@ const SECTIONS: PaperSection[] = [
     title: "O que você escreve",
     body: (
       <p>
-        Nomes, fotos, pistas, respostas, mensagens e pacotes são seus, e a responsabilidade por eles também. Você permite que o jogo
+        Nomes, fotos, pistas, desenhos, respostas, mensagens e pacotes são seus, e a responsabilidade por eles também. Você permite que o jogo
         guarde e mostre esse conteúdo à sala, só para a partida acontecer. Não escreva aqui nada que precise ficar em segredo.
       </p>
     ),

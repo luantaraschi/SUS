@@ -7,12 +7,12 @@ import { useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import type { Game } from "../../GameProvider";
+import { modeInfo } from "../../modes";
 import { nameOf } from "./people";
 
-const REASONS: Record<Exclude<PointReason, "sharpEye">, string> = {
+const REASONS: Record<Exclude<PointReason, "sharpEye" | "steal">, string> = {
   teamCatch: "a mesa pegou",
   escape: "SUS à solta",
-  steal: "roubou a palavra",
   splitTable: "dividiu a mesa",
 };
 
@@ -105,7 +105,7 @@ export function Scoreboard({
               </span>
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-lg font-bold leading-tight", isMe && "text-tungsten")}>{row.player.name}</p>
-                <Story row={row} isMaster={row.player.id === masterId} />
+                <Story row={row} isMaster={row.player.id === masterId} prize={modeInfo(game.room.modeId).secret.the} />
               </div>
               <Climb startedAt={startedAt} at={climbAt} from={row.before} points={row.earned} />
             </m.li>
@@ -116,7 +116,7 @@ export function Scoreboard({
   );
 }
 
-function Story({ row, isMaster }: { row: Row; isMaster: boolean }) {
+function Story({ row, isMaster, prize }: { row: Row; isMaster: boolean; prize: string }) {
   const sharp = row.reasons.find((entry) => entry.reason === "sharpEye");
   const others = row.reasons.filter((entry) => entry.reason !== "sharpEye");
   const plus = (points: number) => <b className="font-bold text-tungsten">+{points}</b>;
@@ -136,7 +136,7 @@ function Story({ row, isMaster }: { row: Row; isMaster: boolean }) {
       {sharp && !row.vote?.hit ? <span className="block">acertou no 1º turno {plus(sharp.points)}</span> : null}
       {others.map((entry, index) => (
         <span key={index} className="block">
-          {REASONS[entry.reason as keyof typeof REASONS]} {plus(entry.points)}
+          {entry.reason === "steal" ? `roubou ${prize}` : REASONS[entry.reason as keyof typeof REASONS]} {plus(entry.points)}
         </span>
       ))}
     </p>

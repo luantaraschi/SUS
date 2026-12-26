@@ -51,6 +51,7 @@ export function Match() {
         {phase.cast === "ledge" ? (
           <CastRow
             players={troupe}
+            slim={phase.slim?.(round)}
             meId={me.id}
             doneIds={round.gate.kind === "none" ? [] : round.gate.doneIds}
             propsFor={(player) => ({ isMaster: player.id === round.masterId })}

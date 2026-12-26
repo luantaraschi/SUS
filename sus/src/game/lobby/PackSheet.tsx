@@ -9,8 +9,8 @@ import type { PackRef } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import { Sheet } from "@/ui";
+import type { ModeInfo } from "../modes";
 import { plural } from "./format";
-import { packNoun } from "./SettingsDesk";
 import type { Desk } from "./useDesk";
 
 type Pack = { ref: PackRef; title: string; count: number };
@@ -28,8 +28,12 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
       open={open}
       onOpenChange={onOpenChange}
       wide
-      title={`De onde sai ${kind === "drawing" ? "o" : "a"} ${packNoun(desk)}?`}
-      description="Nada se repete na sala, nem na revanche."
+      title={`De onde sai ${desk.mode.secret.the}?`}
+      description={
+        kind === "drawing"
+          ? "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar."
+          : "Nada se repete na sala, nem na revanche."
+      }
     >
       {options ? (
         <RadioGroup
@@ -43,8 +47,8 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
           }}
           className="flex flex-col gap-5"
         >
-          <Group title="Os seus" packs={mine} noun={packNoun(desk)} />
-          <Group title={mine.length > 0 ? "Da casa" : null} packs={official} noun={packNoun(desk)} />
+          <Group title="Os seus" packs={mine} secret={desk.mode.secret} />
+          <Group title={mine.length > 0 ? "Da casa" : null} packs={official} secret={desk.mode.secret} />
         </RadioGroup>
       ) : (
         <p className="grid min-h-60 animate-pulse place-items-center text-lg text-sand">Abrindo o baú...</p>
@@ -53,7 +57,7 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
   );
 }
 
-function Group({ title, packs, noun }: { title: string | null; packs: Pack[]; noun: string }) {
+function Group({ title, packs, secret }: { title: string | null; packs: Pack[]; secret: ModeInfo["secret"] }) {
   if (packs.length === 0) return null;
   return (
     <div>
@@ -70,7 +74,7 @@ function Group({ title, packs, noun }: { title: string | null; packs: Pack[]; no
           >
             <span className="min-w-0 flex-1">
               <span className="display block truncate text-2xl">{pack.title}</span>
-              <span className="block text-base leading-tight text-sand group-data-checked:text-ink/80">{plural(pack.count, noun, `${noun}s`)}</span>
+              <span className="block text-base leading-tight text-sand group-data-checked:text-ink/80">{plural(pack.count, secret.one, secret.many)}</span>
             </span>
             <Check
               aria-hidden
