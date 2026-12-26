@@ -10,10 +10,16 @@ import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import { Sheet } from "@/ui";
 import type { ModeInfo } from "../modes";
-import { plural } from "./format";
+import { packSize } from "./format";
 import type { Desk } from "./useDesk";
 
 type Pack = { ref: PackRef; title: string; count: number };
+
+/** Where the packs somebody wrote come from, when the name of the mode does not say. */
+const NOTES: Partial<Record<ModeInfo["content"], string>> = {
+  drawing: "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar.",
+  pair: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
+};
 
 const keyOf = (ref: PackRef) => (ref.source === "official" ? ref.key : ref.id);
 
@@ -29,11 +35,7 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
       onOpenChange={onOpenChange}
       wide
       title={`De onde sai ${desk.mode.secret.the}?`}
-      description={
-        kind === "drawing"
-          ? "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar."
-          : "Nada se repete na sala, nem na revanche."
-      }
+      description={NOTES[kind] ?? "Nada se repete na sala, nem na revanche."}
     >
       {options ? (
         <RadioGroup
@@ -47,8 +49,8 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
           }}
           className="flex flex-col gap-5"
         >
-          <Group title="Os seus" packs={mine} secret={desk.mode.secret} />
-          <Group title={mine.length > 0 ? "Da casa" : null} packs={official} secret={desk.mode.secret} />
+          <Group title="Os seus" packs={mine} mode={desk.mode} />
+          <Group title={mine.length > 0 ? "Da casa" : null} packs={official} mode={desk.mode} />
         </RadioGroup>
       ) : (
         <p className="grid min-h-60 animate-pulse place-items-center text-lg text-sand">Abrindo o baú...</p>
@@ -57,7 +59,7 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
   );
 }
 
-function Group({ title, packs, secret }: { title: string | null; packs: Pack[]; secret: ModeInfo["secret"] }) {
+function Group({ title, packs, mode }: { title: string | null; packs: Pack[]; mode: ModeInfo }) {
   if (packs.length === 0) return null;
   return (
     <div>
@@ -74,7 +76,7 @@ function Group({ title, packs, secret }: { title: string | null; packs: Pack[]; 
           >
             <span className="min-w-0 flex-1">
               <span className="display block truncate text-2xl">{pack.title}</span>
-              <span className="block text-base leading-tight text-sand group-data-checked:text-ink/80">{plural(pack.count, secret.one, secret.many)}</span>
+              <span className="block text-base leading-tight text-sand group-data-checked:text-ink/80">{packSize(pack.count, mode)}</span>
             </span>
             <Check
               aria-hidden

@@ -17,6 +17,10 @@ export type ModeInfo = {
   evidence: "clues" | "answers" | "drawing";
   /** What the SUS does not know, as the texts call it. */
   secret: { the: string; one: string; many: string; that: string };
+  /** What a pack is counted in, when one item holds more than the secret. */
+  packUnit?: { one: string; many: string };
+  /** The SUS plays without knowing, so the reveal is news to them too. */
+  susIsUnaware?: true;
   /** Announcer lines to swap where the usual recording says "palavra". */
   lines?: Partial<Record<LineId, LineId>>;
   /** Name of the `turnTime` knob, in modes played one person at a time. */
@@ -70,6 +74,7 @@ const BY_ID = {
     settings: ["masterId", "rounds", "impostors", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "answers",
     secret: { the: "a pergunta", one: "pergunta", many: "perguntas", that: "essa" },
+    susIsUnaware: true,
     cardFoot: "Nem o SUS sabe que é o SUS.",
     susFoot: { hinted: "A mesa recebeu outra, bem parecida." },
     revealTeaser: "Alguém respondeu outra pergunta e nem desconfia. Você desconfia?",
@@ -91,13 +96,15 @@ const BY_ID = {
   sister: {
     id: "sister",
     name: "Irmãs",
-    pitch: "Todo mundo recebe a mesma palavra. Menos um, que recebeu a irmã dela e nem sabe.",
+    pitch: "Todo mundo recebe a palavra. O SUS recebe a irmã dela e nem desconfia.",
     art: "/art/props/modo-irmas.webp",
     content: "pair",
     settings: ["rounds", "impostors", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "clues",
     turnLabel: "Cada fala",
-    secret: { the: "a palavra", one: "par", many: "pares", that: "essa" },
+    secret: { the: "a palavra", one: "palavra", many: "palavras", that: "essa" },
+    packUnit: { one: "par", many: "pares" },
+    susIsUnaware: true,
     cardFoot: "Alguém recebeu a irmã dela. Vai que é você.",
     susFoot: { hinted: "A mesa recebeu a irmã desta." },
   },

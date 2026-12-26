@@ -3,14 +3,11 @@
 import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import css from "./lobby.module.css";
-import { plural } from "./format";
-import type { ModeInfo } from "../modes";
 
 /** The whole match on one paper ticket. Phones only: the desk is on tap. */
 export function Ticket({
   packTitle,
-  secret,
-  packCount,
+  packSize,
   lines,
   canEdit,
   onOpenPack,
@@ -18,25 +15,25 @@ export function Ticket({
   className,
 }: {
   packTitle: string | null;
-  secret: ModeInfo["secret"];
-  packCount: number;
+  /** Already in words: "120 pares". */
+  packSize: string | null;
   lines: [string, string];
   canEdit: boolean;
   onOpenPack: () => void;
   onOpenDesk: () => void;
   className?: string;
 }) {
-  const half = "flex min-h-12 min-w-0 flex-col justify-center px-4 py-1 [@media(min-height:50rem)]:py-1.5 text-left transition-[background-color] duration-150 active:bg-ink/10";
+  const half = "flex min-h-12 min-w-0 flex-col justify-center px-4 max-[24rem]:px-3 py-1 [@media(min-height:50rem)]:py-1.5 text-left transition-[background-color] duration-150 active:bg-ink/10";
   const pack = (
     <>
       <span key={packTitle} className={cn("display truncate text-xl", css.caption)}>
         {packTitle ?? " "}
       </span>
-      <span className="truncate text-base leading-tight text-ink/75">{packTitle ? plural(packCount, secret.one, secret.many) : " "}</span>
+      <span className="truncate text-base leading-tight text-ink/75">{packSize ?? "\u00a0"}</span>
     </>
   );
   return (
-    <div className={cn("paper mx-auto grid w-full max-w-md -rotate-[0.6deg] grid-cols-[2fr_3fr] overflow-hidden", className)}>
+    <div className={cn("paper mx-auto grid w-full max-w-md -rotate-[0.6deg] grid-cols-[2fr_3fr] min-[24rem]:grid-cols-[3fr_4fr] overflow-hidden", className)}>
       {canEdit ? (
         <button type="button" onClick={onOpenPack} className={half} aria-label={`Trocar o pacote. Agora: ${packTitle ?? "carregando"}`}>
           {pack}

@@ -23,9 +23,9 @@ import { nameOf, someone } from "./finale/people";
  */
 export function Guess() {
   const game = useRound();
-  const { round, me, players } = game;
+  const { round, me, my, players } = game;
   const { drawing } = round;
-  const { secret } = modeInfo(game.room.modeId);
+  const { secret, susIsUnaware } = modeInfo(game.room.modeId);
   // The last thing on the note stays up while the screen hands over to results.
   const [guess, setGuess] = useState(round.guess);
   if (round.guess && (round.guess.draft !== guess?.draft || round.guess.guesserId !== guess.guesserId)) setGuess(round.guess);
@@ -41,7 +41,16 @@ export function Guess() {
       ) : null}
       <div className="relative z-2 mx-auto w-full max-w-4xl shrink-0 px-5 pt-1 sm:pt-4 short:shrink">
         <p className="mb-3 text-center text-xl font-semibold text-balance sm:mb-5 sm:text-2xl">
-          {isMine ? `Qual era ${secret.the} da mesa?` : `${name} está tentando ${secret.the}`}
+          {!isMine ? (
+            `${name} está tentando ${secret.the}`
+          ) : susIsUnaware && my.secret ? (
+            // Their own card is the best clue they have.
+            <>
+              Você tinha <b className="font-bold text-sus">{my.secret.text}</b>. O que a mesa tinha?
+            </>
+          ) : (
+            `Qual era ${secret.the} da mesa?`
+          )}
           {round.category ? <span className="block text-lg font-medium text-sand">{round.category}</span> : null}
         </p>
         {isMine ? <Pen endsAt={round.phaseEndsAt} secret={secret} /> : <Note draft={guess?.draft ?? ""} name={name} />}

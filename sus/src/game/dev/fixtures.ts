@@ -10,6 +10,7 @@ import type {
 } from "../../../convex/game/types";
 import { encodeInk, type Point } from "../../../convex/game/ink";
 import { CAST } from "@/stage/cast";
+import { modeInfo } from "../modes";
 
 /** Made-up tables for /dev/cena, so any screen can be seen without a match. */
 export type SceneOptions = {
@@ -27,6 +28,8 @@ export type SceneOptions = {
   done: boolean;
   /** Draw mode: past the agreed laps, when the ballot may be called. */
   calling: boolean;
+  /** The caught impostor used the last chance, and missed. */
+  missed: boolean;
   startedAt: number;
   /** The server only tells who it was at `revealAt`; Scene flips this then. */
   revealed: boolean;
@@ -46,6 +49,41 @@ const ANSWERS = [
   "12",
 ];
 const CLUES = ["Quente", "Domingo", "Tem na praia", null, "Minha vó faz", "Gela rápido"];
+
+const SISTER_CLUES = ["Férias", "Protetor", "Tem gente que faz xixi", null, "Boia", "Cloro"];
+
+type Secret = {
+  category: string | null;
+  /** What the table got, and what the impostor got. */
+  main: string;
+  odd: string;
+  pack: { title: string; count: number };
+  clues?: (string | null)[];
+  draft: string;
+  /** A last chance that worked, and one that did not. */
+  right: string;
+  wrong: string;
+};
+
+const QUESTIONS: Secret = {
+  category: null,
+  main: "Quantas vezes por semana você finge que não viu a mensagem?",
+  odd: "Quantas vezes por semana você liga pra sua mãe?",
+  pack: { title: "Clássico", count: 120 },
+  draft: "",
+  right: "",
+  wrong: "",
+};
+
+const SECRETS: Record<ModeId, Secret> = {
+  word: { category: "Comida de boteco", main: "Bolinho de bacalhau", odd: "Fritura", pack: { title: "Clássico", count: 120 }, clues: CLUES, draft: "bolinho de baca", right: "bolinho de bacalhau", wrong: "torresmo" },
+  draw: { category: "Rabisco clássico", main: "Casa", odd: "Família", pack: { title: "Rabisco clássico", count: 80 }, draft: "cas", right: "casa", wrong: "igreja" },
+  sister: { category: "Clássicas", main: "Praia", odd: "Piscina", pack: { title: "Clássicas", count: 120 }, clues: SISTER_CLUES, draft: "prai", right: "praia", wrong: "parque aquático" },
+  question: QUESTIONS,
+  master: QUESTIONS,
+};
+/** As long as a pack lets them be: one word that never breaks, and a whole phrase. */
+const LONG_SISTERS = { main: "Otorrinolaringologista", odd: "Churrasco de domingo na laje da vizinha", wrong: "a festa de aniversário do meu primo Caio" };
 
 const pid = (index: number) => `player${index}` as unknown as PlayerId;
 
@@ -75,8 +113,12 @@ export function buildScene(options: SceneOptions): GameView {
     joinedAt: startedAt - (count - index) * 1000,
   }));
   const me = players[0];
-  const isWord = mode === "word" || mode === "draw";
-  const [word, hint] = mode === "draw" ? ["Casa", "Família"] : ["Bolinho de bacalhau", "Fritura"];
+  const isWord = modeInfo(mode).evidence !== "answers";
+  const { susIsUnaware } = modeInfo(mode);
+  const secret = { ...SECRETS[mode], ...(mode === "sister" && options.stress ? LONG_SISTERS : null) };
+  // Same rule as the server: an impostor who does not know is told "crew" until the reveal.
+  const isTold = !susIsUnaware || phase === "guess" || phase === "results" || (phase === "verdict" && options.revealed);
+  const mine = role === "impostor" ? secret.odd : secret.main;
   const masterId = mode === "master" ? (role === "master" ? me.id : pid(1)) : null;
   const participants = players.filter((player) => !player.isSpectator).map((player) => player.id);
   const seated = participants.filter((id) => id !== masterId);
@@ -126,7 +168,7 @@ export function buildScene(options: SceneOptions): GameView {
         phaseSeq: 7,
         phaseStartedAt: startedAt,
         phaseEndsAt: startedAt + (length[phase] ?? 60_000),
-        category: mode === "draw" ? "Rabisco clássico" : isWord ? "Comida de boteco" : null,
+        category: secret.category,
         impostorCount: impostorIds.length,
         masterId,
         participantIds: participants,
@@ -135,7 +177,7 @@ export function buildScene(options: SceneOptions): GameView {
           eligibleIds: seated,
           doneIds,
         },
-        clues: mode === "word" ? seated.slice(0, 5).map((playerId, index) => ({ playerId, text: CLUES[index], lap: 1 })) : [],
+        clues: (secret.clues ?? []).slice(0, seated.length).map((text, index) => ({ playerId: seated[index], text, lap: 1 })),
         speaking:
           phase === "speaking" || phase === "drawing"
             ? {
@@ -159,14 +201,14 @@ export function buildScene(options: SceneOptions): GameView {
               }
             : null,
         answers: isWord ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
-        questionMain: !isWord && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? "Quantas vezes por semana você finge que não viu a mensagem?" : null,
+        questionMain: !isWord && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? (isTold ? secret.main : role === "spectator" ? null : mine) : null,
         callVote: phase === "speaking" || phase === "discussion" || (phase === "drawing" && options.calling) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
         candidateIds: phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
             ? { isRevealed: options.revealed, ballots, accusedId, accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
-        guess: phase === "guess" ? { guesserId: impostorId, draft: mode === "draw" ? "cas" : "bolinho de baca" } : null,
+        guess: phase === "guess" ? { guesserId: impostorId, draft: secret.draft } : null,
         result:
           phase === "results"
             ? {
@@ -174,11 +216,16 @@ export function buildScene(options: SceneOptions): GameView {
                 impostorIds,
                 accusedId,
                 ballots,
-                word: isWord ? word : null,
-                hint: isWord ? hint : null,
-                questionMain: isWord ? null : "Quantas vezes por semana você finge que não viu a mensagem?",
-                questionImpostor: isWord ? null : "Quantas vezes por semana você liga pra sua mãe?",
-                guess: options.outcome === "stolen" ? { text: mode === "draw" ? "casa" : "bolinho de bacalhau", correct: true } : null,
+                word: isWord ? secret.main : null,
+                hint: isWord ? secret.odd : null,
+                questionMain: isWord ? null : secret.main,
+                questionImpostor: isWord ? null : secret.odd,
+                guess:
+                  options.outcome === "stolen"
+                    ? { text: options.stress ? secret.main : secret.right, correct: true }
+                    : options.outcome === "caught" && options.missed
+                      ? { text: secret.wrong, correct: false }
+                      : null,
                 points:
                   options.outcome === "void"
                     ? []
@@ -224,7 +271,7 @@ export function buildScene(options: SceneOptions): GameView {
         masterId: null,
       },
       impostorCap: count > 9 ? 3 : count > 6 ? 2 : 1,
-      pack: { ref: { source: "official", key: "classico" }, ...(mode === "draw" ? { title: "Rabisco clássico", count: 80 } : { title: "Clássico", count: 120 }) },
+      pack: { ref: { source: "official", key: "classico" }, ...secret.pack },
       roundNumber: inRound ? 2 : 0,
       readiness: count >= 3 ? { ready: true, reason: null } : { ready: false, reason: `Faltam ${3 - count} para começar` },
       notice: null,
@@ -234,15 +281,11 @@ export function buildScene(options: SceneOptions): GameView {
     round,
     my: round
       ? {
-          role,
+          role: role === "impostor" && !isTold ? "crew" : role,
           secret:
             role === "spectator"
               ? null
-              : isWord
-                ? role === "impostor"
-                  ? { kind: "hint", text: hint }
-                  : { kind: "word", text: word }
-                : { kind: "question", text: "Quantas vezes por semana você finge que não viu a mensagem?" },
+              : { kind: !isWord ? "question" : role === "impostor" && !susIsUnaware ? "hint" : "word", text: mine },
           isReady: options.done,
           answer: options.done ? "Umas três" : null,
           voteTargetId: options.done && (phase === "voting" || phase === "runoff") ? seated[1] : null,

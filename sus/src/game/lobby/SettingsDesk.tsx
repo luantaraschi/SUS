@@ -7,7 +7,7 @@ import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import { Stepper, Toggle } from "@/ui";
-import { formatTime, plural } from "./format";
+import { formatTime, packSize } from "./format";
 import css from "./lobby.module.css";
 import type { SettingKey } from "../modes";
 import type { Desk } from "./useDesk";
@@ -126,7 +126,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
             {desk.pack?.title ?? " "}
           </span>
           <span className="block text-base leading-tight text-ink/75">
-            {desk.pack ? plural(desk.pack.count, desk.mode.secret.one, desk.mode.secret.many) : " "}
+            {desk.pack ? packSize(desk.pack.count, desk.mode) : " "}
           </span>
         </span>
         <span className="flex shrink-0 items-center text-base font-semibold">
