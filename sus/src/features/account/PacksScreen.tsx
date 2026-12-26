@@ -177,7 +177,9 @@ function PackList({ packs, onEdit }: { packs: Doc<"customPacks">[]; onEdit: (dra
       <ul className="mb-10 divide-y-2 divide-dashed divide-backstage-high">
         <AnimatePresence initial={false}>
           {packs.map((pack) => {
-            const shelf = SHELF[pack.mode];
+            const shelf = SHELF[pack.mode] as (typeof SHELF)[PackKind] | undefined;
+            // Written on a newer page than this one.
+            if (!shelf) return null;
             return (
               <m.li
                 key={pack._id}

@@ -15,6 +15,7 @@ Contrato da base do cliente. Quem escreve tela usa estas peças e não cria outr
 - Fase é um componente sem props em `src/game/phases/`, ligado em `src/game/registry.tsx`. A moldura (barra, bonecos no balcão, conversa) é de `Match`. Tela que precisa da altura e já mostra os nomes liga `slim`: no celular, o balcão fica numa linha só de cabeças.
 - Arte pronta: `/art/props/*.webp` (envelope-fechado, envelope-aberto, urna, cruzeta, holofote, tomate, tomate-splat, trofeu, microfone, carimbo, modo-palavra, modo-pergunta, modo-mestre, modo-desenho, modo-irmas), `/art/brand/logo.webp`, `/art/stage/*`.
 - `m` de `motion/react-m`, nunca `motion.*` (o `LazyMotion` está em modo estrito). Os recursos carregam depois da hidratação, então conteúdo que precisa aparecer logo não pode nascer com `initial={{ opacity: 0 }}`: use CSS.
+- Aba aberta desde antes da publicação pode entrar numa sala com modo ou fase que ela não conhece. `Room` confere os dois antes de montar qualquer tela e pede para atualizar a página.
 - Só `transform` e `opacity` animam. Nada de `backdrop-filter` nem `filter: blur` animado.
 - Verde `sus` só para o impostor, e só quando a tela já pode dizer isso.
 - Nada na tela pode denunciar o papel de quem segura o celular: nem cor, nem tempo, nem som, nem vibração, nem altura do bloco.

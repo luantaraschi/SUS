@@ -113,6 +113,9 @@ const BY_ID = {
 /** "A palavra", for the start of a sentence. */
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** False when the server is newer than this page and speaks of a mode it never heard of. */
+export const isKnownMode = (id: string) => Object.hasOwn(BY_ID, id);
+
 export const MODES: readonly ModeInfo[] = Object.values(BY_ID);
 
 export function modeInfo(id: ModeId): ModeInfo {

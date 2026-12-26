@@ -2,14 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
+import { PHASE_IDS } from "../../convex/game/types";
 import { serverNow } from "@/director/clock";
 import { stage } from "@/stage";
 import { Mishap } from "@/features/account/Mishap";
-import { ButtonLink } from "@/ui";
+import { Button, ButtonLink } from "@/ui";
 import { toast } from "@/ui/toast";
 import { GameProvider, useGameState } from "./GameProvider";
 import { JoinGate } from "./JoinGate";
 import { Lobby } from "./lobby/Lobby";
+import { isKnownMode } from "./modes";
 
 const loadMatch = () => import("./Match").then((mod) => mod.Match);
 const loadPodium = () => import("./Podium").then((mod) => mod.Podium);
@@ -50,6 +52,7 @@ function RoomSwitch() {
 
   if (view === undefined) return <Looking />;
   if (view === null) return <NoRoom />;
+  if (!isKnownMode(view.room.modeId) || (view.round && !PHASE_IDS.includes(view.round.phase))) return <Outdated />;
   if (!view.me) return <JoinGate />;
   if (view.room.status === "playing" && view.round) return <Match />;
   if (view.room.status === "finished" && view.match) return <Podium />;
@@ -68,6 +71,24 @@ function Looking() {
         @keyframes room-looking { from { opacity: 0; } }
       `}</style>
     </main>
+  );
+}
+
+/** A tab opened before the last release, at a table that is playing something newer. */
+function Outdated() {
+  return (
+    <Mishap
+      cast="caramelo"
+      light="warm"
+      title="Tem peça nova"
+      actions={
+        <Button size="lg" onClick={() => window.location.reload()}>
+          Atualizar a página
+        </Button>
+      }
+    >
+      <p>A mesa escolheu um modo que esta página ainda não conhece. Atualize e volte para o seu lugar.</p>
+    </Mishap>
   );
 }
 
