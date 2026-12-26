@@ -57,7 +57,7 @@ export function JoinGate() {
   const benches = half ? [seated.slice(0, half), seated.slice(half)] : [seated];
   const running = room.status !== "lobby";
   const usesPhoto = me.puppet === PHOTO && me.photoUrl !== null;
-  const drawn = seated.filter((player) => !player.avatar.imageUrl).map((player) => player.avatar.seed);
+  const drawn = players.filter((player) => !player.avatar.imageUrl).map((player) => player.avatar.seed);
   const puppet = picked || usesPhoto ? me.puppet : freeCastId(me.profile.avatarSeed, drawn);
   const isFull = !running && seated.length >= room.settings.maxPlayers && !seated.some((player) => player.isBot);
 
@@ -84,7 +84,7 @@ export function JoinGate() {
     await entrance.close();
     try {
       // The room query turns this screen into the lobby, which opens the curtain.
-      await join({ code, sessionId, ...me.profile, ...(usesPhoto ? {} : { avatarSeed: puppet }) });
+      await join({ code, sessionId, ...me.profile, ...(usesPhoto ? {} : { avatarSeed: puppet }), keepPuppet: picked });
       playSfx("join");
     } catch (error) {
       const text = errorText(error);

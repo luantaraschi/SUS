@@ -166,7 +166,13 @@ function checkAudience(people: PlayerDoc[]) {
 }
 
 export const join = mutation({
-  args: { code: v.string(), sessionId: v.string(), ...profileArgs },
+  args: {
+    code: v.string(),
+    sessionId: v.string(),
+    ...profileArgs,
+    /** Chosen by hand: it stays, even when somebody has the same one. */
+    keepPuppet: v.optional(v.boolean()),
+  },
   handler: async (ctx, args): Promise<{ code: string; asSpectator: boolean }> => {
     const sessionId = checkSessionId(args.sessionId);
     const room = await findRoom(ctx, args.code);
@@ -206,6 +212,13 @@ export const join = mutation({
     }
     checkNameIsFree(people, profile.name, replacedBot?._id);
     if (replacedBot) await ctx.db.delete("gamePlayers", replacedBot._id);
+    // The door already offers a free puppet, but two people can walk in at once.
+    if (!args.keepPuppet && !profile.avatarImageUrl) {
+      const onStage = people.filter(
+        (person) => person._id !== replacedBot?._id && !person.avatarImageUrl
+      );
+      profile.avatarSeed = freeCastId(profile.avatarSeed, onStage.map((person) => person.avatarSeed));
+    }
 
     const now = Date.now();
     const userId = await auth.getUserId(ctx);
