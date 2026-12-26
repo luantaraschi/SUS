@@ -82,6 +82,8 @@ export default defineSchema({
     modeId: modeIdValidator,
     phase: phaseIdValidator,
     phaseSeq: v.number(),
+    /** The `phaseSeq` of the latest visit to each phase of this round. */
+    lastVisits: v.optional(v.record(v.string(), v.number())),
     /** Reschedules inside one phase (turns, shortened ballot). */
     step: v.number(),
     phaseStartedAt: v.number(),

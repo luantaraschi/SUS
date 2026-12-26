@@ -156,6 +156,7 @@ export async function enterPhase(
     ...spec.enter?.({ ...table, round: dealt }, now, Math.random),
     phase,
     phaseSeq: dealt.phaseSeq + 1,
+    lastVisits: { ...dealt.lastVisits, [phase]: dealt.phaseSeq + 1 },
     step: 0,
     phaseStartedAt: now,
     callVoteIds: [],

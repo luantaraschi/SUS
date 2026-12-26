@@ -380,6 +380,18 @@ test("no two bots, nor a bot and a person, share a puppet", async () => {
   expect(new Set(puppets).size).toBe(8);
 });
 
+test("people arriving at once get different puppets, unless they picked theirs", async () => {
+  const game = await Game.open(["Ana"]);
+  const arrive = (name: string, more: { keepPuppet?: boolean } = {}) =>
+    game.t.mutation(api.game.lobby.join, { ...game.who(name), name, avatarSeed: "caramelo", ...more });
+  await Promise.all([arrive("Bia"), arrive("Caio"), arrive("Duda")]);
+  const puppets = async () =>
+    (await game.view("Ana")).players.map((player) => resolveCastId(player.avatar.seed));
+  expect(new Set(await puppets()).size).toBe(4);
+  await arrive("Edu", { keepPuppet: true });
+  expect((await puppets()).filter((id) => id === "caramelo")).toHaveLength(2);
+});
+
 test("a profile saved with a longer name still opens and saves", async () => {
   const game = await Game.open(["Ana"]);
   const { userId, as } = await signUp(game, "Maria");
@@ -401,6 +413,29 @@ test("a profile saved with a longer name still opens and saves", async () => {
     avatarSeed: "onca",
   });
   expect((await as.query(api.profiles.current, {}))!.avatarSeed).toBe("onca");
+});
+
+test("a pack edited at the podium neither stops the rematch nor lies about itself", async () => {
+  const names = ["Ana", "Bia", "Caio"];
+  const game = await Game.open(names, { settings: { rounds: 1 } });
+  const ana = await signUp(game, "Ana");
+  const pack = { title: "Um", mode: "word" as const, items: [{ content: "Bola", hint: "" }] };
+  const packId = await ana.as.mutation(api.packs.savePack, pack);
+  const ref = { source: "custom" as const, id: packId };
+  await ana.as.mutation(api.game.lobby.setPack, { ...game.who("Ana"), ref });
+  const items = [{ content: "Bola", hint: "" }, { content: "Rede", hint: "" }];
+  await ana.as.mutation(api.packs.savePack, { ...pack, title: "Dois", items, packId });
+  await game.start();
+  expect((await game.view("Ana")).room.pack).toMatchObject({ title: "Dois", count: 2 });
+  await game.waitFor("results");
+  await game.readyAll(names);
+  expect((await game.room()).status).toBe("finished");
+  // The same pack now holds questions: the copy of the last match still serves.
+  const asked = { title: "Três", mode: "question" as const, items: [{ content: "Cor?", hint: "Fruta?" }] };
+  await ana.as.mutation(api.packs.savePack, { ...asked, packId });
+  for (const name of ["Ana", "Bia"]) await game.t.mutation(api.game.match.rematch, game.who(name));
+  expect((await game.room()).status).toBe("playing");
+  expect(["Bola", "Rede"]).toContain((await game.round()).content!.main);
 });
 
 test("saving an open pack rewrites it, and never touches somebody else's", async () => {

@@ -39,9 +39,9 @@ Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa p
 - `game/api:peek` query `{ code }` → `{ code, status, hostName, modeId, playerCount, maxPlayers, joinable, reason } | null`
 - `game/api:serverTime` mutation → `number`
 - `game/lobby:create` `{ sessionId, name, avatarSeed, avatarImageUrl?, modeId? }` → `{ code }`
-- `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl? }` → `{ code, asSpectator }`
+- `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl?, keepPuppet? }` → `{ code, asSpectator }`. Sem `keepPuppet`, quem chega com o boneco de outra pessoa recebe um livre
 - `game/lobby:leave`, `:kick { targetId }`, `:addBot`, `:removeBot { targetId }`, `:setMode { modeId }`, `:updateSettings { patch }`, `:setPack { ref }`, `:updateMe { name, avatarSeed, avatarImageUrl? }`
-- `game/match:start`, `:ready`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue? }`, `:toggleCallVote`, `:vote { targetId }`, `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip` (adianta qualquer fase; em `speaking`, só a vez atual), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/match:start`, `:ready`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue? }`, `:toggleCallVote`, `:vote { targetId }`, `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
 - `game/social:send { kind: "text" | "emoji" | "throw", text, targetId? }`, `:recent` query `{ code, sessionId }`, `:setTyping { typing }`, `:typing` query
 - `game/presence:beat { code, sessionId }` a cada 15 s, ausente após 40 s
 

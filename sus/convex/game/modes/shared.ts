@@ -29,13 +29,9 @@ export function seatOf(table: Table, playerId: PlayerId | null): Seat | null {
  */
 function votesCast(table: Table, phase: PhaseId) {
   const present = new Set(ids(seated(table)));
-  const cast = table.submissions.filter((entry) => entry.kind === "vote" && entry.phase === phase);
-  const visit =
-    table.round.phase === phase
-      ? table.round.phaseSeq
-      : Math.max(...cast.map((entry) => entry.phaseSeq));
-  return cast.flatMap((entry) =>
-    entry.phaseSeq === visit && entry.targetId && present.has(entry.playerId)
+  const visit = table.round.lastVisits?.[phase];
+  return table.submissions.flatMap((entry) =>
+    entry.kind === "vote" && entry.phaseSeq === visit && entry.targetId && present.has(entry.playerId)
       ? [{ voterId: entry.playerId, targetId: entry.targetId }]
       : []
   );
@@ -191,7 +187,10 @@ export const guess = (): PhaseSpec => ({
   eligible: (table) => (table.round.verdict?.accusedId ? [table.round.verdict.accusedId] : []),
   isComplete: (table) => {
     const guesser = seatOf(table, table.round.verdict?.accusedId ?? null);
-    return guessOf(table) !== null || !guesser || isAbsent(guesser);
+    const hasGuessed = table.submissions.some(
+      (entry) => entry.kind === "guess" && entry.phaseSeq === table.round.phaseSeq
+    );
+    return hasGuessed || !guesser || isAbsent(guesser);
   },
   enter: () => ({ guessDraft: "" }),
   bots: { act: "guess", delay: () => [7 * SECOND, 15 * SECOND] },

@@ -8,11 +8,15 @@ import type { ModeId } from "../types.js";
 import type { Table } from "../modes/definition.js";
 import { Game } from "./harness.helper.js";
 
-const { GOSSIP, TWICE } = vi.hoisted(() => ({ GOSSIP: "gossip", TWICE: "twice" }));
+const { GOSSIP, TWICE, GUESSES } = vi.hoisted(() => ({
+  GOSSIP: "gossip",
+  TWICE: "twice",
+  GUESSES: "guesses",
+}));
 
 vi.mock("../types.js", async (load) => {
   const real = await load<typeof import("../types.js")>();
-  return { ...real, MODE_IDS: [...real.MODE_IDS, GOSSIP, TWICE] };
+  return { ...real, MODE_IDS: [...real.MODE_IDS, GOSSIP, TWICE, GUESSES] };
 });
 
 vi.mock("../modes/index.js", async (load) => {
@@ -50,7 +54,23 @@ vi.mock("../modes/index.js", async (load) => {
       discussion: shared.discussion(),
     },
   };
-  return { MODES: { ...real.MODES, [GOSSIP]: mode, [TWICE]: twice } };
+  // The impostor gets a second shot at the word.
+  const word = real.MODES.word;
+  const guesses = {
+    ...word,
+    id: GUESSES,
+    phases: {
+      ...word.phases,
+      guess: {
+        ...shared.guess(),
+        next: (table: Table) =>
+          table.submissions.some((entry) => entry.kind === "guess" && entry.phaseSeq !== table.round.phaseSeq)
+            ? "results"
+            : "guess",
+      },
+    },
+  };
+  return { MODES: { ...real.MODES, [GOSSIP]: mode, [TWICE]: twice, [GUESSES]: guesses } };
 });
 
 beforeEach(() => void vi.useFakeTimers());
@@ -103,4 +123,36 @@ test("a mode that votes twice in a round reads only the second ballot", async ()
   expect(result!.ballots).toHaveLength(4);
   expect(result!.accusedId).toBe(await game.id("Caio"));
   expect(result!.outcome).toBe("caught");
+});
+
+test("a second ballot nobody answered does not fall back on the first", async () => {
+  const names = ["Ana", "Bia", "Caio", "Duda"];
+  const game = await Game.open(names, { modeId: TWICE as ModeId, settings: { rounds: 1 } });
+  await game.start();
+  await game.rigImpostor("Caio");
+  await game.waitFor("answering");
+  for (const name of names) await game.answer(name, `oi de ${name}`);
+  for (const name of names) await game.vote(name, name === "Caio" ? "Ana" : "Caio");
+  await game.waitFor("discussion");
+  await game.waitFor("results");
+  const { result } = (await game.view("Ana")).round!;
+  expect(result!.outcome).toBe("silent");
+  expect(result!.points.filter((entry) => entry.reason === "sharpEye")).toEqual([]);
+});
+
+test("a phase of guessing can come twice in a round", async () => {
+  const names = ["Ana", "Bia", "Caio"];
+  const game = await Game.open(names, { modeId: GUESSES as ModeId, settings: { rounds: 1 } });
+  await game.start();
+  await game.rigImpostor("Caio");
+  await game.rigContent({ main: "Bola", alt: "Esporte" });
+  await game.waitFor("voting");
+  for (const name of names) await game.vote(name, name === "Caio" ? "Ana" : "Caio");
+  await game.waitFor("guess");
+  const guess = (text: string) => game.t.mutation(api.game.match.guess, { ...game.who("Caio"), text });
+  await guess("Rede");
+  expect(await game.phase()).toBe("guess");
+  await guess("Bola");
+  await game.waitFor("results");
+  expect((await game.view("Ana")).round!.result!.outcome).toBe("stolen");
 });

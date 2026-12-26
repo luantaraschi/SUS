@@ -13,7 +13,7 @@ O motor não conhece nenhum modo pelo nome. Um modo é uma seleção de fases ma
 
 Modo com fases que já existem não mexe em `machine.ts` nem em `view.ts`.
 
-Uma fase pode se repetir na mesma rodada. Na votação, só conta a última passagem por ela. Para decidir se já passou, compare o `phaseSeq` dos envios em `table.submissions` com o de `table.round`. A pontuação de voto certo (`allVotes`) olha a última `voting` e a última `runoff`.
+Uma fase pode se repetir na mesma rodada. Na votação, só conta a última passagem por ela, mesmo que ninguém tenha votado. Para decidir se já passou, compare o `phaseSeq` dos envios em `table.submissions` com o de `table.round`. A pontuação de voto certo (`allVotes`) olha a última `voting` e a última `runoff`.
 
 ## Cliente
 1. `src/game/modes.ts`: nome, frase, arte, ajustes que o host pode mexer e os textos do modo. O TypeScript acusa se faltar. Tela nenhuma compara id de modo: se precisar de uma diferença nova, ela vira campo aqui.

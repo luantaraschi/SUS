@@ -71,11 +71,14 @@ export async function syncClock(fetchServerTime: () => Promise<number>, samples 
  * only when one is crossed. Joining late lands on the right step at once.
  *
  *   const step = useTimeline(round.phaseStartedAt, [0, 1800, 2500]);
+ *
+ * `now` is the clock `startedAt` was read from. Pass `Date.now` for a show that
+ * starts when this screen opens: setting the server clock must not move it.
  */
-export function useTimeline(startedAt: number, marks: readonly number[]) {
+export function useTimeline(startedAt: number, marks: readonly number[], now = serverNow) {
   const key = marks.join(",");
   const count = () => {
-    const elapsed = serverNow() - startedAt;
+    const elapsed = now() - startedAt;
     return marks.filter((mark) => elapsed >= mark).length;
   };
   const [step, setStep] = useState(count);
@@ -85,7 +88,7 @@ export function useTimeline(startedAt: number, marks: readonly number[]) {
     const list = key === "" ? [] : key.split(",").map(Number);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
-      const elapsed = serverNow() - startedAt;
+      const elapsed = now() - startedAt;
       const passed = list.filter((mark) => elapsed >= mark).length;
       setStep(passed);
       if (passed < list.length) timer = setTimeout(tick, Math.max(16, list[passed] - elapsed));
@@ -97,19 +100,19 @@ export function useTimeline(startedAt: number, marks: readonly number[]) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [startedAt, key, clock]);
+  }, [startedAt, key, now, clock]);
 
   return step;
 }
 
-/**
- * Runs `effect` once per beat of a timeline as it happens. Beats older than
- * `graceMs` are skipped, so a reload does not replay sounds.
- */
+/** Older beats are skipped, so a reload does not replay sounds. */
+const BEAT_GRACE_MS = 400;
+
+/** Runs each beat of a timeline once, as it happens. `now` as in `useTimeline`. */
 export function useBeats(
   startedAt: number,
   beats: readonly { at: number; run: () => void }[],
-  graceMs = 400,
+  now = serverNow,
 ) {
   const latest = useRef(beats);
   useEffect(() => {
@@ -126,15 +129,15 @@ export function useBeats(
     const done = played.current.beats;
     const timers = latest.current.map((beat, index) => {
       if (done.has(index)) return undefined;
-      const wait = startedAt + beat.at - serverNow();
-      if (wait < -graceMs) return undefined;
+      const wait = startedAt + beat.at - now();
+      if (wait < -BEAT_GRACE_MS) return undefined;
       return setTimeout(() => {
         done.add(index);
         latest.current[index]?.run();
       }, Math.max(0, wait));
     });
     return () => timers.forEach((timer) => clearTimeout(timer));
-  }, [startedAt, key, graceMs, clock]);
+  }, [startedAt, key, now, clock]);
 }
 
 /**

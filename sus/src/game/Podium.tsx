@@ -3,7 +3,7 @@
 import { LayoutGroup } from "motion/react";
 import { useState } from "react";
 import { playSfx, say } from "@/director/audio";
-import { serverNow, useBeats, useTimeline } from "@/director/clock";
+import { useBeats, useTimeline } from "@/director/clock";
 import { PODIUM_CUE } from "@/director/cues";
 import { useDirector } from "@/director/useDirector";
 import { cn } from "@/lib/cn";
@@ -27,14 +27,14 @@ export function Podium() {
   const { match, players, departed, me } = game;
   useDirector(PODIUM_CUE, "podium", null);
 
-  const [startedAt] = useState(() => serverNow() + 350);
+  const [startedAt] = useState(() => Date.now() + 350);
   const standings = match ? standingsOf(match, [...players, ...(departed ?? [])]) : [];
   const steps = stepsOf(standings);
   const winners = steps[0]?.standings ?? [];
   // The winner waits for the drum, however many crates came before.
   const winnerAt = Math.max(ROLL_MS + 300, FIRST_MS + (steps.length - 1) * STEP_MS + 500);
   const marks = [...steps.slice(1).map((_, index) => FIRST_MS + index * STEP_MS), winnerAt];
-  const shown = useTimeline(startedAt, marks);
+  const shown = useTimeline(startedAt, marks, Date.now);
   const isOver = shown >= marks.length;
 
   useBeats(startedAt, [
@@ -63,7 +63,7 @@ export function Podium() {
       at: winnerAt + after,
       run: () => stage.burst("confetti", { amount: 45, x: window.innerWidth * (index % 2 ? 0.82 : 0.18) }),
     })),
-  ]);
+  ], Date.now);
 
   if (!match) return null;
   const title = isOver ? headline(winners, me.id) : "E a noite é de...";

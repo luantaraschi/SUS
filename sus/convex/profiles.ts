@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel.js";
 import { mutation, query } from "./_generated/server.js";
 import { auth } from "./auth.js";
 import { fail } from "./game/errors.js";
+import { cleanText } from "./game/text.js";
 import { LIMITS } from "./game/types.js";
 
 const MAX_NAME_LENGTH = LIMITS.nameLength;
@@ -10,12 +11,12 @@ const MAX_NAME_LENGTH = LIMITS.nameLength;
 function getFallbackDisplayName(user: Doc<"users">): string {
   const trimmedName = user.name?.trim();
   if (trimmedName) {
-    return trimmedName.slice(0, MAX_NAME_LENGTH);
+    return cleanText(trimmedName, MAX_NAME_LENGTH);
   }
 
   const emailPrefix = user.email?.split("@")[0]?.trim();
   if (emailPrefix) {
-    return emailPrefix.slice(0, MAX_NAME_LENGTH);
+    return cleanText(emailPrefix, MAX_NAME_LENGTH);
   }
 
   return "Conta";
@@ -31,7 +32,7 @@ function normalizeDisplayName(displayName: string): string {
   if (!normalized) {
     fail("O nome do perfil não pode ficar vazio.");
   }
-  if (normalized.length > MAX_NAME_LENGTH) {
+  if (Array.from(normalized).length > MAX_NAME_LENGTH) {
     fail(`O nome do perfil deve ter no máximo ${MAX_NAME_LENGTH} caracteres.`);
   }
   return normalized;
@@ -57,7 +58,7 @@ export const current = query({
 
     const fallbackDisplayName = getFallbackDisplayName(user);
     // Names saved before the remake could be longer than what is accepted now.
-    const savedName = profile?.displayName.slice(0, MAX_NAME_LENGTH).trim();
+    const savedName = profile && cleanText(profile.displayName, MAX_NAME_LENGTH);
     const fallbackSeed = getFallbackAvatarSeed(user, fallbackDisplayName);
     const fallbackMode = user.image ? "upload" : "generated";
     const resolvedMode = profile?.avatarMode ?? fallbackMode;

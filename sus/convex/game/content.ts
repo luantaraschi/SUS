@@ -80,8 +80,8 @@ async function snapshotOf(ctx: MutationCtx, roomId: Id<"gameRooms">) {
 
 /**
  * Freezes a custom pack for the match: editing or deleting it halfway through
- * must not change what the table is playing. Returns false when it is gone or
- * now holds the other kind of content.
+ * must not change what the table is playing. Returns false when it is gone, or
+ * now holds the other kind of content, and no copy of it was kept.
  */
 export async function snapshotPack(
   ctx: MutationCtx,
@@ -93,13 +93,16 @@ export async function snapshotPack(
   const existing = await snapshotOf(ctx, room._id);
   const pack = await ctx.db.get("customPacks", ref.id);
   // A rematch may still use the copy made for the previous match.
-  if (!pack) return existing !== null && existing.title === room.pack.title;
-  if (pack.mode !== kind) return false;
+  if (!pack || pack.mode !== kind) return existing !== null && existing.title === room.pack.title;
   if (existing) await ctx.db.delete("matchPacks", existing._id);
   await ctx.db.insert("matchPacks", {
     roomId: room._id,
-    title: room.pack.title,
+    title: pack.title,
     items: customItems(pack),
+  });
+  // It may have been edited after the host chose it.
+  await ctx.db.patch("gameRooms", room._id, {
+    pack: { ref, title: pack.title, count: pack.items.length },
   });
   return true;
 }
