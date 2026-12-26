@@ -46,6 +46,12 @@ Na Vercel, configure:
    ```
 3. Confirme no dashboard do Convex que as variaveis acima estao no ambiente **Production**.
 
+### Ordem na primeira publicacao depois do remake
+- O cliente novo so funciona com as funcoes novas, e as antigas (`rooms`, `rounds`, `votes` e outras) deixaram de existir. Publique o Convex e, logo em seguida, o frontend. Escolha um horario sem partida em andamento: quem estiver com a pagina antiga aberta precisa recarregar.
+- O preview da Vercel aponta para o Convex de producao, entao ele so funciona depois do passo acima.
+- As tabelas antigas continuam no `schema.ts` porque ainda tem linhas. Remova uma delas so depois de limpar os dados no dashboard.
+- Contas, perfis, pacotes proprios e historico ficam nas mesmas tabelas e sao aproveitados.
+
 ## 5. Deploy do Frontend
 1. Faca commit e push do codigo.
 2. Na Vercel, crie ou atualize o projeto conectado ao repositorio.
