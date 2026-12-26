@@ -27,7 +27,7 @@ Jogo de dedução social em tempo real, em português, para grupos com um celula
 - **Erro para o jogador** é `fail("frase em português")`, de `convex/game/errors.ts`. Erro comum chega à tela como "Server Error" em produção.
 - **Pontos não são guardados no jogador.** O placar é a soma do resultado das rodadas.
 - **Tabelas legadas** no fim do `schema.ts` ainda têm linhas em produção. Sem limpar os dados antes, tirar uma delas do schema faz a publicação falhar.
-- **Suspense segue o relógio do servidor** (`useTimeline`, `useBeats`), nunca `setTimeout` a partir da montagem. É o que faz a mesa ver o veredito junta, inclusive quem recarregou a página.
+- **Suspense segue o relógio do servidor** (`useTimeline`, `useBeats`), nunca `setTimeout` a partir da montagem. É o que faz a mesa ver o veredito junta, inclusive quem recarregou a página. Efeito que transforma hora do servidor em temporizador depende de `useClockEpoch()`, porque a primeira tela monta antes de o relógio ser acertado. Texto pela metade no fim do prazo: `useLastCall`.
 - `motion.*` quebra em tempo de execução, porque o `LazyMotion` está em modo estrito. Use `m` de `motion/react-m`.
 - `@convex-dev/auth` está numa versão 0.0.x. Atualize sozinho, com login testado.
 

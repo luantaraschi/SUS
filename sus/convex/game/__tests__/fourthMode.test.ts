@@ -5,13 +5,14 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
 import type { ModeId } from "../types.js";
+import type { Table } from "../modes/definition.js";
 import { Game } from "./harness.helper.js";
 
-const { GOSSIP } = vi.hoisted(() => ({ GOSSIP: "gossip" }));
+const { GOSSIP, TWICE } = vi.hoisted(() => ({ GOSSIP: "gossip", TWICE: "twice" }));
 
 vi.mock("../types.js", async (load) => {
   const real = await load<typeof import("../types.js")>();
-  return { ...real, MODE_IDS: [...real.MODE_IDS, GOSSIP] };
+  return { ...real, MODE_IDS: [...real.MODE_IDS, GOSSIP, TWICE] };
 });
 
 vi.mock("../modes/index.js", async (load) => {
@@ -33,7 +34,23 @@ vi.mock("../modes/index.js", async (load) => {
       ),
     },
   };
-  return { MODES: { ...real.MODES, [GOSSIP]: mode } };
+  // Votes, talks it over and votes again. The second ballot is the one read.
+  const twice = {
+    ...mode,
+    id: TWICE,
+    phases: {
+      ...mode.phases,
+      voting: {
+        ...shared.voting(),
+        next: (table: Table) =>
+          table.submissions.some((entry) => entry.kind === "vote" && entry.phaseSeq !== table.round.phaseSeq)
+            ? "verdict"
+            : "discussion",
+      },
+      discussion: shared.discussion(),
+    },
+  };
+  return { MODES: { ...real.MODES, [GOSSIP]: mode, [TWICE]: twice } };
 });
 
 beforeEach(() => void vi.useFakeTimers());
@@ -64,4 +81,26 @@ test("a mode the engine never heard of plays from start to podium", async () => 
     sessionId: game.session("Ana"),
   });
   expect(entry!.mode).toBe(GOSSIP);
+});
+
+test("a mode that votes twice in a round reads only the second ballot", async () => {
+  const names = ["Ana", "Bia", "Caio", "Duda"];
+  const game = await Game.open(names, { modeId: TWICE as ModeId, settings: { rounds: 1 } });
+  await game.start();
+  await game.rigImpostor("Caio");
+  await game.waitFor("answering");
+  for (const name of names) await game.answer(name, `oi de ${name}`);
+  const ballot = async (target: string, other: string) => {
+    for (const name of names) await game.vote(name, name === target ? other : target);
+  };
+  await ballot("Ana", "Bia");
+  await game.waitFor("discussion");
+  await game.call("Ana");
+  expect(await game.phase()).toBe("voting");
+  await ballot("Caio", "Ana");
+  await game.waitFor("results");
+  const { result } = (await game.view("Ana")).round!;
+  expect(result!.ballots).toHaveLength(4);
+  expect(result!.accusedId).toBe(await game.id("Caio"));
+  expect(result!.outcome).toBe("caught");
 });

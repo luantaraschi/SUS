@@ -112,11 +112,13 @@ export async function tryGuess(
   playerId: PlayerId,
   text: string
 ): Promise<void> {
-  // Only one guess counts, and the first one already closed the phase.
-  if (table.submissions.some((entry) => entry.kind === "guess" && entry.playerId === playerId)) {
-    return;
-  }
-  if (table.round.phase !== "guess") fail("Agora não é hora de palpite.");
+  const { phase, phaseSeq } = table.round;
+  const mine = table.submissions.filter(
+    (entry) => entry.kind === "guess" && entry.playerId === playerId
+  );
+  // Only the first guess counts. It closes the phase, so a second tap lands later.
+  if (mine.some((entry) => phase !== "guess" || entry.phaseSeq === phaseSeq)) return;
+  if (phase !== "guess") fail("Agora não é hora de palpite.");
   requireEligible(table, playerId);
   if (!text) fail("Escreva o seu palpite.");
   await ctx.db.patch("gameRounds", table.round._id, { guessDraft: text });

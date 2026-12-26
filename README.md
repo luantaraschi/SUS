@@ -65,8 +65,9 @@ these has a test:
   would tell them they had guessed it.
 - Candidates in a runoff are listed in seat order. Tally order would reveal who
   the first voter picked.
-- The verdict stays on the server until the moment the table sees it, so
-  reading the websocket gives no head start.
+- During the verdict the ballots arrive early, since each screen opens them on
+  its own timeline. Whether the accused was the impostor doesn't: it leaves
+  the server only at the moment the table finds out.
 - In master mode the impostor's own view says `crew`, and the real question is
   withheld from them during the debate, since comparing the two would give
   the game away.

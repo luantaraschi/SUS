@@ -122,6 +122,7 @@ export async function seatRound(
       role,
       secret: null,
       isOut: false,
+      ...(role === "impostor" ? { impostorDealBefore: person.lastImpostorDeal } : {}),
     });
     if (role === "impostor") await ctx.db.patch("gamePlayers", person._id, { lastImpostorDeal: deal });
     if (role === "master") await ctx.db.patch("gamePlayers", person._id, { lastMasterDeal: deal });

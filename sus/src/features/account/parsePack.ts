@@ -1,5 +1,5 @@
 import { LIMITS, PACK_LIMITS as SAVED } from "../../../convex/game/types";
-import { normalizeText } from "../../../convex/game/text";
+import { clueLeaksWord, normalizeText } from "../../../convex/game/text";
 
 export type PackKind = "word" | "question";
 export type PackItem = { content: string; hint: string };
@@ -60,7 +60,7 @@ function problemOf({ content, hint }: PackItem, kind: PackKind, seen: Set<string
     over(hint, isWord ? PACK_LIMITS.hint : PACK_LIMITS.question, isWord ? "A dica" : "A pergunta do impostor");
   if (long) return long;
   if (seen.has(key)) return "Repetida. Já apareceu mais acima.";
-  if (isWord && hint && normalizeText(hint) === key) return "A dica entrega a palavra.";
+  if (isWord && hint && clueLeaksWord(hint, content, [])) return "A dica entrega a palavra.";
   if (taken >= PACK_LIMITS.items) return `O pacote já tem ${PACK_LIMITS.items}, que é o máximo.`;
   seen.add(key);
   return null;

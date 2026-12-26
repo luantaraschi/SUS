@@ -5,7 +5,7 @@ import * as m from "motion/react-m";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { Ballot, PlayerId, PublicPlayer, VerdictView } from "../../../../convex/game/types";
 import { duck, playSfx, say, setMusic } from "@/director/audio";
-import { serverNow, useBeats, useTimeline } from "@/director/clock";
+import { serverNow, useBeats, useClockEpoch, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
 import { Ledge } from "../../CastRow";
@@ -76,12 +76,13 @@ export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; star
   // The answer only leaves the server at `revealAt`, so these wait for it
   // instead of running on the clock: said early, it would be a guess.
   const answerAt = startedAt + revealAt + DARK_MS;
+  const clock = useClockEpoch();
   useEffect(() => {
     const wait = answerAt - SNAP_MS - serverNow();
     if (!isKnown || !isCaught || wait < -SNAP_MS) return;
     const timer = setTimeout(() => playSfx("revealSus"), Math.max(0, wait));
     return () => clearTimeout(timer);
-  }, [isKnown, isCaught, answerAt]);
+  }, [isKnown, isCaught, answerAt, clock]);
 
   const answer = useRef(() => {});
   useEffect(() => {

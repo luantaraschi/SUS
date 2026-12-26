@@ -277,7 +277,7 @@ async function endRound(ctx: MutationCtx, table: LiveTable): Promise<void> {
 }
 
 export async function startMatch(ctx: MutationCtx, room: RoomDoc): Promise<void> {
-  if (!(await snapshotPack(ctx, room))) {
+  if (!(await snapshotPack(ctx, room, MODES[room.modeId].content))) {
     fail("O pacote escolhido não existe mais. Escolha outro.");
   }
   await dropFinishedMatches(ctx, room);

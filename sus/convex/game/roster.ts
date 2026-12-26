@@ -34,7 +34,7 @@ export async function announce(ctx: MutationCtx, roomId: Id<"gameRooms">, text: 
   if (!room) return;
   await ctx.db.patch("gameRooms", roomId, {
     // "Agora o host é J.R.." when the name brings its own full stop.
-    notice: { id: (room.notice?.id ?? 0) + 1, text: text.replace(/\.\.$/, ".") },
+    notice: { id: (room.notice?.id ?? 0) + 1, text: text.replace(/\.\.$/, "."), at: Date.now() },
   });
 }
 

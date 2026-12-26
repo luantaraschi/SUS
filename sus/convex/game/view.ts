@@ -32,8 +32,16 @@ import type {
   SpeakingView,
 } from "./types.js";
 
-/** Phases after everybody's answers went up. */
-const ANSWERS_HIDDEN: readonly PhaseId[] = ["intro", "writing", "deal", "answering"];
+/** Listed by what they show, so a new phase hides the answers until told otherwise. */
+const ANSWERS_SHOWN: readonly PhaseId[] = [
+  "reveal",
+  "discussion",
+  "voting",
+  "runoff",
+  "verdict",
+  "guess",
+  "results",
+];
 
 function publicPlayer(
   room: RoomDoc,
@@ -90,7 +98,7 @@ function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
     pack: packOf(room),
     roundNumber: room.roundNumber,
     readiness: { ready: reason === null, reason },
-    notice: room.notice ? { id: room.notice.id, text: room.notice.text } : null,
+    notice: room.notice ? { id: room.notice.id, text: room.notice.text, at: room.notice.at ?? 0 } : null,
   };
 }
 
@@ -110,7 +118,7 @@ function speakingView(table: LiveTable): SpeakingView | null {
 }
 
 function answersView(table: LiveTable): Answer[] {
-  if (ANSWERS_HIDDEN.includes(table.round.phase)) return [];
+  if (!ANSWERS_SHOWN.includes(table.round.phase)) return [];
   if (!MODES[table.round.modeId].phases.answering) return [];
   const texts = new Map(
     table.submissions

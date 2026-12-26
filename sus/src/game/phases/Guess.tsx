@@ -5,7 +5,7 @@ import * as m from "motion/react-m";
 import { api } from "../../../convex/_generated/api";
 import { LIMITS } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
-import { serverNow } from "@/director/clock";
+import { useLastCall } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
 import { Button } from "@/ui";
@@ -145,17 +145,9 @@ function Pen({ endsAt }: { endsAt: number | null }) {
     void sendGuess({ text: clean });
   };
 
-  const lastCall = useRef(() => {});
-  useEffect(() => {
-    lastCall.current = () => {
-      if (clean) submit();
-    };
+  useLastCall(endsAt, LAST_CALL_MS, () => {
+    if (clean) submit();
   });
-  useEffect(() => {
-    if (!endsAt) return;
-    const timer = setTimeout(() => lastCall.current(), Math.max(0, endsAt - LAST_CALL_MS - serverNow()));
-    return () => clearTimeout(timer);
-  }, [endsAt]);
 
   return (
     <form

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { LIMITS } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
-import { serverNow } from "@/director/clock";
+import { useLastCall } from "@/director/clock";
 import { useGameMutation, useRound } from "@/game/GameProvider";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
@@ -54,24 +54,12 @@ function AnswerSheet({ question }: { question: string }) {
     [setTyping],
   );
 
-  const latest = useRef({ text, hasAnswer: my.answer !== null });
-  useEffect(() => {
-    latest.current = { text, hasAnswer: my.answer !== null };
+  useLastCall(round.phaseEndsAt, LAST_CALL_MS, async () => {
+    if (text && my.answer === null && (await send({ text }))) {
+      setStamped(true);
+      setEditing(false);
+    }
   });
-  const endsAt = round.phaseEndsAt;
-  useEffect(() => {
-    if (!endsAt) return;
-    const wait = endsAt - LAST_CALL_MS - serverNow();
-    if (wait < 0) return;
-    const timer = setTimeout(async () => {
-      const { text: unsent, hasAnswer } = latest.current;
-      if (unsent && !hasAnswer && (await send({ text: unsent }))) {
-        setStamped(true);
-        setEditing(false);
-      }
-    }, wait);
-    return () => clearTimeout(timer);
-  }, [endsAt, send]);
 
   async function deliver() {
     if (!text || sending) return;

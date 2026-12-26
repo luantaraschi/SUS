@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
-import type { PhaseId, PublicPlayer } from "../../convex/game/types";
+import type { PhaseId, PublicPlayer, RoundView } from "../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { SoundSettings } from "@/features/settings/SoundSettings";
 import { cn } from "@/lib/cn";
@@ -31,6 +31,9 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   guess: { label: "Encerrar a última chance", consequence: "O palpite acaba agora, valendo o que foi enviado." },
   results: { label: "Seguir o show", consequence: "A mesa segue mesmo que falte gente confirmar." },
 };
+
+/** What "now" is for the host: the turn while people speak, the phase otherwise. */
+const startOf = (round: RoundView) => round.speaking?.turnStartedAt ?? round.phaseStartedAt;
 
 /** Each page of the menu starts at its top; the sheet keeps its scroll. */
 const fromTheTop = (page: HTMLElement | null) => page?.parentElement?.scrollTo(0, 0);
@@ -131,7 +134,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
                     tone="tungsten"
                     className="mb-1.5 w-full"
                     silent
-                    onClick={() => ask({ title: `${skip.label}?`, description: skip.consequence, confirmLabel: "Pode ir", run: () => void hostSkip({}) })}
+                    onClick={() => ask({ title: `${skip.label}?`, description: skip.consequence, confirmLabel: "Pode ir", run: () => void hostSkip({ seenAt: startOf(round) }) })}
                   >
                     {skip.label}
                   </Button>

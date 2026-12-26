@@ -110,6 +110,8 @@ async function chooseImpostor(
     if (row.playerId === chosenId) await ctx.db.patch("roundSeats", row._id, { role: "impostor" });
     if (row.playerId === replaced?.playerId) {
       await ctx.db.patch("roundSeats", row._id, { role: "crew" });
+      // They never played it, so the next draw must not hold it against them.
+      await ctx.db.patch("gamePlayers", row.playerId, { lastImpostorDeal: row.impostorDealBefore });
     }
   }
   await ctx.db.patch("gamePlayers", chosenId, { lastImpostorDeal: table.room.dealCount });
@@ -240,8 +242,15 @@ export const note = mutation({
 });
 
 export const hostSkip = mutation({
-  args: callerArgs,
-  handler: async (ctx, args): Promise<null> => {
+  args: {
+    ...callerArgs,
+    /**
+     * Start of the phase, or of the turn while people speak, that the host was
+     * looking at. A tap delivered late must not skip whatever came next.
+     */
+    seenAt: v.optional(v.number()),
+  },
+  handler: async (ctx, { seenAt, ...args }): Promise<null> => {
     const { room } = await requireHost(ctx, args);
     const table = await loadTable(ctx, room);
     if (!table) return null;
@@ -249,6 +258,7 @@ export const hostSkip = mutation({
     const openedAt = round.speaking && round.phase === "speaking"
       ? round.speaking.turnStartedAt
       : round.phaseStartedAt;
+    if (seenAt !== undefined && seenAt !== openedAt) return null;
     if (Date.now() - openedAt < SKIP_DEBOUNCE_MS) return null;
     await forceAdvance(ctx, table);
     await maybeAdvance(ctx, room._id);

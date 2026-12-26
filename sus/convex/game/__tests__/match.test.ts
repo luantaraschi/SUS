@@ -867,3 +867,41 @@ describe("nothing happens twice", () => {
     expect((await game.view("Ana")).me!.score).toBe(0);
   });
 });
+
+test("a skip tapped for one phase does nothing to the next", async () => {
+  const game = await Game.open(["Ana", "Bia", "Caio"]);
+  await game.start();
+  await game.waitFor("deal");
+  const seenAt = (await game.view("Ana")).round!.phaseStartedAt;
+  const skip = () => game.t.mutation(api.game.match.hostSkip, { ...game.who("Ana"), seenAt });
+  await game.wait(1000);
+  await skip();
+  expect(await game.phase()).toBe("speaking");
+  const first = await game.speaker();
+  await game.wait(1000);
+  await skip();
+  expect(await game.speaker()).toBe(first);
+});
+
+test("whoever the master swaps out is not counted as a past impostor", async () => {
+  const names = ["Ana", "Bia", "Caio", "Duda"];
+  const game = await Game.open(names, { modeId: "master" });
+  const master = await game.id("Ana");
+  await game.t.mutation(api.game.lobby.updateSettings, { ...game.who("Ana"), patch: { masterId: master } });
+  await game.start();
+  await game.waitFor("writing");
+  const drawn = (await game.namesByRole()).impostors[0]!;
+  const chosen = ["Bia", "Caio", "Duda"].find((name) => name !== drawn)!;
+  await game.t.mutation(api.game.match.writeQuestions, {
+    ...game.who("Ana"),
+    main: "Quantas horas você dorme?",
+    impostor: "Quantas horas você trabalha?",
+    impostorId: await game.id(chosen),
+  });
+  const dealOf = async (name: string) => {
+    const id = await game.id(name);
+    return await game.t.run(async (ctx) => (await ctx.db.get("gamePlayers", id))!.lastImpostorDeal ?? null);
+  };
+  expect(await dealOf(drawn)).toBeNull();
+  expect(await dealOf(chosen)).toBe(1);
+});

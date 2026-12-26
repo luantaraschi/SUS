@@ -42,7 +42,10 @@ export default defineSchema({
     historyMatch: v.number(),
     /** Written when a match ends; meaningful only while status is "finished". */
     podium: v.optional(podiumValidator),
-    notice: v.union(v.object({ id: v.number(), text: v.string() }), v.null()),
+    notice: v.union(
+      v.object({ id: v.number(), text: v.string(), at: v.optional(v.number()) }),
+      v.null()
+    ),
     lastActiveAt: v.number(),
   })
     .index("by_code", ["code"])
@@ -107,6 +110,8 @@ export default defineSchema({
     secret: v.union(secretValidator, v.null()),
     /** Left or was removed during the round. */
     isOut: v.boolean(),
+    /** Impostors only: what `lastImpostorDeal` said before this round. */
+    impostorDealBefore: v.optional(v.number()),
   })
     .index("by_round", ["roundId"])
     .index("by_room", ["roomId"]),

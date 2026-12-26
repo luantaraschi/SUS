@@ -43,8 +43,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
   const [signIn, setSignIn] = useState(false);
   const [touched, setTouched] = useState(false);
   const account = useAccount();
-  const createPack = useMutation(api.packs.createPack);
-  const deletePack = useMutation(api.packs.deletePack);
+  const savePack = useMutation(api.packs.savePack);
   const desk = useRef<HTMLDivElement>(null);
 
   const saveOnceIn = useRef(false);
@@ -101,10 +100,12 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
     }
     setSaving(true);
     try {
-      await createPack({ title: title.trim(), mode: kind, items: current.map(({ content, hint }) => ({ content, hint })) });
-      // The backend has no update yet: write the new one first, then drop the
-      // old, so a failure leaves a copy instead of a hole.
-      if (initial.packId) await deletePack({ packId: initial.packId }).catch(() => undefined);
+      await savePack({
+        packId: initial.packId ?? undefined,
+        title: title.trim(),
+        mode: kind,
+        items: current.map(({ content, hint }) => ({ content, hint })),
+      });
       savePackDraft(null);
       playSfx("confetti");
       stage.burst("confetti", { amount: 60 });

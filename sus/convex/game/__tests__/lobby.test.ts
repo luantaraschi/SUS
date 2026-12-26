@@ -190,7 +190,7 @@ describe("custom packs", () => {
     const game = await Game.open(["Ana", "Bia", "Caio"]);
     const ana = await signUp(game, "Ana");
     const eva = await signUp(game, "Eva");
-    const id: Id<"customPacks"> = await ana.as.mutation(api.packs.createPack, {
+    const id: Id<"customPacks"> = await ana.as.mutation(api.packs.savePack, {
       title: "Café da manhã",
       mode: "word",
       items,
@@ -236,7 +236,7 @@ describe("custom packs", () => {
     const game = await Game.open(["Ana"]);
     const { as } = await signUp(game, "Ana");
     const create = (mode: "word" | "question", list: { content: string; hint: string }[]) =>
-      as.mutation(api.packs.createPack, { title: "Meu", mode, items: list });
+      as.mutation(api.packs.savePack, { title: "Meu", mode, items: list });
     await expect(create("question", [{ content: "Qual?", hint: " " }])).rejects.toThrow(
       "Falta a pergunta do impostor no item 1."
     );
@@ -378,4 +378,44 @@ test("no two bots, nor a bot and a person, share a puppet", async () => {
   const game = await Game.open(["Ana"], { bots: 7 });
   const puppets = (await game.view("Ana")).players.map((player) => resolveCastId(player.avatar.seed));
   expect(new Set(puppets).size).toBe(8);
+});
+
+test("a profile saved with a longer name still opens and saves", async () => {
+  const game = await Game.open(["Ana"]);
+  const { userId, as } = await signUp(game, "Maria");
+  await game.t.run(
+    async (ctx) =>
+      await ctx.db.insert("userProfiles", {
+        userId,
+        displayName: "Maria Fernanda Souza",
+        avatarMode: "generated",
+        avatarSeed: "boto",
+        updatedAt: 0,
+      })
+  );
+  const { displayName } = (await as.query(api.profiles.current, {}))!;
+  expect(displayName).toBe("Maria Fernanda S");
+  await as.mutation(api.profiles.updateMyProfile, {
+    displayName,
+    avatarMode: "generated",
+    avatarSeed: "onca",
+  });
+  expect((await as.query(api.profiles.current, {}))!.avatarSeed).toBe("onca");
+});
+
+test("saving an open pack rewrites it, and never touches somebody else's", async () => {
+  const game = await Game.open(["Ana"]);
+  const ana = await signUp(game, "Ana");
+  const bia = await signUp(game, "Bia");
+  const pack = (title: string) => ({ title, mode: "word" as const, items: [{ content: "Bola", hint: "" }] });
+  const packId = await ana.as.mutation(api.packs.savePack, pack("Um"));
+  expect(await ana.as.mutation(api.packs.savePack, { ...pack("Dois"), packId })).toBe(packId);
+  expect(await bia.as.mutation(api.packs.savePack, { ...pack("Meu"), packId })).not.toBe(packId);
+  expect((await ana.as.query(api.packs.getMyPacks, {})).map((entry) => entry.title)).toEqual(["Dois"]);
+  // Full shelf: a new one is refused, an edit is not.
+  for (let count = 1; count < 40; count += 1) await ana.as.mutation(api.packs.savePack, pack(`${count}`));
+  await expect(ana.as.mutation(api.packs.savePack, pack("Demais"))).rejects.toThrow("40 pacotes");
+  await ana.as.mutation(api.packs.savePack, { ...pack("Três"), packId });
+  await ana.as.mutation(api.packs.deletePack, { packId });
+  expect(await ana.as.mutation(api.packs.savePack, { ...pack("De volta"), packId })).not.toBe(packId);
 });

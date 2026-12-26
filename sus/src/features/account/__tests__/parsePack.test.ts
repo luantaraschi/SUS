@@ -25,13 +25,14 @@ describe("parsePack, words", () => {
   });
 
   it("points at the line that is wrong", () => {
-    const lines = parsePack(`Pão\n\npao\n${"a".repeat(PACK_LIMITS.word + 1)}\n: dica\nBolo: bolo`, "word");
+    const lines = parsePack(`Pão\n\npao\n${"a".repeat(PACK_LIMITS.word + 1)}\n: dica\nBolo: bolo\nBola: bola de futebol`, "word");
     expect(lines.map((entry) => [entry.line, entry.problem === null])).toEqual([
       [1, true],
       [3, false],
       [4, false],
       [5, false],
       [6, false],
+      [7, false],
     ]);
   });
 

@@ -12,7 +12,7 @@ import { ShareButton } from "./ShareButton";
 
 /** What happens next: again, back to the room, or tell everybody. */
 export function EncoreBar({ match }: { match: MatchSummary }) {
-  const { me, isHost, players } = useGame();
+  const { me, isHost, players, room } = useGame();
   const [ask, asking] = useGameMutation(api.game.match.rematch);
   const [leave, leaving] = useGameMutation(api.game.match.backToLobby);
   const [isLeaving, setLeaving] = useState(false);
@@ -42,7 +42,7 @@ export function EncoreBar({ match }: { match: MatchSummary }) {
           {me.isSpectator
             ? "Você entra na próxima. A revanche é com a mesa."
             : missing === 0
-              ? "Fechou! Lá vem revanche."
+              ? (room.readiness.reason ?? "Fechou! Lá vem revanche.")
               : fans.length === 0
                 ? `Revanche sai com ${match.rematchNeeded} na mesma vontade`
                 : `${fans.length === 1 ? "1 topou" : `${fans.length} toparam`}, ${missing === 1 ? "falta 1" : `faltam ${missing}`}`}

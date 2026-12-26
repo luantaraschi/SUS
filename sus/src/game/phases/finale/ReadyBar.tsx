@@ -54,7 +54,7 @@ export function ReadyBar({ isLastRound, shown }: { isLastRound: boolean; shown: 
               {missing.length > 0 ? `Esperando ${listNames(names)}` : `Já vem ${next}`}
             </p>
             {isHost ? (
-              <Button tone="tungsten" pending={skipping} className="shrink-0" onClick={() => void skip({})}>
+              <Button tone="tungsten" pending={skipping} className="shrink-0" onClick={() => void skip({ seenAt: round.phaseStartedAt })}>
                 Seguir já
               </Button>
             ) : null}

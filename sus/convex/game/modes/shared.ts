@@ -23,11 +23,19 @@ export function seatOf(table: Table, playerId: PlayerId | null): Seat | null {
   return table.seats.find((seat) => seat.playerId === playerId) ?? null;
 }
 
-/** Votes of one ballot by whoever is still here, wherever they went. */
+/**
+ * Votes of one ballot by whoever is still here, wherever they went. A mode may
+ * vote more than once in a round: only the latest visit to the phase counts.
+ */
 function votesCast(table: Table, phase: PhaseId) {
   const present = new Set(ids(seated(table)));
-  return table.submissions.flatMap((entry) =>
-    entry.kind === "vote" && entry.phase === phase && entry.targetId && present.has(entry.playerId)
+  const cast = table.submissions.filter((entry) => entry.kind === "vote" && entry.phase === phase);
+  const visit =
+    table.round.phase === phase
+      ? table.round.phaseSeq
+      : Math.max(...cast.map((entry) => entry.phaseSeq));
+  return cast.flatMap((entry) =>
+    entry.phaseSeq === visit && entry.targetId && present.has(entry.playerId)
       ? [{ voterId: entry.playerId, targetId: entry.targetId }]
       : []
   );
@@ -39,7 +47,7 @@ export function ballotsOf(table: Table, phase: PhaseId) {
 }
 
 export function guessOf(table: Table): string | null {
-  return table.submissions.find((entry) => entry.kind === "guess")?.text ?? null;
+  return table.submissions.filter((entry) => entry.kind === "guess").at(-1)?.text ?? null;
 }
 
 // --------------------------------------------------------------------- phases

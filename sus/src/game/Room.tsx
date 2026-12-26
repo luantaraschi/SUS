@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
+import { serverNow } from "@/director/clock";
 import { stage } from "@/stage";
 import { Mishap } from "@/features/account/Mishap";
 import { ButtonLink } from "@/ui";
@@ -23,6 +24,9 @@ export function Room({ code }: { code: string }) {
   );
 }
 
+/** Older than this, a notice is history: reloading must not bring it back. */
+const NOTICE_FRESH_MS = 12_000;
+
 /** One address for lobby, match and podium: the set never leaves the screen. */
 function RoomSwitch() {
   const { view } = useGameState();
@@ -40,7 +44,7 @@ function RoomSwitch() {
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (notice) toast(notice.text);
+    if (notice && serverNow() - notice.at < NOTICE_FRESH_MS) toast(notice.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per notice id
   }, [noticeId]);
 

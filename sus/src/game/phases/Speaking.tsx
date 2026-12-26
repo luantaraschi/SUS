@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "../../../convex/_generated/api";
 import { LIMITS, type PlayerId } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
-import { serverNow } from "@/director/clock";
+import { serverNow, useLastCall } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
 import { Button, TextField } from "@/ui";
@@ -22,6 +22,8 @@ import { joinNames } from "./opening/names";
 const FRESH_MS = 2500;
 /** Taps meant for whatever was under the thumb when the turn arrived. */
 const SETTLE_MS = 600;
+/** A clue half written when the turn runs out goes up anyway. */
+const LAST_CALL_MS = 900;
 
 export function Speaking() {
   const { round, me, my, player } = useRound();
@@ -77,7 +79,7 @@ export function Speaking() {
 
       <div className="relative z-1 mx-auto w-full max-w-xl px-3 pb-3 pt-3 lg:col-start-2 lg:row-start-2 lg:pb-5">
         {isMine ? (
-          <MyTurn key={turnStartedAt} />
+          <MyTurn key={turnStartedAt} endsAt={speaking?.turnEndsAt ?? null} />
         ) : (
           <>
             <Next />
@@ -112,11 +114,15 @@ function Lectern({ name, isMine, isAway, turnKey }: { name: string; isMine: bool
 }
 
 /** What I do on my turn: write it if I want to, and say I am done. */
-function MyTurn() {
+function MyTurn({ endsAt }: { endsAt: number | null }) {
   const [passTurn, passing] = useGameMutation(api.game.match.passTurn);
   const [clue, setClue] = useState("");
   const [bornAt] = useState(() => Date.now());
   const dock = useKeyboardLift<HTMLFormElement>();
+
+  useLastCall(endsAt, LAST_CALL_MS, () => {
+    if (clue.trim()) void passTurn({ clue: clue.trim() });
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

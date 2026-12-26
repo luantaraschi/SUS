@@ -74,8 +74,14 @@ export const getMergedPackOptions = query({
   },
 });
 
-export const createPack = mutation({
+/**
+ * Creates a pack, or rewrites the one in `packId`. When that one is gone, or
+ * belongs to the account that used this browser before, it becomes a new pack:
+ * nobody loses what they wrote.
+ */
+export const savePack = mutation({
   args: {
+    packId: v.optional(v.id("customPacks")),
     title: v.string(),
     mode: contentKindValidator,
     items: v.array(v.object({ content: v.string(), hint: v.string() })),
@@ -88,7 +94,9 @@ export const createPack = mutation({
     if (args.items.length > PACK_LIMITS.items) {
       fail(`Um pacote pode ter no máximo ${PACK_LIMITS.items} itens.`);
     }
-    if ((await packsOf(ctx, userId)).length >= PACK_LIMITS.packsPerUser) {
+    const saved = args.packId ? await ctx.db.get("customPacks", args.packId) : null;
+    const mine = saved?.authorId === userId ? saved : null;
+    if (!mine && (await packsOf(ctx, userId)).length >= PACK_LIMITS.packsPerUser) {
       fail(`Você já tem ${PACK_LIMITS.packsPerUser} pacotes. Apague um para criar outro.`);
     }
 
@@ -119,6 +127,10 @@ export const createPack = mutation({
     }
     if (items.length === 0) fail("O pacote precisa ter pelo menos um item.");
 
+    if (mine) {
+      await ctx.db.patch("customPacks", mine._id, { title, mode: args.mode, items });
+      return mine._id;
+    }
     return await ctx.db.insert("customPacks", {
       authorId: userId,
       title,

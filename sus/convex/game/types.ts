@@ -273,7 +273,8 @@ export type RoomView = {
   roundNumber: number;
   readiness: StartReadiness;
   /** Toast for the whole table ("O host saiu, agora é a Bia"). */
-  notice: { id: number; text: string } | null;
+  /** `at` tells a fresh notice from one that was already old on arrival. */
+  notice: { id: number; text: string; at: number } | null;
 };
 
 export type GameView = {

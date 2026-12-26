@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { playSfx } from "@/director/audio";
-import { serverNow } from "@/director/clock";
+import { serverNow, useClockEpoch } from "@/director/clock";
 import { cn } from "@/lib/cn";
 
 type CountdownProps = {
@@ -17,10 +17,11 @@ const secondsUntil = (endsAt: number) => Math.max(0, Math.ceil((endsAt - serverN
 
 /**
  * The only thing that re-renders with the clock, so keep it a leaf. A new
- * deadline mounts a new dial.
+ * deadline mounts a new dial, and so does setting the clock.
  */
 export function Countdown(props: CountdownProps) {
-  return <Dial key={`${props.startedAt}-${props.endsAt}`} {...props} />;
+  const clock = useClockEpoch();
+  return <Dial key={`${props.startedAt}-${props.endsAt}-${clock}`} {...props} />;
 }
 
 function Dial({ startedAt, endsAt, className, audible = true }: CountdownProps) {

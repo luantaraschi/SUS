@@ -56,6 +56,8 @@ export const current = query({
       .first();
 
     const fallbackDisplayName = getFallbackDisplayName(user);
+    // Names saved before the remake could be longer than what is accepted now.
+    const savedName = profile?.displayName.slice(0, MAX_NAME_LENGTH).trim();
     const fallbackSeed = getFallbackAvatarSeed(user, fallbackDisplayName);
     const fallbackMode = user.image ? "upload" : "generated";
     const resolvedMode = profile?.avatarMode ?? fallbackMode;
@@ -67,7 +69,7 @@ export const current = query({
 
     return {
       userId,
-      displayName: profile?.displayName ?? fallbackDisplayName,
+      displayName: savedName || fallbackDisplayName,
       avatarMode: resolvedMode,
       avatarSeed: profile?.avatarSeed ?? fallbackSeed,
       avatarStorageId: profile?.avatarStorageId ?? null,

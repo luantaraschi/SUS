@@ -162,7 +162,7 @@ describe("the content cannot be predicted", () => {
   test("once a small pack runs dry, the words do not repeat in the same order", async () => {
     const game = await Game.open(TABLE, { settings: { rounds: 3 } });
     const ana = await signUp(game, "Ana");
-    const id = await ana.mutation(api.packs.createPack, {
+    const id = await ana.mutation(api.packs.savePack, {
       title: "Café da manhã",
       mode: "word",
       items: ["Cuscuz", "Tapioca", "Acarajé"].map((content) => ({ content, hint: "Comida" })),
@@ -210,7 +210,7 @@ describe("the content cannot be predicted", () => {
     const game = await Game.open(["Ana"]);
     const ana = await signUp(game, "Ana");
     await expect(
-      ana.mutation(api.packs.createPack, {
+      ana.mutation(api.packs.savePack, {
         title: "Feira",
         mode: "word",
         items: [{ content: "Cuscuz", hint: "cuscuz" }],

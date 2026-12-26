@@ -1,13 +1,44 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * One clock for the whole table. Phase times come from the server, and phones
  * are often seconds off, so every countdown and reveal reads `serverNow()`.
  */
 let offset = 0;
-let bestTrip = Infinity;
+/** Goes up whenever the clock is set by enough to matter. */
+let epoch = 0;
+let synced = false;
+const listeners = new Set<() => void>();
+const NOTICEABLE_MS = 60;
+
+function setOffset(next: number) {
+  const jump = Math.abs(next - offset);
+  synced = true;
+  if (jump < NOTICEABLE_MS) return;
+  offset = next;
+  epoch += 1;
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Changes when the clock is corrected. Any effect that turns a server time into
+ * a timer must depend on it: the first screen mounts before the first sync, and
+ * a phone that is minutes off would keep the wrong timer.
+ */
+export function useClockEpoch() {
+  return useSyncExternalStore(
+    subscribe,
+    () => epoch,
+    () => 0,
+  );
+}
 
 export function serverNow() {
   return Date.now() + offset;
@@ -15,7 +46,8 @@ export function serverNow() {
 
 /** Keeps the sample with the shortest round trip: the least skewed one. */
 export async function syncClock(fetchServerTime: () => Promise<number>, samples = 3) {
-  bestTrip = Infinity;
+  let bestTrip = Infinity;
+  let best = offset;
   for (let i = 0; i < samples; i++) {
     const sentAt = Date.now();
     try {
@@ -23,12 +55,15 @@ export async function syncClock(fetchServerTime: () => Promise<number>, samples 
       const trip = Date.now() - sentAt;
       if (trip < bestTrip) {
         bestTrip = trip;
-        offset = serverTime + trip / 2 - Date.now();
+        best = serverTime + trip / 2 - Date.now();
+        // Any sample beats a phone clock nobody has checked yet.
+        if (!synced) setOffset(best);
       }
     } catch {
-      return; // Offline. The previous offset is still the best guess.
+      break; // Offline. What we have is still the best guess.
     }
   }
+  if (bestTrip < Infinity) setOffset(best);
 }
 
 /**
@@ -44,6 +79,7 @@ export function useTimeline(startedAt: number, marks: readonly number[]) {
     return marks.filter((mark) => elapsed >= mark).length;
   };
   const [step, setStep] = useState(count);
+  const clock = useClockEpoch();
 
   useEffect(() => {
     const list = key === "" ? [] : key.split(",").map(Number);
@@ -61,7 +97,7 @@ export function useTimeline(startedAt: number, marks: readonly number[]) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [startedAt, key]);
+  }, [startedAt, key, clock]);
 
   return step;
 }
@@ -80,13 +116,42 @@ export function useBeats(
     latest.current = beats;
   });
   const key = beats.map((beat) => beat.at).join(",");
+  const clock = useClockEpoch();
+  const played = useRef({ of: "", beats: new Set<number>() });
 
   useEffect(() => {
+    // Setting the clock starts the timers over, not the sounds.
+    const of = `${startedAt}|${key}`;
+    if (played.current.of !== of) played.current = { of, beats: new Set() };
+    const done = played.current.beats;
     const timers = latest.current.map((beat, index) => {
+      if (done.has(index)) return undefined;
       const wait = startedAt + beat.at - serverNow();
       if (wait < -graceMs) return undefined;
-      return setTimeout(() => latest.current[index]?.run(), Math.max(0, wait));
+      return setTimeout(() => {
+        done.add(index);
+        latest.current[index]?.run();
+      }, Math.max(0, wait));
     });
     return () => timers.forEach((timer) => clearTimeout(timer));
-  }, [startedAt, key, graceMs]);
+  }, [startedAt, key, graceMs, clock]);
+}
+
+/**
+ * Runs `send` just before the server closes a phase or a turn, so half-written
+ * text is not lost. `send` decides whether there is anything worth sending.
+ */
+export function useLastCall(endsAt: number | null, leadMs: number, send: () => void) {
+  const latest = useRef(send);
+  useEffect(() => {
+    latest.current = send;
+  });
+  const clock = useClockEpoch();
+  useEffect(() => {
+    if (!endsAt) return;
+    const left = endsAt - serverNow();
+    if (left <= 0) return;
+    const timer = setTimeout(() => latest.current(), Math.max(0, left - leadMs));
+    return () => clearTimeout(timer);
+  }, [endsAt, leadMs, clock]);
 }
