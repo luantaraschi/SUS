@@ -16,9 +16,9 @@ import { Button, Sheet } from "@/ui";
 
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
-/** Five little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master, Drawing];
-const TITLES = ["Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho"];
+/** Six little scenes that teach by being played. One idea each. */
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters];
+const TITLES = ["Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs"];
 
 export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [at, setAt] = useState(0);
@@ -46,7 +46,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
       className="px-0 py-0"
       footer={
         <nav aria-label="Cenas" className="flex items-center justify-between gap-1">
-          <div className="-ml-3 flex">
+          <div className="-ml-3 flex min-w-0 flex-1">
             {TITLES.map((title, i) => (
               <button
                 key={title}
@@ -57,7 +57,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
                   playSfx("tap");
                   go(i);
                 }}
-                className="grid size-11 place-items-center"
+                className="grid h-11 min-w-0 max-w-11 flex-1 place-items-center"
               >
                 <span
                   className={cn(
@@ -68,7 +68,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
               </button>
             ))}
           </div>
-          <Button className="px-4 sm:px-6" tone={isLast ? "tomato" : "tungsten"} onClick={() => (isLast ? onOpenChange(false) : go(at + 1))}>
+          <Button className="shrink-0 px-4 sm:px-6" tone={isLast ? "tomato" : "tungsten"} onClick={() => (isLast ? onOpenChange(false) : go(at + 1))}>
             {isLast ? "Bora!" : "Próxima"}
           </Button>
         </nav>
@@ -514,6 +514,115 @@ function Drawing() {
       </m.span>
       <Counter />
     </Frame>
+  );
+}
+
+/* 6. Sister words: the odd one out may be you, and you are the last to know. */
+
+const SISTERS: { id: CastId; word: string; clue: string | null }[] = [
+  { id: "cafezinho", word: "Praia", clue: "Vai de sunga" },
+  { id: "capivara", word: "Piscina", clue: null },
+  { id: "brigadeiro", word: "Praia", clue: "Cadê a boia?" },
+];
+
+function Sisters() {
+  const [step, setStep] = useState<"closed" | "mine" | "table" | "over">("closed");
+  const isMineOpen = step !== "closed";
+  const isTableOpen = step === "table" || step === "over";
+  const isOver = step === "over";
+
+  return (
+    <Frame
+      title="Modo Irmãs"
+      line={
+        isOver
+          ? "Era você! Piscina é irmã de Praia, e o SUS só descobre no veredito."
+          : isTableOpen
+            ? "Praia. E Praia. Peraí..."
+            : isMineOpen
+              ? "As pistas batem com Piscina. Tudo certo, né? Abra os da mesa."
+              : "Um envelope para cada um. O do meio é o seu: toque para abrir."
+      }
+    >
+      {isOver ? <GreenGlow /> : null}
+      <button
+        type="button"
+        aria-label={isMineOpen ? "Abrir os envelopes da mesa" : "Abrir o seu envelope"}
+        aria-disabled={isTableOpen}
+        onClick={() => {
+          if (isTableOpen) return;
+          playSfx("envelopeOpen");
+          buzz(12);
+          setStep(isMineOpen ? "table" : "mine");
+        }}
+        className="absolute inset-0 flex w-full items-end justify-center gap-1 px-2"
+      >
+        {SISTERS.map(({ id, word, clue }, i) => {
+          const isMine = clue === null;
+          const isOpen = isMine ? isMineOpen : isTableOpen;
+          return (
+            <span key={id} className="relative block w-1/3 max-w-40 lg:max-w-52">
+              {isMine ? (
+                <Said key={isOver ? "over" : "you"} className={isOver ? "bg-sus" : "bg-tungsten"}>
+                  {isOver ? "Ué, era eu?" : "Você"}
+                </Said>
+              ) : isMineOpen ? (
+                <Said className="bg-paper" delay={0.35 + i * 0.2}>
+                  {clue}
+                </Said>
+              ) : null}
+              <Puppet
+                seed={id}
+                pose={isMine && isOver ? "flagra" : "base"}
+                eager
+                sizes="(min-width: 64rem) 208px, 160px"
+                className="mb-13 sm:mb-16 lg:mb-21"
+              />
+              <span className="absolute inset-x-0 bottom-0 block h-28 sm:h-32 lg:h-40">
+                <m.span
+                  className={cn(
+                    "absolute inset-x-[6%] bottom-3 block rounded-paper px-1 pb-10 pt-1.5 text-center text-ink lg:pb-18",
+                    isMine && isOver ? "bg-sus" : "bg-paper",
+                  )}
+                  initial={false}
+                  animate={{ y: isOpen ? "-12%" : "35%", opacity: isOpen ? 1 : 0, rotate: isOpen ? -2 : 0 }}
+                  transition={{ ...POP, delay: isTableOpen ? i * 0.3 : 0 }}
+                  onAnimationComplete={() => {
+                    // The last word of the table is up: now it sinks in.
+                    if (step !== "table" || i !== SISTERS.length - 1) return;
+                    playSfx("guessRight");
+                    buzz([20, 40, 60]);
+                    setStep("over");
+                  }}
+                >
+                  <span className="display block whitespace-nowrap text-[clamp(1.05rem,5vw,1.25rem)] sm:text-2xl lg:text-3xl">{word}</span>
+                </m.span>
+                <Envelope open={isOpen} className="absolute inset-x-[2%] bottom-1 w-[96%]" />
+              </span>
+            </span>
+          );
+        })}
+      </button>
+    </Frame>
+  );
+}
+
+/** Paper over a puppet's head. Out of the flow, so nobody moves when it lands. */
+function Said({ children, className, delay = 0 }: { children: ReactNode; className: string; delay?: number }) {
+  return (
+    <span className="absolute inset-x-0 bottom-full mb-1.5 flex justify-center">
+      <m.span
+        className={cn(
+          "block rounded-paper px-2.5 py-1.5 text-base font-semibold leading-tight text-ink shadow-[0_0.12rem_0_rgb(26_15_18/0.5)]",
+          className,
+        )}
+        initial={{ scale: 0, y: 16 }}
+        animate={{ scale: 1, y: 0 }}
+        transition={{ ...POP, delay }}
+      >
+        {children}
+      </m.span>
+    </span>
   );
 }
 

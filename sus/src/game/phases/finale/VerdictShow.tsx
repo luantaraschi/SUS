@@ -3,7 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
-import type { Ballot, PlayerId, PublicPlayer, VerdictView } from "../../../../convex/game/types";
+import type { Ballot, MyRoundView, PlayerId, PublicPlayer, VerdictView } from "../../../../convex/game/types";
 import { duck, playSfx, say, setMusic } from "@/director/audio";
 import { serverNow, useBeats, useClockEpoch, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
@@ -132,12 +132,16 @@ export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; star
 
   const accused = someone(game, accusedId);
   const isMine = accusedId === game.me.id;
+  const { settings, susIsUnaware = false } = modeInfo(game.room.modeId);
+  // News to the accused as well: their card was the odd one all along.
+  const mySecret = isLit && isCaught && isMine && susIsUnaware ? game.my.secret : null;
   const words = answerWords({
     name: accusedId ? (isMine ? "Você" : nameOf(game, accusedId)) : null,
     isCaught,
     total,
     many: game.round.impostorCount > 1,
-    lastChance: modeInfo(game.room.modeId).settings.includes("lastChance") && game.room.settings.lastChance,
+    lastChance: settings.includes("lastChance") && game.room.settings.lastChance,
+    isUnaware: susIsUnaware,
   });
   const closing = act !== "urn" && act !== "count";
 
@@ -171,6 +175,7 @@ export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; star
                 )}
               </m.div>
               <SusGlow on={isLit && isCaught} className="-inset-x-[50vw] -top-1/4" />
+              {mySecret ? <OddCard secret={mySecret} /> : null}
             </div>
           ) : null}
           <Counter>
@@ -218,7 +223,7 @@ export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; star
         )}
       />
       <p aria-live="assertive" className="sr-only">
-        {isLit ? `${words.lead} ${words.answer} ${words.comment}` : ""}
+        {isLit ? `${words.lead} ${words.answer} ${words.comment}${mySecret ? ` A sua era outra: ${mySecret.text}` : ""}` : ""}
       </p>
     </div>
   );
@@ -230,8 +235,9 @@ function answerWords(input: {
   total: number;
   many: boolean;
   lastChance: boolean;
+  isUnaware: boolean;
 }) {
-  const { name, isCaught, total, many, lastChance } = input;
+  const { name, isCaught, total, many, lastChance, isUnaware } = input;
   if (!name) {
     return total > 0
       ? { lead: "A mesa deu", answer: "empate.", comment: "Ninguém sai, e o SUS sai no lucro." }
@@ -242,8 +248,41 @@ function answerWords(input: {
   return {
     lead,
     answer: many ? "um SUS!" : "o SUS!",
-    comment: lastChance ? "Calma. Ainda resta uma última chance." : "Os pauzinhos apareceram.",
+    comment: isUnaware
+      ? lastChance
+        ? "E nem sabia! Ainda resta uma chance."
+        : "E nem sabia. Que cara de inocente."
+      : lastChance
+        ? "Calma. Ainda resta uma última chance."
+        : "Os pauzinhos apareceram.",
   };
+}
+
+/**
+ * Pinned on the accused, on their own phone only: the card they trusted the
+ * whole round. It never says what the table got, which they may still guess.
+ */
+function OddCard({ secret }: { secret: NonNullable<MyRoundView["secret"]> }) {
+  const isQuestion = secret.kind === "question";
+  return (
+    <m.div
+      initial={{ y: "-40%", rotate: 12, scale: 1.5, opacity: 0 }}
+      animate={{ y: 0, rotate: -3, scale: 1, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 420, damping: 21, delay: 0.75 }}
+      className="paper absolute inset-x-0 bottom-[7%] mx-auto w-fit max-w-[min(84%,24rem)] px-5 pb-3 pt-2 text-center short:inset-x-auto short:bottom-[12%] short:left-full short:ml-3 short:w-max short:max-w-[30vw]"
+    >
+      <p className="text-base font-semibold leading-tight">A sua era outra:</p>
+      <p
+        className={cn(
+          "text-balance break-words",
+          isQuestion ? "mt-1 text-base font-bold leading-snug sm:text-lg" : "display text-tomato-deep",
+          !isQuestion && (secret.text.length > 14 ? "text-2xl sm:text-3xl" : "text-4xl sm:text-5xl short:text-3xl"),
+        )}
+      >
+        {secret.text}
+      </p>
+    </m.div>
+  );
 }
 
 /** The painted front of the little theatre. What is said here is the caption. */

@@ -15,6 +15,8 @@ function wordScale(text: string) {
  */
 export function SecretCard({ copy, className }: { copy: SecretCopy; className?: string }) {
   const isLong = copy.text.length > 90;
+  // Two lines of big letters already fill the card of a phone lying down.
+  const isFull = isLong || (!copy.isQuestion && copy.text.length > 12 && copy.text.includes(" "));
   return (
     <div aria-hidden className={cn("paper", styles.card, className)}>
       <span
@@ -33,7 +35,7 @@ export function SecretCard({ copy, className }: { copy: SecretCopy; className?: 
           {copy.text}
         </p>
       )}
-      <span className={cn("shrink-0 text-balance font-medium leading-tight", styles.foot, isLong && styles.footLong)}>
+      <span className={cn("shrink-0 text-balance font-medium leading-tight", styles.foot, isFull && styles.footLong)}>
         {copy.foot}
       </span>
     </div>

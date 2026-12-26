@@ -8,7 +8,7 @@ import { useBeats, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, stage, type Light } from "@/stage";
 import { useRound } from "../../GameProvider";
-import { capitalize, modeInfo } from "../../modes";
+import { capitalize, modeInfo, type ModeInfo } from "../../modes";
 import { Actor, Strings, SusGlow } from "./Actor";
 import { CutLetters } from "./CutLetters";
 import { Exhibit, exhibitTimes } from "./Exhibit";
@@ -37,6 +37,8 @@ const LIGHTS: Record<RoundOutcome, Light> = {
 const GUESS_MS = 2420;
 const WHO_MS = 1900;
 const ROPE_SNAP_MS = 620;
+/** The word of the table is read alone before its sister shows up. */
+const SISTER_MS = 1100;
 /** Leaves the end of the stage in view, so it is clear that it is still there. */
 const PEEK_PX = 28;
 
@@ -51,17 +53,20 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
   // A caught impostor is old news. One who got away still has to be unmasked.
   const isUnmasking = outcome === "escaped" || outcome === "tied" || outcome === "silent";
   const isQuestion = result.questionMain !== null;
+  const sister = sisterOf(result, modeInfo(game.room.modeId));
+  const hasSister = sister !== null;
   const topScore = Math.max(0, ...game.players.map((player) => pointsOf(result, player.id)));
 
   const answerAt = guess ? GUESS_MS : isUnmasking ? WHO_MS : 0;
   const secretAt = answerAt + (outcome === "void" ? 300 : 1300);
   const drawing = result.word !== null && round.drawing?.strokes.length ? round.drawing : null;
   const exhibit = drawing && exhibitTimes(drawing, secretAt);
-  const boardAt = exhibit ? exhibit.markAt + 2800 : secretAt + (isQuestion ? 5600 : 2900);
+  const boardAt = exhibit ? exhibit.markAt + 2800 : secretAt + (isQuestion ? 5600 : hasSister ? 5000 : 2900);
   const climbAt = boardAt + 900;
   const step = useTimeline(startedAt, [answerAt, secretAt, boardAt, climbAt + topScore * 190 + 450]);
   // Nobody is asked to move on before the payoff.
-  const isMarked = useTimeline(startedAt, [exhibit?.markAt ?? secretAt]) > 0;
+  const payoffAt = exhibit?.markAt ?? (hasSister ? secretAt + SISTER_MS : secretAt);
+  const isPaidOff = useTimeline(startedAt, [payoffAt]) > 0;
   const [isAnswered, hasSecret, hasBoard, isCounted] = [step > 0, step > 1, step > 2, step > 3];
 
   useBeats(startedAt, [
@@ -93,6 +98,15 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
       },
     },
     { at: secretAt, run: () => playSfx("answerFlip") },
+    {
+      at: secretAt + SISTER_MS,
+      run: () => {
+        if (!hasSister) return;
+        playSfx("ballotReveal");
+        stage.shake();
+        buzz([30, 40, 60]);
+      },
+    },
     { at: climbAt, run: () => topScore > 0 && playSfx("clue") },
   ]);
 
@@ -150,7 +164,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
               drawing && EXHIBITION,
             )}
           >
-            <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} hasExhibit={drawing !== null} />
+            <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} hasExhibit={drawing !== null} sister={sister} />
             {drawing && exhibit ? (
               <Exhibit
                 drawing={drawing}
@@ -170,7 +184,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
                 ) : null}
               </Exhibit>
             ) : (
-              <Secret result={result} isAnswered={isAnswered} hasSecret={hasSecret} />
+              <Secret result={result} isAnswered={isAnswered} hasSecret={hasSecret} hasSister={isPaidOff} />
             )}
           </div>
           <m.div
@@ -193,7 +207,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
           </m.div>
         </div>
       </m.div>
-      <ReadyBar isLastRound={result.isLastRound} shown={exhibit ? isMarked : hasSecret} />
+      <ReadyBar isLastRound={result.isLastRound} shown={isPaidOff} />
     </div>
   );
 }
@@ -223,16 +237,29 @@ const SHARED = {
   3: "[--size:min(13vw,14dvh)] lg:[--size:min(5.6rem,24dvh)]",
 } as const;
 
+/** Two cards have to fit below, and they are what everybody is waiting for. */
+const TWINS = {
+  1: "[--size:min(56vw,24dvh)] sm:[--size:27dvh] lg:[--size:min(18rem,25dvh)]",
+  2: "[--size:min(41vw,19dvh)] lg:[--size:min(14rem,22dvh)]",
+  3: "[--size:min(30vw,16dvh)] lg:[--size:min(11rem,18dvh)]",
+} as const;
+/** Stacked on phones, they take twice the height. */
+const STACKED = "max-sm:[--size:min(30vw,15dvh)]";
+/** Tall phones: the cards land one over the other, big enough for the whole table. */
+const STAGGERED = "[@media(min-height:46rem)]:max-sm:[--size:min(56vw,46dvh-13.2rem)]";
+
 function Unmasking({
   result,
   isAnswered,
   isUnmasking,
   hasExhibit,
+  sister,
 }: {
   result: ResultView;
   isAnswered: boolean;
   isUnmasking: boolean;
   hasExhibit: boolean;
+  sister: string | null;
 }) {
   const game = useRound();
   const { outcome, guess } = result;
@@ -268,7 +295,8 @@ function Unmasking({
           <div
             className={cn(
               "relative flex h-[calc(var(--size)*0.98)] items-end justify-center overflow-hidden px-1",
-              CROWD[Math.min(3, ids.length || 1) as 1 | 2 | 3],
+              (sister === null ? CROWD : TWINS)[Math.min(3, ids.length || 1) as 1 | 2 | 3],
+              sister !== null && (longestIn(`${result.word} ${sister}`) > SIDE_BY_SIDE ? STACKED : ids.length === 1 && STAGGERED),
               isDense && "lg:[--size:min(17rem,24dvh)]",
               "short:[--size:19dvh]",
               hasExhibit && SHARED[Math.min(3, ids.length || 1) as 1 | 2 | 3],
@@ -322,18 +350,37 @@ function Unmasking({
   );
 }
 
+/** Letters a card half as wide as a phone can hold and still be read from afar. */
+const SIDE_BY_SIDE = 13;
+const longestIn = (text: string) => Math.max(...text.split(/\s+/).map((word) => word.length));
+/** The same in ems of the display font, rounded up, so that no word is ever broken in two. */
+const emsOf = (word: string) => Array.from(word).reduce((sum, letter) => sum + (/[mw]/.test(letter) ? 0.7 : /[ijl]/.test(letter) ? 0.25 : 0.51), 0);
+const widestIn = (text: string) => Math.max(...text.split(/\s+/).map(emsOf));
+
+/** The other word, in the modes where the SUS got one and took it for the real thing. */
+function sisterOf({ word, hint }: ResultView, { susIsUnaware }: ModeInfo) {
+  return susIsUnaware && word !== null ? hint : null;
+}
+
+/** On tall phones each card takes most of the width and leans on the other. */
+const FIRST = "max-sm:px-2.5 [@media(min-height:46rem)]:max-sm:w-[84%] [@media(min-height:46rem)]:max-sm:pb-4 [@media(min-height:46rem)]:max-sm:pt-2";
+const SECOND = `${FIRST} z-1 [@media(min-height:46rem)]:max-sm:-mt-1.5 [@media(min-height:46rem)]:max-sm:ml-auto`;
+
 const DROP = { type: "spring", stiffness: 260, damping: 22 } as const;
 
 function Secret({
   result,
   isAnswered,
   hasSecret,
+  hasSister,
 }: {
   result: ResultView;
   isAnswered: boolean;
   hasSecret: boolean;
+  hasSister: boolean;
 }) {
   const game = useRound();
+  const sister = sisterOf(result, modeInfo(game.room.modeId));
   const { guess, word, questionMain, questionImpostor } = result;
 
   if (word !== null) {
@@ -344,6 +391,7 @@ function Secret({
         </div>
       );
     }
+    if (sister !== null) return <Sisters result={result} word={word} sister={sister} hasWord={hasSecret} hasSister={hasSister} />;
     return (
       <m.div
         initial={false}
@@ -402,6 +450,84 @@ function Secret({
   );
 }
 
+/**
+ * Two cards cut from the same paper, in the same size of ink. The table reads
+ * its own word first; then the sister lands next to it and the night makes sense.
+ */
+function Sisters({
+  result: { guess, impostorIds, outcome },
+  word,
+  sister,
+  hasWord,
+  hasSister,
+}: {
+  result: ResultView;
+  word: string;
+  sister: string;
+  hasWord: boolean;
+  hasSister: boolean;
+}) {
+  const game = useRound();
+  const isMine = impostorIds.includes(game.me.id);
+  const many = impostorIds.length > 1;
+  const longest = longestIn(`${word} ${sister}`);
+  const isStacked = longest > SIDE_BY_SIDE;
+  const length = Math.max(word.length, sister.length);
+  // A phrase takes two lines, so it gets less height for each.
+  const ink = length > 12 ? "var(--ink) * 0.6" : "var(--ink)";
+  const size = { fontSize: `min(${ink}, ${Math.min(34, 97 / widestIn(`${word} ${sister}`), 600 / length).toFixed(1)}cqw)` };
+  const said = impostorIds.flatMap((id) => {
+    const clues = game.round.clues.flatMap((clue) => (clue.playerId === id && clue.text ? [clue.text] : []));
+    return clues.length > 0 ? [{ id, name: id === game.me.id ? "Você" : nameOf(game, id), clues }] : [];
+  });
+  // "Os SUS tinham" is the long one, and both labels shrink with it.
+  const label = cn("whitespace-nowrap", many && "max-sm:text-xl");
+  const card = (text: string) => (
+    <span className="block [container-type:inline-size]">
+      <span className="display block text-balance break-words py-0.5 leading-none text-tomato-deep" style={size}>
+        {text}
+      </span>
+    </span>
+  );
+
+  return (
+    <div className="flex w-full flex-col items-center gap-3 text-center short:gap-2 short:py-2">
+      <div
+        className={cn(
+          "grid w-full max-w-xl grid-cols-2 gap-2.5 [--ink:3.5rem] sm:gap-4 sm:[--ink:4.75rem] lg:max-w-2xl",
+          isStacked ? "max-sm:grid-cols-1 short:grid-cols-1" : "[@media(min-height:46rem)]:max-sm:block [@media(min-height:46rem)]:max-sm:[--ink:min(4.25rem,8dvh)]",
+        )}
+      >
+        <Sheet on={hasWord} tilt={hasSister ? -2.8 : -1.2} className={isStacked ? undefined : FIRST} title={<span className={label}>A mesa tinha</span>}>
+          {card(word)}
+        </Sheet>
+        <Sheet on={hasSister} tilt={1.8} isSlam className={isStacked ? undefined : SECOND} title={<span className={cn(label, "bg-sus px-1.5")}>{isMine ? "Você tinha" : many ? "Os SUS tinham" : "O SUS tinha"}</span>}>
+          {card(sister)}
+        </Sheet>
+      </div>
+      <div
+        aria-hidden={!hasSister}
+        className={cn("grid max-w-xl gap-0.5 text-balance text-lg leading-snug transition-opacity duration-400", hasSister ? "opacity-100 delay-700" : "opacity-0")}
+      >
+        {guess ? (
+          <p>
+            O chute foi <b className="font-bold">{guess.text}</b>
+          </p>
+        ) : null}
+        {said.length > 0 ? (
+          said.map(({ id, name, clues }) => (
+            <p key={id} className="line-clamp-2">
+              {name} disse <b className="font-bold text-sus">{listNames(clues)}</b>
+            </p>
+          ))
+        ) : outcome === "void" || guess ? null : (
+          <p>{many ? "E jogaram a rodada toda sem saber." : "E jogou a rodada toda sem saber."}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** The guess, cut out of old magazines, and the stamp that lands on it. */
 function Chute({ guess, isAnswered, size }: { guess: NonNullable<ResultView["guess"]>; isAnswered: boolean; size?: string }) {
   return (
@@ -427,7 +553,7 @@ function Chute({ guess, isAnswered, size }: { guess: NonNullable<ResultView["gue
 
 /** Letters for a guess glued on the sheet: in its width, and never breaking a word. */
 function pastedSize(text: string) {
-  const longest = Math.max(...text.split(" ").map((word) => word.length));
+  const longest = longestIn(text);
   return `${Math.min(text.length > 18 ? 10 : 14, 100 / longest)}cqw`;
 }
 
@@ -464,22 +590,27 @@ function Sheet({
   on,
   tilt,
   delay = 0,
+  isSlam = false,
+  className,
   title,
   children,
 }: {
   on: boolean;
   tilt: number;
   delay?: number;
+  /** Thrown on the table instead of let fall. */
+  isSlam?: boolean;
+  className?: string;
   title: ReactNode;
   children: ReactNode;
 }) {
   return (
     <m.div
       initial={false}
-      animate={on ? { opacity: 1, y: 0, rotate: tilt } : { opacity: 0, y: -46, rotate: tilt * 5 }}
-      transition={{ ...DROP, delay: on ? delay : 0 }}
+      animate={on ? { opacity: 1, y: 0, scale: 1, rotate: tilt } : { opacity: 0, y: -46, scale: isSlam ? 1.7 : 1, rotate: tilt * 5 }}
+      transition={{ ...DROP, ...(isSlam && { stiffness: 480, opacity: { duration: 0.12 } }), delay: on ? delay : 0 }}
       aria-hidden={!on}
-      className="paper px-3.5 pb-4 pt-3 sm:px-5 short:px-4 short:pb-2 short:pt-1.5"
+      className={cn("paper px-3.5 pb-4 pt-3 sm:px-5 short:px-4 short:pb-2 short:pt-1.5", className)}
     >
       <p className="display mb-1.5 text-2xl short:mb-0.5 short:text-lg">{title}</p>
       <p className="text-base font-medium leading-snug sm:text-xl short:text-base">{children}</p>

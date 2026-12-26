@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { useGame, useGameMutation } from "../GameProvider";
 import { SocialLayer } from "../social/SocialLayer";
 import { Counter } from "./Counter";
-import { summarize } from "./format";
+import { packSize, summarize } from "./format";
 import { ModeRack } from "./ModeRack";
 import { RoomCode } from "./RoomCode";
 import { SettingsDesk } from "./SettingsDesk";
@@ -80,8 +80,7 @@ export function Lobby() {
       <ModeRack mode={desk.mode} canEdit={isHost} onChange={desk.changeMode} className={css.modes} />
       <Ticket
         packTitle={desk.pack?.title ?? null}
-        packCount={desk.pack?.count ?? 0}
-        secret={desk.mode.secret}
+        packSize={desk.pack ? packSize(desk.pack.count, desk.mode) : null}
         lines={summarize(desk.mode, desk.settings, masterName)}
         canEdit={isHost}
         onOpenPack={() => {

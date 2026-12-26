@@ -9,7 +9,7 @@ import { doodle } from "./ink.js";
 import { MODES } from "./modes/index.js";
 import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
 import { clueLeaksWord } from "./text.js";
-import { LIMITS } from "./types.js";
+import { LIMITS, type ModeId, type RoomSettings } from "./types.js";
 
 // Vague on purpose: they fit any word, so crew and impostor bots share them.
 const CLUES = [
@@ -43,29 +43,41 @@ function fresh(options: string[], used: Doc<"submissions">[], kind: "clue" | "an
   return pickOne(left.length > 0 ? left : options, Math.random);
 }
 
+type Content = NonNullable<Doc<"gameRounds">["content"]>;
+
+/** What everybody may say without a word anybody holds in it. */
+export function safeClues(modeId: ModeId, content: Content | null, settings: RoomSettings): string[] {
+  if (!content) return CLUES;
+  const given = MODES[modeId].secretFor("impostor", content, settings);
+  const words = [content.main, ...content.aliases, ...(given?.kind === "word" ? [given.text] : [])];
+  return CLUES.filter((clue) => !words.some((word) => clueLeaksWord(clue, word, [])));
+}
+
+/** Never the word on their own card either, in the modes where they have one. */
+export function wrongGuesses(modeId: ModeId, content: Content | null): string[] {
+  const packs = officialPacks(MODES[modeId].content);
+  const pack = packs.find((entry) => entry.title === content?.category) ?? packs[0]!;
+  return pack.items.map(({ main }) => main).filter((word) => word !== content?.main && word !== content?.alt);
+}
+
 function clueFor(table: LiveTable): string | null {
   if (Math.random() < SILENT_CHANCE) return null;
   const { content } = table.round;
   // Only when the impostor was given it too, and with the same odds for every
   // role: the hint must neither reach whoever was denied it nor clear a bot.
-  if (table.settings.hintLevel === "hint" && content?.alt && Math.random() < HINT_CLUE_CHANCE) {
-    const hint = content.alt.slice(0, LIMITS.clueLength);
+  const given = content && MODES[table.round.modeId].secretFor("impostor", content, table.settings);
+  if (content && given?.kind === "hint" && Math.random() < HINT_CLUE_CHANCE) {
+    const hint = given.text.slice(0, LIMITS.clueLength);
     const isSaid = table.submissions.some((entry) => entry.kind === "clue" && entry.text === hint);
     if (!isSaid && !clueLeaksWord(hint, content.main, content.aliases)) return hint;
   }
-  const safe = content
-    ? CLUES.filter((clue) => !clueLeaksWord(clue, content.main, content.aliases))
-    : CLUES;
-  return fresh(safe, table.submissions, "clue");
+  return fresh(safeClues(table.round.modeId, content ?? null, table.settings), table.submissions, "clue");
 }
 
 function guessFor(table: LiveTable): string {
   const { content } = table.round;
   if (content && Math.random() < RIGHT_GUESS_CHANCE) return content.main.slice(0, LIMITS.guessLength);
-  const packs = officialPacks(MODES[table.round.modeId].content);
-  const pack = packs.find((entry) => entry.title === content?.category) ?? packs[0]!;
-  const others = pack.items.filter((item) => item.main !== content?.main);
-  return pickOne(others, Math.random).main.slice(0, LIMITS.guessLength);
+  return pickOne(wrongGuesses(table.round.modeId, content ?? null), Math.random).slice(0, LIMITS.guessLength);
 }
 
 export const act = internalMutation({

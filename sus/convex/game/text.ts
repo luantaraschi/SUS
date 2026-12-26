@@ -69,13 +69,15 @@ function singulars(token: string): string[] {
   return forms;
 }
 
+const MAX_FORMS = 64;
+
 /** Every spelling the phrase can take once plurals are undone, without spaces. */
 function phraseForms(value: string): Set<string> {
   const tokens = withoutArticle(tokensOf(value));
   let forms = [""];
   tokens.forEach((token, position) => {
     // Beyond a handful of words the combinations explode and add nothing.
-    const options = position < 4 ? singulars(token) : [token];
+    const options = position < 4 && forms.length < MAX_FORMS ? singulars(token) : [token];
     forms = forms.flatMap((prefix) => options.map((option) => prefix + option));
   });
   return new Set(forms.filter(Boolean));
@@ -104,15 +106,20 @@ export function isSameWord(guess: string, target: string): boolean {
       if (tried === wanted) return true;
       if (
         wanted.length >= FUZZY_MIN_LENGTH &&
+        withinOneEdit(tried, wanted) &&
         // "Toy Story 2" is not a typo of "Toy Story 3".
-        digitsOf(tried) === digitsOf(wanted) &&
-        withinOneEdit(tried, wanted)
+        digitsOf(tried) === digitsOf(wanted)
       ) {
         return true;
       }
     }
   }
   return false;
+}
+
+/** True when guessing one could count as the other: no use as two different words. */
+export function areAlike(a: string, b: string): boolean {
+  return normalizeText(a) === normalizeText(b) || isSameWord(a, b) || isSameWord(b, a);
 }
 
 export function matchesSecret(guess: string, word: string, aliases: readonly string[]): boolean {

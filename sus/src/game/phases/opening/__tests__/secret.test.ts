@@ -21,6 +21,12 @@ test("each mode names its own secret", () => {
   expect(read(view("crew", { kind: "question", text: "Quantas?" }), "question")?.[0]).toBe("Sua pergunta");
 });
 
+test("where the SUS does not know, no card claims to hold the word of the table", () => {
+  const [table, odd] = ["Praia", "Piscina"].map((text) => read(view("crew", { kind: "word", text }), "sister"));
+  expect(table?.[0]).toBe("Sua palavra");
+  expect([odd?.[0], odd?.[2]]).toEqual([table?.[0], table?.[2]]);
+});
+
 test("the SUS reads advice that fits the mode, with a hint and without", () => {
   expect(read(view("impostor", { kind: "hint", text: "Família" }), "draw")).toEqual(["Você é o SUS", "Família", "Isso é só uma dica. Risque com convicção."]);
   expect(read(view("impostor", null), "draw")).toEqual(["Você é o SUS", "Sem dica", "Olhe os traços e finja que sabe."]);

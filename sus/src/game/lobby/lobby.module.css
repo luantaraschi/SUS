@@ -236,9 +236,9 @@
  * so that it does not cut the strings nor the glow.
  */
 .rail {
-  --least: 4.75rem;
+  --least: 4.15rem;
   --share: max(var(--least), 100cqw / var(--shows));
-  --name: clamp(1.1rem, var(--share) * 0.26, 1.875rem);
+  --name: clamp(1.05rem, var(--share) * 0.245, 1.875rem);
   --bleed: 0.75rem;
   /* Soft edges, only when there is something past them. */
   --fade: clamp(0px, (var(--least) * var(--shows) - 100cqw) * 99, 1.5rem);

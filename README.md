@@ -33,6 +33,12 @@ dry before anyone can draw the whole thing. The impostor has no idea what the
 picture is and has to add to it anyway. A caught impostor can still steal the
 round by naming the theme.
 
+**Irmãs (sister words).** Everyone gets a word, and one person gets its sister:
+beach and swimming pool, vampire and werewolf. The table knows somebody's card is
+different and nobody knows whose, not even the player holding it. Clues go
+around, suspicion follows, and the impostor finds out at the verdict with
+everybody else. If caught, they get one guess at the table's word.
+
 ![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
 
 A match has 1 to 10 rounds and ends on a podium with awards and a rematch.
@@ -79,6 +85,9 @@ these has a test:
 - In master mode the impostor's own view says `crew`, and the real question is
   withheld from them during the debate, since comparing the two would give
   the game away.
+- In sister words a written clue is checked against the speaker's own card, for
+  everybody. Checking it against the table's word would tell the impostor that
+  theirs is another one.
 - Any well-formed stroke is accepted, however odd. The live one travels in a
   query of its own, which says who is drawing and nothing about their role.
 
@@ -135,13 +144,15 @@ auth variables listed in [`sus/DEPLOYMENT.md`](sus/DEPLOYMENT.md).
 npm run typecheck
 npm run lint
 npm test                 # engine, view, content and client logic
-npm run e2e -- word 1    # word, question, master or draw, and the number of rounds
+npm run e2e -- word 1    # word, question, master, draw or sister, and the number of rounds
 ```
 
 The engine tests cover whole matches, people leaving at every phase and
 hostile clients. The end-to-end script opens four Chrome windows and plays a
-match against the dev server. In word and draw modes it also reads what the
-impostor's browser received and fails if the secret is there before the results.
+match against the dev server. In word, draw and sister modes it also reads what
+the impostor's browser received and fails if the secret is there before the
+results. In sister mode it fails too if anything sent before the verdict tells
+the impostor apart, or if the sister word reaches the rest of the table.
 There is no CI workflow.
 
 ## Known limitations

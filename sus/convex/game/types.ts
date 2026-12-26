@@ -7,7 +7,7 @@
  */
 import type { Id } from "../_generated/dataModel.js";
 
-export const MODE_IDS = ["word", "question", "master", "draw"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw", "sister"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [

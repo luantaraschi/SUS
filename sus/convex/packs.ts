@@ -4,10 +4,10 @@ import type { Doc, Id } from "./_generated/dataModel.js";
 import { auth } from "./auth.js";
 import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
-import { cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const customKindValidator = v.union(v.literal("word"), v.literal("question"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"));
 const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
 
 export type PackOption = {
@@ -102,28 +102,35 @@ export const savePack = mutation({
     }
 
     const isWord = args.mode === "word";
+    const isQuestion = args.mode === "question";
+    const contentLimit = isQuestion ? LIMITS.questionLength : PACK_LIMITS.wordLength;
+    const hintLimit = isWord ? PACK_LIMITS.hintLength : contentLimit;
     const seen = new Set<string>();
     const items: { content: string; hint: string }[] = [];
     for (const [index, item] of args.items.entries()) {
-      const content = cleanText(
-        item.content,
-        isWord ? PACK_LIMITS.wordLength : LIMITS.questionLength
-      );
-      const hint = cleanText(item.hint, isWord ? PACK_LIMITS.hintLength : LIMITS.questionLength);
+      const content = cleanText(item.content, contentLimit);
+      const hint = cleanText(item.hint, hintLimit);
       if (!content && !hint) continue;
-      if (!content) fail(`Falta ${isWord ? "a palavra" : "a pergunta"} no item ${index + 1}.`);
+      if (!content) fail(`Falta ${isQuestion ? "a pergunta" : "a palavra"} no item ${index + 1}.`);
       const key = normalizeText(content);
       if (isWord && clueLeaksWord(hint, content, [])) {
         fail(`A dica do item ${index + 1} entrega a palavra. Escreva outra.`);
       }
       if (!isWord) {
-        if (!hint) fail(`Falta a pergunta do impostor no item ${index + 1}.`);
-        if (normalizeText(hint) === key) {
+        if (!hint) fail(`Falta ${isQuestion ? "a pergunta do impostor" : "a palavra irmã"} no item ${index + 1}.`);
+        if (isQuestion && normalizeText(hint) === key) {
           fail(`As duas perguntas do item ${index + 1} precisam ser diferentes.`);
         }
+        // The last chance forgives a letter or a plural, so these two would be one answer.
+        if (!isQuestion && areAlike(content, hint)) {
+          fail(`As palavras do item ${index + 1} são parecidas demais. Troque uma.`);
+        }
       }
-      if (seen.has(key)) continue;
+      // Either sister may go to the table, so the same two swapped are the same pair.
+      const sister = normalizeText(hint);
+      if (seen.has(key) || (args.mode === "pair" && seen.has(`${sister}/${key}`))) continue;
       seen.add(key);
+      if (args.mode === "pair") seen.add(`${key}/${sister}`);
       items.push({ content, hint });
     }
     if (items.length === 0) fail("O pacote precisa ter pelo menos um item.");

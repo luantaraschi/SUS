@@ -9,7 +9,7 @@ import {
   type Points,
   type ScoreInput,
 } from "../core.js";
-import { matchesSecret } from "../text.js";
+import { matchesSecret, normalizeText } from "../text.js";
 import type { PhaseId, PlayerId, RoomSettings, RoundOutcome } from "../types.js";
 import type { ModeDefinition, PhaseSpec, Seat, Table } from "./definition.js";
 
@@ -240,9 +240,16 @@ export const results = (
   enter: (table) => {
     const text = guessOf(table);
     const { content, verdict: read } = table.round;
+    const own = read?.accusedId ? seatOf(table, read.accusedId)?.secret?.text : null;
     const guessed =
       text !== null && content
-        ? { text, correct: matchesSecret(text, content.main, content.aliases) }
+        ? {
+            text,
+            // Repeating what was on their own card finds nothing out, however close it is.
+            correct:
+              normalizeText(text) !== normalizeText(own ?? "") &&
+              matchesSecret(text, content.main, content.aliases),
+          }
         : null;
     const outcome = outcomeOf(table, guessed?.correct ?? false);
     const isHere = (playerId: PlayerId) => !seatOf(table, playerId)?.isOut;

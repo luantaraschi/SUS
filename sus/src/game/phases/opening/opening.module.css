@@ -193,7 +193,7 @@
 .foot {
   font-size: clamp(0.875rem, 3.7cqw, 1.15rem);
 }
-/* A long question on a small phone needs the room more than the aside does. */
+/* A long secret on a small phone needs the room more than the aside does. */
 @container (max-height: 9rem) {
   .footLong {
     display: none;

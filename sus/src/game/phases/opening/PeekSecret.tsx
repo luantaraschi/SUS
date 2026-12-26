@@ -84,7 +84,7 @@ export function PeekSecret({ className, label = "Espiar" }: { className?: string
               className="z-front pointer-events-none fixed"
               style={{ left: spot.left, top: spot.top, width: spot.width, height: spot.height, transformOrigin: spot.origin }}
             >
-              <SecretCard copy={copy} className="pb-3" />
+              <SecretCard copy={copy} className="pb-3!" />
             </m.div>
           ) : null}
         </AnimatePresence>,

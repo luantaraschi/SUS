@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
-import { modeInfo } from "@/game/modes";
+import { isKnownMode, modeInfo } from "@/game/modes";
 import { cn } from "@/lib/cn";
 import { useSessionId } from "@/lib/useSessionId";
 
@@ -42,7 +42,8 @@ function summary(matches: Match[]): string {
 
 export function MatchHistory() {
   const sessionId = useSessionId();
-  const matches = useQuery(api.history.getPlayerHistory, sessionId ? { sessionId } : "skip");
+  // A page left open since before a mode existed has no words for it.
+  const matches = useQuery(api.history.getPlayerHistory, sessionId ? { sessionId } : "skip")?.filter(({ mode }) => isKnownMode(mode));
 
   return (
     <section aria-labelledby="historico" aria-busy={matches === undefined}>

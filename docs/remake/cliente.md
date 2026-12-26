@@ -13,14 +13,15 @@ Contrato da base do cliente. Quem escreve tela usa estas peças e não cria outr
 
 ## Regras
 - Fase é um componente sem props em `src/game/phases/`, ligado em `src/game/registry.tsx`. A moldura (barra, bonecos no balcão, conversa) é de `Match`. Tela que precisa da altura e já mostra os nomes liga `slim`: no celular, o balcão fica numa linha só de cabeças.
-- Arte pronta: `/art/props/*.webp` (envelope-fechado, envelope-aberto, urna, cruzeta, holofote, tomate, tomate-splat, trofeu, microfone, carimbo, modo-palavra, modo-pergunta, modo-mestre, modo-desenho), `/art/brand/logo.webp`, `/art/stage/*`.
+- Arte pronta: `/art/props/*.webp` (envelope-fechado, envelope-aberto, urna, cruzeta, holofote, tomate, tomate-splat, trofeu, microfone, carimbo, modo-palavra, modo-pergunta, modo-mestre, modo-desenho, modo-irmas), `/art/brand/logo.webp`, `/art/stage/*`.
 - `m` de `motion/react-m`, nunca `motion.*` (o `LazyMotion` está em modo estrito). Os recursos carregam depois da hidratação, então conteúdo que precisa aparecer logo não pode nascer com `initial={{ opacity: 0 }}`: use CSS.
+- Aba aberta desde antes da publicação pode entrar numa sala com modo ou fase que ela não conhece. `Room` confere os dois antes de montar qualquer tela e pede para atualizar a página.
 - Só `transform` e `opacity` animam. Nada de `backdrop-filter` nem `filter: blur` animado.
 - Verde `sus` só para o impostor, e só quando a tela já pode dizer isso.
 - Nada na tela pode denunciar o papel de quem segura o celular: nem cor, nem tempo, nem som, nem vibração, nem altura do bloco.
 
 ## Ver uma tela sem partida
 `/dev/cena` (só em desenvolvimento) monta qualquer fase com dados inventados:
-`?phase=intro|writing|deal|speaking|drawing|answering|reveal|discussion|voting|runoff|verdict|guess|results|lobby|podium&mode=word|question|master|draw&n=3..12&role=crew|impostor|master|spectator&outcome=caught|stolen|escaped|tied|silent|void&host=0|1&done=0|1&sus=1..3&stress=0|1&call=0|1`
+`?phase=intro|writing|deal|speaking|drawing|answering|reveal|discussion|voting|runoff|verdict|guess|results|lobby|podium&mode=word|question|master|draw|sister&n=3..12&role=crew|impostor|master|spectator&outcome=caught|stolen|escaped|tied|silent|void&host=0|1&done=0|1&sus=1..3&stress=0|1&call=0|1&missed=0|1`
 
-Em `phase=drawing`, `done=1` mostra a vez de outra pessoa e `call=1` já deixa chamar a votação.
+Em `phase=drawing`, `done=1` mostra a vez de outra pessoa e `call=1` já deixa chamar a votação. Em `phase=results`, `outcome=caught&missed=1` mostra a última chance errada. Em Irmãs, `stress=1` põe a palavra e a frase mais longas que um pacote aceita.

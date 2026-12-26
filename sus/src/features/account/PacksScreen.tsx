@@ -8,8 +8,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
+import type { ModeId } from "../../../convex/game/types";
 import { Ledge } from "@/game/CastRow";
 import { errorText } from "@/game/GameProvider";
+import { modeInfo } from "@/game/modes";
+import { plural } from "@/game/phases/finale/people";
 import { cn } from "@/lib/cn";
 import { useIdentity } from "@/lib/identity";
 import { Puppet, resolveCast } from "@/stage";
@@ -17,13 +20,20 @@ import { Button, Confirm, IconButton } from "@/ui";
 import { toast } from "@/ui/toast";
 import { BackLink } from "./BackLink";
 import { savePackDraft, usePackDraft, type PackDraft } from "./packDraft";
-import { formatPack } from "./parsePack";
+import { formatPack, type PackKind } from "./parsePack";
 import { useAccount } from "./useAccount";
 
 const PackEditor = dynamic(() => import("./PackEditor").then((mod) => mod.PackEditor), {
   ssr: false,
   loading: () => <p className="text-lg text-sand">Arrumando a mesa.</p>,
 });
+
+/** How a pack shows up in the chest, wearing the art of the mode it was written for. */
+const SHELF: Record<PackKind, { mode: ModeId; one: string; many: string; sample: (items: Doc<"customPacks">["items"]) => string }> = {
+  word: { mode: "word", one: "palavra", many: "palavras", sample: (items) => items.slice(0, 5).map(({ content }) => content).join(", ") },
+  question: { mode: "question", one: "par", many: "pares", sample: ([first]) => first?.content ?? "" },
+  pair: { mode: "sister", one: "par", many: "pares", sample: (items) => items.slice(0, 3).map(({ content, hint }) => `${content} e ${hint}`).join(", ") },
+};
 
 const BLANK: PackDraft = { packId: null, title: "", kind: "word", text: "" };
 const EXAMPLE: PackDraft = {
@@ -167,11 +177,9 @@ function PackList({ packs, onEdit }: { packs: Doc<"customPacks">[]; onEdit: (dra
       <ul className="mb-10 divide-y-2 divide-dashed divide-backstage-high">
         <AnimatePresence initial={false}>
           {packs.map((pack) => {
-            const isWord = pack.mode === "word";
-            const sample = pack.items
-              .slice(0, isWord ? 5 : 1)
-              .map((item) => item.content)
-              .join(isWord ? ", " : "");
+            const shelf = SHELF[pack.mode] as (typeof SHELF)[PackKind] | undefined;
+            // Written on a newer page than this one.
+            if (!shelf) return null;
             return (
               <m.li
                 key={pack._id}
@@ -181,7 +189,7 @@ function PackList({ packs, onEdit }: { packs: Doc<"customPacks">[]; onEdit: (dra
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
                 <img
-                  src={isWord ? "/art/props/modo-palavra.webp" : "/art/props/modo-pergunta.webp"}
+                  src={modeInfo(shelf.mode).art}
                   alt=""
                   width={80}
                   height={80}
@@ -194,9 +202,9 @@ function PackList({ packs, onEdit }: { packs: Doc<"customPacks">[]; onEdit: (dra
                 >
                   <span className="display line-clamp-2 text-2xl leading-none text-balance group-hover:text-tungsten sm:text-3xl sm:leading-none">{pack.title}</span>
                   <span className="block font-semibold">
-                    {pack.items.length} {isWord ? (pack.items.length === 1 ? "palavra" : "palavras") : pack.items.length === 1 ? "par" : "pares"}
+                    {plural(pack.items.length, shelf.one, shelf.many)}
                   </span>
-                  <span className="block truncate text-base text-sand">{sample}</span>
+                  <span className="block truncate text-base text-sand">{shelf.sample(pack.items)}</span>
                   <span className="sr-only">Editar</span>
                 </button>
                 <IconButton

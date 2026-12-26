@@ -10,28 +10,33 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
 5. **O suspense é de todos.** Vereditos e revelações seguem o relógio do servidor, então a mesa inteira vê junto.
 
 ## Regras
-| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` |
-|---|---|---|---|---|
-| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 |
-| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada |
-| O impostor sabe? | sim | sim | só no veredito | sim |
-| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results |
+| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` |
+|---|---|---|---|---|---|
+| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 |
+| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela |
+| O impostor sabe? | sim | sim | só no veredito | sim | só no veredito |
+| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra |
 
 - **Impostores:** teto por quem pode receber o papel, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor nem conta para o teto.
 - **Mestre:** definido antes do sorteio dos impostores. Até a revelação, cada pessoa vê no debate a pergunta que recebeu, e a plateia não vê nenhuma. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
-- **Fala:** ordem sorteada, `laps` voltas, prazo por turno (0 = sem limite). Pista escrita opcional. Da tripulação o servidor recusa pista que contenha a palavra. Do impostor nunca recusa, porque a recusa entregaria a palavra. Ausente é pulado.
+- **Fala:** ordem sorteada, `laps` voltas, prazo por turno (0 = sem limite). Pista escrita opcional. O servidor recusa pista que contenha a palavra do cartão de quem fala. O impostor da Palavra não tem palavra no cartão, então a pista dele nunca é recusada: a recusa entregaria a palavra. Ausente é pulado.
 - **Desenho:** uma folha só para a mesa. Na ordem sorteada, cada pessoa faz um traço por volta e entrega. Prazo por turno igual ao da fala. A mesa vê o traço nascer (`sketch`), e é o último rascunho que fica se o tempo acabar. Sem rascunho, a vez passa em branco. Ausente é pulado.
   - Voltas: a votação só pode ser chamada depois de `drawLaps` voltas (1 a 5, padrão 2). O desenho segue até alguém chamar, por no máximo mais 3 voltas, e aí o debate começa sozinho. O traço que estava sendo feito quando a votação abre fica na folha.
   - Giz: a folha é um quadrado de 1024 unidades. Cada traço tem até 160 pontos e 2400 unidades de comprimento, para ninguém desenhar tudo sozinho. O formato está em `convex/game/ink.ts`, usado pelo servidor e pela tela.
   - Traço é público na hora: `round.drawing` sai igual para todos em todas as fases do modo. O servidor só recusa traço malformado, nunca pelo que ele parece.
+- **Irmãs:** a mesa sabe que alguém recebeu outra palavra e ninguém sabe se é o seu caso. Até a revelação do veredito, o servidor diz ao impostor que ele é `crew`, e a visão dele tem os mesmos campos que a dos outros. Só a palavra muda. Toda tela antes disso é igual para os dois em texto, tempo e altura.
+  - Pista: vale a palavra do próprio cartão, para todo mundo. O impostor é recusado se disser a dele, como qualquer um, e pode dizer a da mesa sem aviso nenhum. Os apelidos da palavra (`aliases`) não contam aqui, só no palpite: recusar um apelido mostraria de que lado a pessoa está.
+  - Última chance: o impostor descobre no veredito e tenta a palavra da mesa. Repetir a palavra do próprio cartão nunca vale como acerto. A palavra dele aparece para todos no resultado.
+  - Pacote escrito pelas pessoas: o par é recusado quando um palpite serviria para as duas palavras (`areAlike`, em `text.ts`), como em Menino e Menina.
+  - Bots: nunca escrevem pista que contenha uma das duas palavras.
 - **Chamar votação:** em `speaking` e `discussion`, e em `drawing` depois das voltas combinadas. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
 - **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.
 - **Empate:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
-- **Última chance** (Palavra e Desenho): impostor pego tem 25 s para dizer a palavra ou o tema. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
+- **Última chance** (Palavra, Desenho e Irmãs): impostor pego tem 25 s para dizer a palavra ou o tema. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
 - **Pontos:** voto em impostor +1 (sempre); impostor pego, +1 para cada tripulante; impostor não pego +3; roubo da palavra +2 ao impostor e a tripulação perde o +1 coletivo; mestre +1 quando ninguém passa de metade dos votos. O placar é a soma dos pontos por rodada, então recomeçar uma rodada não paga duas vezes.
 - **Rodada anulada (`void`):** todos os impostores saíram, a tripulação acabou ou sobrou menos gente que o mínimo. Quem só perdeu a conexão continua valendo, a não ser que restem menos de 2 votantes conectados. Sem pontos.
 - **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. A revanche começa quando a maioria dos humanos conectados pede. Ela zera o placar, mantém mesa e ajustes e soma vitórias da noite. Quem venceu e saiu continua no pódio.
-- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São três tipos: `word`, `question` e `drawing`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar.
+- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São quatro tipos: `word`, `question`, `drawing` e `pair`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar. `pair` guarda duas palavras irmãs, cada uma com os seus apelidos, e a cada rodada o servidor sorteia qual delas vai para a mesa, para que conhecer o pacote não ajude. O par conta como usado pela primeira palavra, seja qual for o lado sorteado.
 
 ## Prazos (ms)
 intro 3600 · writing 150000 (vencido: par oficial) · deal 40000 · answering 90000 · reveal 2600 + 2400 por resposta · runoff 20000 · verdict 1800 + 700 por voto + 2600 de suspense + 4200 de revelação · guess 25000 · results 45000, ou todos prontos.

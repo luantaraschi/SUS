@@ -5,6 +5,12 @@ export function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** "120 palavras", or pares where that is what the pack holds. */
+export function packSize(count: number, { packUnit, secret }: ModeInfo) {
+  const { one, many } = packUnit ?? secret;
+  return plural(count, one, many);
+}
+
 /** 0 is "no limit". */
 export function formatTime(seconds: number) {
   if (seconds === 0) return "Livre";

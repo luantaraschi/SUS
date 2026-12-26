@@ -10,13 +10,17 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing";
+  content: "word" | "question" | "drawing" | "pair";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, or the paper. */
   evidence: "clues" | "answers" | "drawing";
   /** What the SUS does not know, as the texts call it. */
   secret: { the: string; one: string; many: string; that: string };
+  /** What a pack is counted in, when one item holds more than the secret. */
+  packUnit?: { one: string; many: string };
+  /** The SUS plays without knowing, so the reveal is news to them too. */
+  susIsUnaware?: true;
   /** Announcer lines to swap where the usual recording says "palavra". */
   lines?: Partial<Record<LineId, LineId>>;
   /** Name of the `turnTime` knob, in modes played one person at a time. */
@@ -70,6 +74,7 @@ const BY_ID = {
     settings: ["masterId", "rounds", "impostors", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "answers",
     secret: { the: "a pergunta", one: "pergunta", many: "perguntas", that: "essa" },
+    susIsUnaware: true,
     cardFoot: "Nem o SUS sabe que é o SUS.",
     susFoot: { hinted: "A mesa recebeu outra, bem parecida." },
     revealTeaser: "Alguém respondeu outra pergunta e nem desconfia. Você desconfia?",
@@ -88,10 +93,28 @@ const BY_ID = {
     cardFoot: "Desenhe sem entregar.",
     susFoot: { hinted: "Isso é só uma dica. Risque com convicção.", blind: "Olhe os traços e finja que sabe." },
   },
+  sister: {
+    id: "sister",
+    name: "Irmãs",
+    pitch: "Todo mundo recebe a palavra. O SUS recebe a irmã dela e nem desconfia.",
+    art: "/art/props/modo-irmas.webp",
+    content: "pair",
+    settings: ["rounds", "impostors", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "clues",
+    turnLabel: "Cada fala",
+    secret: { the: "a palavra", one: "palavra", many: "palavras", that: "essa" },
+    packUnit: { one: "par", many: "pares" },
+    susIsUnaware: true,
+    cardFoot: "Alguém recebeu a irmã dela. Vai que é você.",
+    susFoot: { hinted: "A mesa recebeu a irmã desta." },
+  },
 } satisfies Record<ModeId, ModeInfo>;
 
 /** "A palavra", for the start of a sentence. */
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** False when the server is newer than this page and speaks of a mode it never heard of. */
+export const isKnownMode = (id: string) => Object.hasOwn(BY_ID, id);
 
 export const MODES: readonly ModeInfo[] = Object.values(BY_ID);
 
