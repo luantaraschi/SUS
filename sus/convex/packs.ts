@@ -122,8 +122,11 @@ export const savePack = mutation({
           fail(`As duas ${isQuestion ? "perguntas" : "palavras"} do item ${index + 1} precisam ser diferentes.`);
         }
       }
-      if (seen.has(key)) continue;
+      // Either sister may go to the table, so the same two swapped are the same pair.
+      const sister = normalizeText(hint);
+      if (seen.has(key) || (args.mode === "pair" && seen.has(`${sister}/${key}`))) continue;
       seen.add(key);
+      if (args.mode === "pair") seen.add(`${key}/${sister}`);
       items.push({ content, hint });
     }
     if (items.length === 0) fail("O pacote precisa ter pelo menos um item.");

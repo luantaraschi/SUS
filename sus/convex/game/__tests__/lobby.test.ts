@@ -251,6 +251,22 @@ describe("custom packs", () => {
   });
 });
 
+test("a pack of sisters needs both words, and a swapped pair is the same pair", async () => {
+  const game = await Game.open(["Ana"]);
+  const { as } = await signUp(game, "Ana");
+  const save = (...pairs: [string, string][]) =>
+    as.mutation(api.packs.savePack, {
+      title: "Nossas",
+      mode: "pair",
+      items: pairs.map(([content, hint]) => ({ content, hint })),
+    });
+  await expect(save(["Praia", ""])).rejects.toThrow("Falta a palavra irmã no item 1.");
+  await expect(save(["Praia", "praia"])).rejects.toThrow("diferentes");
+  const id = await save(["Praia", "Piscina"], ["Piscina", "praia"], ["Lago", "Praia"]);
+  const pack = await game.t.run((ctx) => ctx.db.get("customPacks", id));
+  expect(pack?.items.map(({ content }) => content)).toEqual(["Praia", "Lago"]);
+});
+
 describe("accounts", () => {
   test("history follows the login, and linking claims guest matches", async () => {
     const game = await Game.open(["Ana", "Bia", "Caio"], { settings: { rounds: 1 } });
