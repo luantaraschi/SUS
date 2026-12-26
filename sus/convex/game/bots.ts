@@ -64,7 +64,8 @@ function guessFor(table: LiveTable): string {
   if (content && Math.random() < RIGHT_GUESS_CHANCE) return content.main.slice(0, LIMITS.guessLength);
   const packs = officialPacks(MODES[table.round.modeId].content);
   const pack = packs.find((entry) => entry.title === content?.category) ?? packs[0]!;
-  const others = pack.items.filter((item) => item.main !== content?.main);
+  // Never the word on their own card either, in the modes where they have one.
+  const others = pack.items.filter((item) => item.main !== content?.main && item.main !== content?.alt);
   return pickOne(others, Math.random).main.slice(0, LIMITS.guessLength);
 }
 

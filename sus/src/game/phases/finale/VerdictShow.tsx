@@ -223,7 +223,7 @@ export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; star
         )}
       />
       <p aria-live="assertive" className="sr-only">
-        {isLit ? `${words.lead} ${words.answer} ${words.comment}` : ""}
+        {isLit ? `${words.lead} ${words.answer} ${words.comment}${mySecret ? ` A sua era outra: ${mySecret.text}` : ""}` : ""}
       </p>
     </div>
   );

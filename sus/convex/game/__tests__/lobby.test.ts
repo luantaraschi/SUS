@@ -261,7 +261,9 @@ test("a pack of sisters needs both words, and a swapped pair is the same pair", 
       items: pairs.map(([content, hint]) => ({ content, hint })),
     });
   await expect(save(["Praia", ""])).rejects.toThrow("Falta a palavra irmã no item 1.");
-  await expect(save(["Praia", "praia"])).rejects.toThrow("diferentes");
+  for (const [word, close] of [["Praia", "praia"], ["Menino", "Menina"], ["Flor", "Flores"], ["Avô", "Avó"]] as const) {
+    await expect(save([word, close])).rejects.toThrow("parecidas demais");
+  }
   const id = await save(["Praia", "Piscina"], ["Piscina", "praia"], ["Lago", "Praia"]);
   const pack = await game.t.run((ctx) => ctx.db.get("customPacks", id));
   expect(pack?.items.map(({ content }) => content)).toEqual(["Praia", "Lago"]);

@@ -1,7 +1,9 @@
 /** Sister words: one card is different, and nobody may learn whose before the reveal. */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
+import { DEFAULT_PAIR_PACKS } from "../../defaultPairPacks.js";
 import type { RoomSettings } from "../types.js";
+import { clueLeaksWord } from "../text.js";
 import { Game } from "./harness.helper.js";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -26,7 +28,7 @@ async function atTheTalk(settings: Partial<RoomSettings> = {}) {
 /** The view of a person with everything that is legitimately theirs taken out. */
 async function shapeOf(game: Game, name: string) {
   const { my, round } = await game.view(name);
-  return { my: { ...my, secret: my!.secret?.kind }, round };
+  return { my: { ...my, secret: my!.secret?.kind, voteTargetId: null }, round };
 }
 
 describe("before the reveal", () => {
@@ -37,6 +39,41 @@ describe("before the reveal", () => {
     expect(await shapeOf(game, "Caio")).toEqual(await shapeOf(game, "Ana"));
     expect(JSON.stringify(await game.view("Caio"))).not.toContain("Praia");
     expect(JSON.stringify(await game.view("Ana"))).not.toContain("Piscina");
+  });
+
+  test("two of them are told nothing until the count is over", async () => {
+    const seven = [...TABLE, "Edu", "Fabi", "Gil"];
+    const game = await Game.open(seven, { modeId: "sister", settings: { rounds: 1, laps: 1, impostors: 2 } });
+    await game.start();
+    const { impostors, crew } = await game.namesByRole();
+    expect(impostors).toHaveLength(2);
+    const { main, alt } = (await game.round()).content!;
+    const look = async () => {
+      const shapes = await Promise.all(seven.map((name) => shapeOf(game, name)));
+      for (const shape of shapes) expect(shape).toEqual(shapes[0]);
+      for (const name of impostors) expect(JSON.stringify(await game.view(name))).not.toContain(`"${main}"`);
+      for (const name of crew) expect(JSON.stringify(await game.view(name))).not.toContain(`"${alt}"`);
+    };
+    await look();
+    await game.waitFor("deal");
+    await look();
+    await game.readyAll(seven);
+    await look();
+    await game.waitFor("discussion");
+    await look();
+    await game.call("Ana");
+    await look();
+    // A tie between one of each, so that the runoff is looked at too.
+    const [odd, plain] = [impostors[0]!, crew[0]!];
+    const others = seven.filter((name) => name !== odd && name !== plain);
+    await game.vote(odd, plain);
+    await game.vote(plain, odd);
+    for (const [index, name] of others.slice(0, 4).entries()) await game.vote(name, index % 2 ? odd : plain);
+    await game.waitFor("runoff");
+    await look();
+    for (const name of seven) await game.vote(name, name === odd ? plain : odd);
+    await game.waitFor("verdict");
+    await look();
   });
 
   test("a clue is held against the card of whoever says it, never against the other", async () => {
@@ -60,14 +97,12 @@ describe("before the reveal", () => {
   test("bots never say either of the words", async () => {
     const game = await Game.open(["Ana"], { modeId: "sister", bots: 5, settings: { rounds: 1, laps: 5, turnTime: 20 } });
     await game.start();
+    // Both are in clues the bots know, and those clues must go.
+    await game.rigContent({ main: "Domingo", alt: "Manhã" });
     await game.waitFor("discussion", 1_800_000);
-    const { content } = await game.round();
-    const { clues } = (await game.view("Ana")).round!;
-    expect(clues.length).toBeGreaterThan(10);
-    for (const { text } of clues) {
-      expect(text).not.toBe(content!.main);
-      expect(text).not.toBe(content!.alt);
-    }
+    const said = (await game.view("Ana")).round!.clues.flatMap(({ text }) => text ?? []);
+    expect(said.length).toBeGreaterThan(10);
+    expect(said.filter((text) => clueLeaksWord(text, "Domingo", []) || clueLeaksWord(text, "Manhã", []))).toEqual([]);
   });
 });
 
@@ -83,6 +118,32 @@ test("caught, the impostor learns it and may still name the word of the table", 
   await game.t.mutation(api.game.match.guess, { ...game.who("Caio"), text: "litoral" });
   await game.waitFor("results");
   expect((await game.view("Ana")).round!.result).toMatchObject({ outcome: "stolen", word: "Praia", hint: "Piscina" });
+});
+
+test("the word on their own card is never a right guess, even when it is one letter away", async () => {
+  const game = await atTheTalk();
+  await game.rigContent({ main: "Menino", alt: "Menina" });
+  await game.call("Ana");
+  for (const name of TABLE) await game.vote(name, name === "Caio" ? "Ana" : "Caio");
+  await game.waitFor("guess");
+  await game.t.mutation(api.game.match.guess, { ...game.who("Caio"), text: "menina" });
+  await game.waitFor("results");
+  expect((await game.view("Ana")).round!.result).toMatchObject({ outcome: "caught", guess: { correct: false } });
+});
+
+test("the other names go with the side they belong to", async () => {
+  const seen = new Set<string>();
+  for (const roll of [0.1, 0.9]) {
+    const game = await Game.open(TABLE, { modeId: "sister" });
+    vi.spyOn(Math, "random").mockReturnValue(roll);
+    await game.start();
+    vi.restoreAllMocks();
+    const { main, aliases } = (await game.round()).content!;
+    const sides = DEFAULT_PAIR_PACKS[0]!.items.flatMap(({ a, b }) => [a, b]);
+    expect(aliases).toEqual(sides.find(({ word }) => word === main)!.aliases ?? []);
+    if (aliases.length > 0) seen.add(main);
+  }
+  expect(seen.size).toBeGreaterThan(0);
 });
 
 test("either sister may be the one the table gets", async () => {

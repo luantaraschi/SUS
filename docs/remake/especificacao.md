@@ -26,7 +26,8 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
   - Traço é público na hora: `round.drawing` sai igual para todos em todas as fases do modo. O servidor só recusa traço malformado, nunca pelo que ele parece.
 - **Irmãs:** a mesa sabe que alguém recebeu outra palavra e ninguém sabe se é o seu caso. Até a revelação do veredito, o servidor diz ao impostor que ele é `crew`, e a visão dele tem os mesmos campos que a dos outros. Só a palavra muda. Toda tela antes disso é igual para os dois em texto, tempo e altura.
   - Pista: vale a palavra do próprio cartão, para todo mundo. O impostor é recusado se disser a dele, como qualquer um, e pode dizer a da mesa sem aviso nenhum. Os apelidos da palavra (`aliases`) não contam aqui, só no palpite: recusar um apelido mostraria de que lado a pessoa está.
-  - Última chance: o impostor descobre no veredito e tenta a palavra da mesa. A palavra dele aparece para todos no resultado.
+  - Última chance: o impostor descobre no veredito e tenta a palavra da mesa. Repetir a palavra do próprio cartão nunca vale como acerto. A palavra dele aparece para todos no resultado.
+  - Pacote escrito pelas pessoas: o par é recusado quando um palpite serviria para as duas palavras (`areAlike`, em `text.ts`), como em Menino e Menina.
   - Bots: nunca escrevem pista que contenha uma das duas palavras.
 - **Chamar votação:** em `speaking` e `discussion`, e em `drawing` depois das voltas combinadas. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
 - **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.

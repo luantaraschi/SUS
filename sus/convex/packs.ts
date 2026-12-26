@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel.js";
 import { auth } from "./auth.js";
 import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
-import { cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
 const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"));
@@ -118,8 +118,12 @@ export const savePack = mutation({
       }
       if (!isWord) {
         if (!hint) fail(`Falta ${isQuestion ? "a pergunta do impostor" : "a palavra irmã"} no item ${index + 1}.`);
-        if (normalizeText(hint) === key) {
-          fail(`As duas ${isQuestion ? "perguntas" : "palavras"} do item ${index + 1} precisam ser diferentes.`);
+        if (isQuestion && normalizeText(hint) === key) {
+          fail(`As duas perguntas do item ${index + 1} precisam ser diferentes.`);
+        }
+        // The last chance forgives a letter or a plural, so these two would be one answer.
+        if (!isQuestion && areAlike(content, hint)) {
+          fail(`As palavras do item ${index + 1} são parecidas demais. Troque uma.`);
         }
       }
       // Either sister may go to the table, so the same two swapped are the same pair.

@@ -79,14 +79,35 @@ describe("parsePack, sister words", () => {
     expect(parsePack(text, "pair").map(({ problem }) => problem)).toEqual([
       "Falta a palavra irmã, na mesma linha.",
       "Faltou a primeira palavra do par.",
-      "As duas palavras são iguais. Troque uma.",
+      "Parecidas demais: um palpite serviria para as duas.",
       `A primeira palavra passou 2 do limite de ${PACK_LIMITS.word} letras.`,
       `A palavra irmã passou 2 do limite de ${PACK_LIMITS.word} letras.`,
     ]);
   });
 
+  it("refuses two that one guess would answer", () => {
+    const text = ["Menino / Menina", "Cantor / Cantora", "Flor / Flores", "Avô / Avó", "🐶 / 🐱"].join("\n");
+    expect(parsePack(text, "pair").every(({ problem }) => problem?.startsWith("Parecidas demais"))).toBe(true);
+  });
+
+  it("goes for the slash first, and says when a line holds more than two", () => {
+    expect(pairs("1 - Praia / Piscina\nPão - na chapa / Misto quente\n007 - Batman\n2 - Lago x Rio", "pair")).toEqual([
+      ["Praia", "Piscina", true],
+      ["Pão - na chapa", "Misto quente", true],
+      ["007", "Batman", true],
+      ["Lago", "Rio", true],
+    ]);
+    const crowd = parsePack("Praia, Piscina, Lago\nPraia / Piscina / Lago", "pair");
+    expect(crowd.every(({ problem }) => problem?.startsWith("Tem mais de duas palavras"))).toBe(true);
+  });
+
   it("counts a swapped pair as the same one, and a shared sister as another", () => {
-    expect(pairs("Praia / Piscina\npiscina / praia\nPraia / Lago\nLago / Piscina", "pair").map(([, , ok]) => ok)).toEqual([true, false, false, true]);
+    expect(parsePack("Praia / Piscina\npiscina / praia\nPraia / Lago\nLago / Piscina", "pair").map(({ problem }) => problem)).toEqual([
+      null,
+      "Par repetido. Já apareceu mais acima.",
+      '"Praia" já abre outro par. Troque a ordem ou a palavra.',
+      null,
+    ]);
   });
 });
 
@@ -119,6 +140,8 @@ describe("formatPack", () => {
       { content: "AC/DC", hint: "Raio X" },
       { content: "Missão: Impossível", hint: "Velozes, furiosos" },
       { content: "Pão - na chapa", hint: "Misto x quente" },
+      { content: "Praia", hint: "Lago / Rio" },
+      { content: "1 - Praia", hint: "Piscina" },
     ];
     const strip = (list: ReturnType<typeof parsePack>) => list.map(({ content, hint }) => ({ content, hint }));
     expect(strip(parsePack(formatPack(words, "word"), "word"))).toEqual(words);

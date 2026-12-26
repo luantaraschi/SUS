@@ -1,5 +1,5 @@
 import { LIMITS, PACK_LIMITS as SAVED } from "../../../convex/game/types";
-import { clueLeaksWord, normalizeText } from "../../../convex/game/text";
+import { areAlike, clueLeaksWord, normalizeText } from "../../../convex/game/text";
 
 export const PACK_KINDS = ["word", "question", "pair"] as const;
 /** A word with a hint, two questions, or two sister words. */
@@ -25,8 +25,10 @@ const STRONG = /\s*[\t|]\s*/;
 const LOOSE = /\s*;\s*|\s+[=/\-\u2013\u2014]\s+/;
 /** "Palavra: dica", but not 10:30. */
 const COLON = /\s*:(?!\d)\s*/;
-/** Sisters are always two, so what usually belongs inside a word may part them. */
-const BETWEEN_SISTERS = [/\s+(?:x|\u00d7|vs\.?)\s+/i, COLON, /\s*,(?!\d)\s*/, /\s*\/\s*/];
+/** From the clearest to what usually belongs inside a word: sisters are always two, so something parts them. */
+const BETWEEN_SISTERS = [STRONG, /\s+\/\s+/, LOOSE, /\s+(?:x|\u00d7|vs\.?)\s+/i, COLON, /\s*,(?!\d)\s*/, /\s*\/\s*/];
+/** "1 - Praia / Piscina", from a list somebody numbered. */
+const NUMBERED = /^\d{1,3}\s+[\-\u2013\u2014]\s+/;
 /** Two questions side by side need no separator: the first "?" is one. */
 const AFTER_QUESTION = /^([^?]*\?+)[\s/;:\-\u2013\u2014]*(\S.*)$/;
 
@@ -39,28 +41,32 @@ function splitAt(text: string, separator: RegExp): [string, string] | null {
   return [text.slice(0, match.index), text.slice(match.index + match[0].length)];
 }
 
-function splitSisters(text: string): [string, string] | null {
-  for (const separator of BETWEEN_SISTERS) {
-    const pair = splitAt(text, separator);
-    if (pair) return pair;
-  }
-  return null;
+const separatorIn = (text: string) => BETWEEN_SISTERS.find((separator) => separator.test(text));
+
+function splitSisters(line: string): PackItem & { isCrowded: boolean } {
+  const bare = STRONG.test(line) ? line : line.replace(NUMBERED, "");
+  const text = separatorIn(bare) ? bare : line;
+  const separator = separatorIn(text);
+  const [content, hint] = (separator && splitAt(text, separator)) ?? [text, ""];
+  return { content: tidy(content), hint: tidy(hint), isCrowded: separator !== undefined && separator.test(tidy(hint)) };
 }
 
-function splitLine(raw: string, kind: PackKind): PackItem {
+/** `isCrowded`: more than two words asked for a place in the pair. */
+function splitLine(raw: string, kind: PackKind): PackItem & { isCrowded?: boolean } {
   const text = raw.replace(BULLET, "");
+  if (kind === "pair") return splitSisters(text);
   const pair =
     splitAt(text, STRONG) ??
     (kind === "question" ? (AFTER_QUESTION.exec(text)?.slice(1) as [string, string] | undefined) : undefined) ??
     splitAt(text, LOOSE) ??
-    (kind === "word" ? splitAt(text, COLON) : kind === "pair" ? splitSisters(text) : null) ??
+    (kind === "word" ? splitAt(text, COLON) : null) ??
     [text, ""];
   return { content: tidy(pair[0]), hint: tidy(pair[1]) };
 }
 
 /** What each half of a line is called when something is wrong with it. */
-const TEXTS: Record<PackKind, { noContent: string; noHint?: string; same?: string; content: string; hint: string }> = {
-  word: { noContent: "Faltou a palavra antes da dica.", content: "A palavra", hint: "A dica" },
+const TEXTS: Record<PackKind, { noContent: string; noHint?: string; same: string; content: string; hint: string }> = {
+  word: { noContent: "Faltou a palavra antes da dica.", same: "A dica entrega a palavra.", content: "A palavra", hint: "A dica" },
   question: {
     noContent: "Faltou a pergunta da mesa.",
     noHint: "Falta a pergunta do impostor, na mesma linha.",
@@ -71,7 +77,7 @@ const TEXTS: Record<PackKind, { noContent: string; noHint?: string; same?: strin
   pair: {
     noContent: "Faltou a primeira palavra do par.",
     noHint: "Falta a palavra irmã, na mesma linha.",
-    same: "As duas palavras são iguais. Troque uma.",
+    same: "Parecidas demais: um palpite serviria para as duas.",
     content: "A primeira palavra",
     hint: "A palavra irmã",
   },
@@ -82,21 +88,29 @@ const MAX: Record<PackKind, { content: number; hint: number }> = {
   pair: { content: PACK_LIMITS.word, hint: PACK_LIMITS.word },
 };
 
-function problemOf({ content, hint }: PackItem, kind: PackKind, seen: Set<string>, taken: number): string | null {
+/** Two that the table could not tell apart are of no use as two. */
+const IS_SAME: Record<PackKind, (content: string, hint: string) => boolean> = {
+  word: (content, hint) => hint !== "" && clueLeaksWord(hint, content, []),
+  question: (content, hint) => normalizeText(content) === normalizeText(hint),
+  pair: areAlike,
+};
+
+function problemOf({ content, hint, isCrowded }: ReturnType<typeof splitLine>, kind: PackKind, seen: Set<string>, taken: number): string | null {
   const texts = TEXTS[kind];
   const over = (text: string, limit: number, what: string) =>
     lengthOf(text) > limit ? `${what} passou ${lengthOf(text) - limit} do limite de ${limit} letras.` : null;
 
   if (!content) return texts.noContent;
   if (texts.noHint && !hint) return texts.noHint;
-  const key = normalizeText(content);
-  const other = normalizeText(hint);
-  if (texts.same && key === other) return texts.same;
+  if (isCrowded) return "Tem mais de duas palavras aqui. Deixe só um par por linha.";
+  if (IS_SAME[kind](content, hint)) return texts.same;
   const long = over(content, MAX[kind].content, texts.content) ?? over(hint, MAX[kind].hint, texts.hint);
   if (long) return long;
+  const key = normalizeText(content);
+  const other = normalizeText(hint);
   // Either sister may go to the table, so the same two swapped are the same pair.
-  if (seen.has(key) || (kind === "pair" && seen.has(`${other}/${key}`))) return "Repetida. Já apareceu mais acima.";
-  if (kind === "word" && hint && clueLeaksWord(hint, content, [])) return "A dica entrega a palavra.";
+  if (kind === "pair" && (seen.has(`${other}/${key}`) || seen.has(`${key}/${other}`))) return "Par repetido. Já apareceu mais acima.";
+  if (seen.has(key)) return kind === "pair" ? `"${content}" já abre outro par. Troque a ordem ou a palavra.` : "Repetida. Já apareceu mais acima.";
   if (taken >= PACK_LIMITS.items) return `O pacote já tem ${PACK_LIMITS.items}, que é o máximo.`;
   seen.add(key);
   if (kind === "pair") seen.add(`${key}/${other}`);
@@ -113,7 +127,7 @@ export function parsePack(text: string, kind: PackKind): PackLine[] {
     if (!item.content && !item.hint) return;
     const problem = problemOf(item, kind, seen, taken);
     if (!problem) taken += 1;
-    lines.push({ ...item, line: index + 1, problem });
+    lines.push({ content: item.content, hint: item.hint, line: index + 1, problem });
   });
   return lines;
 }
@@ -127,7 +141,7 @@ export function formatPack(items: readonly PackItem[], kind: PackKind): string {
     .map(({ content, hint }) => {
       const friendly = hint ? `${content}${FRIENDLY[kind]}${hint}` : content;
       const read = splitLine(friendly, kind);
-      return read.content === content && read.hint === hint ? friendly : `${content} | ${hint}`;
+      return read.content === content && read.hint === hint && !read.isCrowded ? friendly : `${content} | ${hint}`;
     })
     .join("\n");
 }
