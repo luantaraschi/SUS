@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server.js";
 
-const BACKEND_VERSION = "2026.03.16-recovery.1";
-const SCHEMA_VERSION = 2;
-const MIN_FRONTEND_VERSION = "2026.03.16-recovery.1";
+const BACKEND_VERSION = "2026.12.26-remake.1";
+const SCHEMA_VERSION = 3;
+const MIN_FRONTEND_VERSION = "2026.12.26-remake.1";
 
 export const getCompatibility = query({
   args: {

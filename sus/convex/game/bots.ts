@@ -1,0 +1,105 @@
+import { v } from "convex/values";
+import type { Doc } from "../_generated/dataModel.js";
+import { internalMutation } from "../_generated/server.js";
+import { pickOne } from "./core.js";
+import { officialPacks } from "./content.js";
+import { currentSpeaker, loadTable, maybeAdvance, type LiveTable } from "./machine.js";
+import { seatOf } from "./modes/shared.js";
+import { castVote, sendAnswer, speak, tryGuess } from "./moves.js";
+import { clueLeaksWord } from "./text.js";
+import { LIMITS } from "./types.js";
+
+// Vague on purpose: they fit any word, so crew and impostor bots share them.
+const CLUES = [
+  "Todo mundo conhece", "Lembra a infância", "Já vi de perto", "Tem na minha rua",
+  "Minha avó ia gostar", "Combina com domingo", "Dá uma saudade", "Eu teria dois",
+  "Nem todo mundo gosta", "Vi ontem mesmo", "Fica melhor em grupo", "Já me deu trabalho",
+  "Cabe numa conversa", "É mais caro do que parece", "Tem cheiro próprio", "Rende boa história",
+  "Prefiro de manhã", "Não levaria na mala", "Já sonhei com isso", "Dá para reconhecer longe",
+  "Meu primo é viciado", "Depende do dia", "Clássico, né?", "Tem gente que coleciona",
+];
+
+const ANSWERS = [
+  "Depende muito do dia", "A primeira que vier à cabeça", "Aquela de sempre, sem erro",
+  "Vou de coxinha", "Uma viagem para a praia", "Minha mãe sabe responder melhor",
+  "Prefiro não me comprometer", "Domingo à tarde, sem dúvida", "Meu cachorro",
+  "Algo bem brasileiro", "Um cafezinho resolve", "O que estiver mais perto",
+  "Já mudei de ideia três vezes", "Nada que custe caro", "Pagode no quintal",
+  "Aquela que todo mundo finge que não gosta", "Pão de queijo quentinho",
+  "Minha cama às dez da noite", "O grupo da família", "Uma boa soneca",
+  "Tudo, menos segunda-feira", "O vizinho do 302", "Chuva na janela",
+  "Um clássico dos anos 90",
+];
+
+const HINT_CLUE_CHANCE = 0.25;
+const SILENT_CHANCE = 0.15;
+const RIGHT_GUESS_CHANCE = 0.3;
+
+function fresh(options: string[], used: Doc<"submissions">[], kind: "clue" | "answer"): string {
+  const taken = new Set(used.filter((entry) => entry.kind === kind).map((entry) => entry.text));
+  const left = options.filter((option) => !taken.has(option));
+  return pickOne(left.length > 0 ? left : options, Math.random);
+}
+
+function clueFor(table: LiveTable): string | null {
+  if (Math.random() < SILENT_CHANCE) return null;
+  const { content } = table.round;
+  // Only when the impostor was given it too, and with the same odds for every
+  // role: the hint must neither reach whoever was denied it nor clear a bot.
+  if (table.settings.hintLevel === "hint" && content?.alt && Math.random() < HINT_CLUE_CHANCE) {
+    const hint = content.alt.slice(0, LIMITS.clueLength);
+    const isSaid = table.submissions.some((entry) => entry.kind === "clue" && entry.text === hint);
+    if (!isSaid && !clueLeaksWord(hint, content.main, content.aliases)) return hint;
+  }
+  const safe = content
+    ? CLUES.filter((clue) => !clueLeaksWord(clue, content.main, content.aliases))
+    : CLUES;
+  return fresh(safe, table.submissions, "clue");
+}
+
+function guessFor(table: LiveTable): string {
+  const { content } = table.round;
+  if (content && Math.random() < RIGHT_GUESS_CHANCE) return content.main.slice(0, LIMITS.guessLength);
+  const pack =
+    officialPacks("word").find((entry) => entry.title === content?.category) ??
+    officialPacks("word")[0]!;
+  const others = pack.items.filter((item) => item.main !== content?.main);
+  return pickOne(others, Math.random).main.slice(0, LIMITS.guessLength);
+}
+
+export const act = internalMutation({
+  args: {
+    roundId: v.id("gameRounds"),
+    playerId: v.id("gamePlayers"),
+    phaseSeq: v.number(),
+    step: v.union(v.number(), v.null()),
+    act: v.union(v.literal("clue"), v.literal("answer"), v.literal("vote"), v.literal("guess")),
+  },
+  handler: async (ctx, args): Promise<null> => {
+    const round = await ctx.db.get("gameRounds", args.roundId);
+    if (!round || round.phaseSeq !== args.phaseSeq) return null;
+    if (args.step !== null && round.step !== args.step) return null;
+    const room = await ctx.db.get("gameRooms", round.roomId);
+    if (!room || room.currentRoundId !== round._id) return null;
+    const table = await loadTable(ctx, room);
+    const seat = table && seatOf(table, args.playerId);
+    if (!table || !seat || !seat.isBot || seat.isOut) return null;
+
+    if (args.act === "clue") {
+      if (currentSpeaker(table) !== seat.playerId) return null;
+      await speak(ctx, table, seat.playerId, clueFor(table));
+    } else if (args.act === "answer") {
+      await sendAnswer(ctx, table, seat.playerId, fresh(ANSWERS, table.submissions, "answer"));
+    } else if (args.act === "guess") {
+      await tryGuess(ctx, table, seat.playerId, guessFor(table));
+    } else {
+      const options = round.candidateIds.filter(
+        (id) => id !== seat.playerId && !seatOf(table, id)?.isOut
+      );
+      if (options.length === 0) return null;
+      await castVote(ctx, table, seat.playerId, pickOne(options, Math.random));
+    }
+    await maybeAdvance(ctx, room._id);
+    return null;
+  },
+});

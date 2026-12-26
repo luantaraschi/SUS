@@ -1,0 +1,82 @@
+import type { Doc } from "../../_generated/dataModel.js";
+import type { Points, Random, ScoreInput } from "../core.js";
+import type {
+  GateView,
+  ModeId,
+  PhaseId,
+  PlayerId,
+  ResultView,
+  RoleId,
+  RoomSettings,
+} from "../types.js";
+
+export type Seat = {
+  playerId: PlayerId;
+  role: RoleId;
+  secret: Doc<"roundSeats">["secret"];
+  /** Left for good this round. */
+  isOut: boolean;
+  isBot: boolean;
+  isOnline: boolean;
+};
+
+/** Everything the pure rules may look at, loaded once per step. */
+export type Table = {
+  settings: RoomSettings;
+  round: Doc<"gameRounds">;
+  seats: Seat[];
+  submissions: Doc<"submissions">[];
+};
+
+export type RoundPatch = Partial<
+  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result">
+>;
+
+export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
+export type BotAct = "clue" | "answer" | "vote" | "guess";
+
+export type PhaseSpec = {
+  /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
+  duration: (table: Table) => number | null;
+  gate: GateView["kind"];
+  /** Who the phase waits for. Frozen on entry. */
+  eligible: (table: Table) => PlayerId[];
+  next: (table: Table) => PhaseId | "end";
+  enter?: (table: Table, now: number, random: Random) => RoundPatch;
+  /** Replaces the default "everyone still here is done". */
+  isComplete?: (table: Table) => boolean;
+  /** A complete gate shortens the clock to this instead of moving on at once. */
+  graceMs?: number;
+  /** Players act one at a time, following `round.speaking`. */
+  turns?: boolean;
+  /** Where a majority asking for the ballot goes. */
+  callVoteTo?: PhaseId;
+  /** The outcome is settled: people leaving no longer voids the round. */
+  decided?: boolean;
+  /**
+   * Milliseconds into the phase when what was decided may be told. Until then
+   * the view keeps it, so no browser knows before the table does.
+   */
+  revealAt?: (table: Table) => number;
+  /** Same delay for every role, so a bot's timing says nothing. */
+  bots?: { act: BotAct; delay: (table: Table) => [min: number, max: number] };
+};
+
+export type ModeDefinition = {
+  id: ModeId;
+  content: "word" | "question";
+  minPlayers: number;
+  hasMaster: boolean;
+  firstPhase: PhaseId;
+  /** Entering this phase draws the content (if nobody wrote it) and hands out secrets. */
+  dealAt: PhaseId;
+  phases: Partial<Record<PhaseId, PhaseSpec>>;
+  secretFor: (role: RoleId, content: RoundContent, settings: RoomSettings) => Seat["secret"];
+  /** The impostor plays as crew, and finds out with everybody else at the reveal. */
+  impostorIsUnaware: boolean;
+  isQuestionPublic: (phase: PhaseId) => boolean;
+  unveil: (
+    content: RoundContent
+  ) => Pick<ResultView, "word" | "hint" | "questionMain" | "questionImpostor">;
+  score: (input: ScoreInput<PlayerId>) => Points<PlayerId>[];
+};

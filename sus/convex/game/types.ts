@@ -39,6 +39,7 @@ export const LIMITS = {
   minRounds: 1,
   maxRounds: 10,
   maxImpostors: 3,
+  maxLaps: 3,
   nameLength: 16,
   answerLength: 140,
   questionLength: 160,
@@ -47,6 +48,15 @@ export const LIMITS = {
   chatLength: 100,
   noteLength: 60,
   codeLength: 4,
+} as const;
+
+/** For packs people write themselves. */
+export const PACK_LIMITS = {
+  items: 200,
+  packsPerUser: 40,
+  titleLength: 40,
+  wordLength: 40,
+  hintLength: 60,
 } as const;
 
 /** 0 means "no limit" and is only valid for turnTime. All values in seconds. */
@@ -129,6 +139,11 @@ export type SpeakingView = {
 };
 
 export type VerdictView = {
+  /**
+   * False until `timeline.revealAt` on the server clock, then the view updates.
+   * While false, `accusedIsImpostor` is always false and says nothing.
+   */
+  isRevealed?: boolean;
   /** Shuffled by the server, decisive votes last. Reveal them in this order. */
   ballots: Ballot[];
   /** null when nobody was accused (tie or silence). */
@@ -163,6 +178,10 @@ export type GateView = {
   kind: "ready" | "answer" | "vote" | "none";
   /** Players the phase is waiting for, frozen when it started. */
   eligibleIds: PlayerId[];
+  /**
+   * When somebody leaves during a ballot, whoever voted for them has to vote
+   * again. Only that voter is told, by missing from their own `doneIds`.
+   */
   doneIds: PlayerId[];
 };
 
@@ -185,7 +204,11 @@ export type RoundView = {
   speaking: SpeakingView | null;
   /** Present from "reveal" on (question modes). */
   answers: Answer[];
-  /** The real question, public from "discussion" on. */
+  /**
+   * The real question, public from "discussion" on. In master mode, until the
+   * verdict is revealed, everybody reads the question they were given (the
+   * audience reads none): comparing the two would tell the impostor who they are.
+   */
   questionMain: string | null;
   /** Asking to open the ballot early, during speaking and discussion. */
   callVote: { byIds: PlayerId[]; needed: number } | null;
@@ -201,7 +224,7 @@ export type RoundView = {
 export type MyRoundView = {
   /**
    * What the player is allowed to know about themself. In master mode an
-   * impostor sees "crew" until the verdict.
+   * impostor sees "crew" until the verdict is revealed.
    */
   role: RoleId | "spectator";
   /** The word, the hint (impostor with hints on) or the question. */
@@ -222,7 +245,10 @@ export type Award = {
 
 export type MatchSummary = {
   matchNumber: number;
-  /** Ties share a place: 1, 1, 3. */
+  /**
+   * Ties share a place: 1, 1, 3. Fixed when the match ends: whoever leaves
+   * afterwards stays here and moves to `GameView.departed`.
+   */
   ranking: { playerId: PlayerId; place: number; score: number }[];
   awards: Award[];
   rematchIds: PlayerId[];
@@ -252,10 +278,39 @@ export type RoomView = {
 
 export type GameView = {
   room: RoomView;
-  /** null when this session is not in the room. */
+  /** null when this session is not in the room; `round` and `match` are null too. */
   me: PublicPlayer | null;
   players: PublicPlayer[];
   round: RoundView | null;
   my: MyRoundView | null;
   match: MatchSummary | null;
+  /**
+   * People who left but are still named by the clues, votes or verdict of this
+   * round, or by the podium. Never in `players`.
+   */
+  departed?: PublicPlayer[];
+};
+
+/** `game/api:peek` */
+export type RoomPeek = {
+  code: string;
+  status: RoomStatus;
+  hostName: string | null;
+  modeId: ModeId;
+  playerCount: number;
+  maxPlayers: number;
+  joinable: boolean;
+  /** Portuguese, shown as is. Also set when joining means watching. */
+  reason: string | null;
+};
+
+/** One row of `game/social:recent`, oldest first. `game/social:typing` is `PlayerId[]`. */
+export type StageEvent = {
+  id: string;
+  playerId: PlayerId;
+  kind: "text" | "emoji" | "throw";
+  text: string;
+  /** Always set for "throw". */
+  targetId: PlayerId | null;
+  sentAt: number;
 };

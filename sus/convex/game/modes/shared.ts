@@ -1,0 +1,264 @@
+/** Phase building blocks. A mode is a selection of these plus its own rules. */
+import type { Id } from "../../_generated/dataModel.js";
+import { orderBallots, shuffle, tallyVotes, type Points, type ScoreInput } from "../core.js";
+import { matchesSecret } from "../text.js";
+import type { PhaseId, PlayerId, RoundOutcome } from "../types.js";
+import type { ModeDefinition, PhaseSpec, Seat, Table } from "./definition.js";
+
+const SECOND = 1000;
+
+export const isAbsent = (seat: Seat) => seat.isOut || !seat.isOnline;
+export const isVoter = (seat: Seat) => seat.role !== "master";
+
+const none = () => [];
+const ids = (seats: Seat[]) => seats.map((seat) => seat.playerId);
+const seated = (table: Table) => table.seats.filter((seat) => !seat.isOut);
+const voters = (table: Table) => seated(table).filter(isVoter);
+
+export function impostorIds(table: Table): PlayerId[] {
+  return ids(table.seats.filter((seat) => seat.role === "impostor"));
+}
+
+export function seatOf(table: Table, playerId: PlayerId | null): Seat | null {
+  return table.seats.find((seat) => seat.playerId === playerId) ?? null;
+}
+
+/** Votes of one ballot by whoever is still here, wherever they went. */
+function votesCast(table: Table, phase: PhaseId) {
+  const present = new Set(ids(seated(table)));
+  return table.submissions.flatMap((entry) =>
+    entry.kind === "vote" && entry.phase === phase && entry.targetId && present.has(entry.playerId)
+      ? [{ voterId: entry.playerId, targetId: entry.targetId }]
+      : []
+  );
+}
+
+/** The votes that can still accuse somebody: whoever left is out of reach. */
+export function ballotsOf(table: Table, phase: PhaseId) {
+  return votesCast(table, phase).filter((vote) => !seatOf(table, vote.targetId)?.isOut);
+}
+
+export function guessOf(table: Table): string | null {
+  return table.submissions.find((entry) => entry.kind === "guess")?.text ?? null;
+}
+
+// --------------------------------------------------------------------- phases
+
+export const intro = (next: PhaseId): PhaseSpec => ({
+  duration: () => 3600,
+  gate: "none",
+  eligible: none,
+  next: () => next,
+});
+
+export const deal = (next: PhaseId): PhaseSpec => ({
+  duration: () => 40 * SECOND,
+  gate: "ready",
+  eligible: (table) => ids(voters(table).filter((seat) => !seat.isBot)),
+  next: () => next,
+});
+
+export const writing = (next: PhaseId): PhaseSpec => ({
+  duration: () => 150 * SECOND,
+  gate: "none",
+  eligible: (table) => (table.round.masterId ? [table.round.masterId] : []),
+  isComplete: (table) => {
+    const master = seatOf(table, table.round.masterId);
+    return table.round.content !== null || !master || isAbsent(master);
+  },
+  next: () => next,
+});
+
+export const speaking = (): PhaseSpec => ({
+  duration: ({ settings }) => (settings.turnTime > 0 ? settings.turnTime * SECOND : null),
+  gate: "none",
+  eligible: none,
+  turns: true,
+  callVoteTo: "voting",
+  enter: (table, now, random) => ({
+    speaking: {
+      order: shuffle(ids(voters(table)), random),
+      index: 0,
+      lap: 1,
+      laps: table.settings.laps,
+      turnStartedAt: now,
+      turnEndsAt: null,
+    },
+  }),
+  bots: { act: "clue", delay: () => [3 * SECOND, 9 * SECOND] },
+  next: () => "discussion",
+});
+
+export const answering = (): PhaseSpec => ({
+  duration: () => 90 * SECOND,
+  gate: "answer",
+  eligible: (table) => ids(voters(table)),
+  bots: { act: "answer", delay: () => [8 * SECOND, 32 * SECOND] },
+  next: () => "reveal",
+});
+
+export const reveal = (): PhaseSpec => ({
+  duration: (table) => 2600 + 2400 * voters(table).length,
+  gate: "none",
+  eligible: none,
+  next: () => "discussion",
+});
+
+export const discussion = (): PhaseSpec => ({
+  duration: ({ settings }) => settings.discussionTime * SECOND,
+  gate: "none",
+  eligible: none,
+  callVoteTo: "voting",
+  next: () => "voting",
+});
+
+const GRACE_MS = 3 * SECOND;
+
+export const voting = (): PhaseSpec => ({
+  duration: ({ settings }) => settings.votingTime * SECOND,
+  gate: "vote",
+  eligible: (table) => ids(voters(table)),
+  graceMs: GRACE_MS,
+  enter: (table) => ({ candidateIds: ids(voters(table)) }),
+  bots: {
+    act: "vote",
+    delay: ({ settings }) => [3 * SECOND, Math.round(settings.votingTime * SECOND * 0.6)],
+  },
+  next: (table) =>
+    tallyVotes(ballotsOf(table, "voting")).leaders.length > 1 ? "runoff" : "verdict",
+});
+
+export const runoff = (): PhaseSpec => ({
+  duration: () => 20 * SECOND,
+  gate: "vote",
+  eligible: (table) => ids(voters(table)),
+  graceMs: GRACE_MS,
+  enter: (table) => {
+    const { leaders } = tallyVotes(ballotsOf(table, "voting"));
+    // In seat order: the order of the tally tells who the first voter chose.
+    return { candidateIds: ids(voters(table)).filter((id) => leaders.includes(id)) };
+  },
+  bots: { act: "vote", delay: () => [3 * SECOND, 13 * SECOND] },
+  next: () => "verdict",
+});
+
+const BALLOT_EVERY = 700;
+const FIRST_BALLOT_AT = 1800;
+const SUSPENSE = 2600;
+const REVELATION = 4200;
+
+export const verdict = (next: (table: Table) => PhaseId): PhaseSpec => ({
+  duration: (table) => (table.round.verdict?.timeline.revealAt ?? 0) + REVELATION,
+  gate: "none",
+  eligible: none,
+  decided: true,
+  revealAt: (table) => table.round.verdict?.timeline.revealAt ?? 0,
+  enter: (table, _now, random) => {
+    // `table` still carries the phase being left: the last ballot is the one read.
+    const ballots = ballotsOf(table, table.round.phase === "runoff" ? "runoff" : "voting");
+    const { leaders } = tallyVotes(ballots);
+    const accusedId = leaders.length === 1 ? leaders[0]! : null;
+    const suspenseAt = FIRST_BALLOT_AT + BALLOT_EVERY * ballots.length;
+    return {
+      verdict: {
+        ballots: orderBallots(ballots, random),
+        accusedId,
+        accusedIsImpostor: seatOf(table, accusedId)?.role === "impostor",
+        timeline: {
+          firstBallotAt: FIRST_BALLOT_AT,
+          ballotEvery: BALLOT_EVERY,
+          suspenseAt,
+          revealAt: suspenseAt + SUSPENSE,
+        },
+      },
+    };
+  },
+  next,
+});
+
+export const guess = (): PhaseSpec => ({
+  duration: () => 25 * SECOND,
+  gate: "none",
+  decided: true,
+  eligible: (table) => (table.round.verdict?.accusedId ? [table.round.verdict.accusedId] : []),
+  isComplete: (table) => {
+    const guesser = seatOf(table, table.round.verdict?.accusedId ?? null);
+    return guessOf(table) !== null || !guesser || isAbsent(guesser);
+  },
+  enter: () => ({ guessDraft: "" }),
+  bots: { act: "guess", delay: () => [7 * SECOND, 15 * SECOND] },
+  next: () => "results",
+});
+
+function outcomeOf(table: Table, guessedRight: boolean): RoundOutcome {
+  const { verdict: read, voided } = table.round;
+  if (voided || !read) return "void";
+  if (read.accusedId) {
+    if (!read.accusedIsImpostor) return "escaped";
+    return guessedRight ? "stolen" : "caught";
+  }
+  // Silence is about the whole round: a tied first ballot was not silent, even
+  // if the people it tied are gone.
+  return votesCast(table, "voting").length === 0 ? "silent" : "tied";
+}
+
+export const results = (
+  score: (input: ScoreInput<Id<"gamePlayers">>) => Points<Id<"gamePlayers">>[]
+): PhaseSpec => ({
+  duration: () => 45 * SECOND,
+  gate: "ready",
+  decided: true,
+  eligible: (table) => ids(seated(table).filter((seat) => !seat.isBot)),
+  enter: (table) => {
+    const text = guessOf(table);
+    const { content, verdict: read } = table.round;
+    const guessed =
+      text !== null && content
+        ? { text, correct: matchesSecret(text, content.main, content.aliases) }
+        : null;
+    const outcome = outcomeOf(table, guessed?.correct ?? false);
+    const isHere = (playerId: PlayerId) => !seatOf(table, playerId)?.isOut;
+    const points = score({
+      outcome,
+      impostorIds: impostorIds(table),
+      crewIds: ids(table.seats.filter((seat) => seat.role === "crew")),
+      masterId: table.round.masterId,
+      accusedId: read?.accusedId ?? null,
+      ballots: read?.ballots ?? [],
+      // A right vote pays even if the impostor stormed off after it was read.
+      allVotes: [...votesCast(table, "voting"), ...votesCast(table, "runoff")],
+    });
+    return {
+      result: {
+        outcome,
+        impostorIds: impostorIds(table),
+        accusedId: read?.accusedId ?? null,
+        ballots: read?.ballots ?? [],
+        guess: guessed,
+        points: points.filter((entry) => isHere(entry.playerId)),
+      },
+    };
+  },
+  next: () => "end",
+});
+
+// -------------------------------------------------------- shared by questions
+
+export const questionRules: Pick<
+  ModeDefinition,
+  "content" | "secretFor" | "isQuestionPublic" | "unveil"
+> = {
+  content: "question",
+  secretFor: (role, content) => {
+    if (role === "impostor") return { kind: "question", text: content.alt ?? content.main };
+    return { kind: "question", text: content.main };
+  },
+  isQuestionPublic: (phase) =>
+    ["discussion", "voting", "runoff", "verdict", "results"].includes(phase),
+  unveil: (content) => ({
+    word: null,
+    hint: null,
+    questionMain: content.main,
+    questionImpostor: content.alt,
+  }),
+};

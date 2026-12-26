@@ -1,65 +1,66 @@
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server.js";
+import type { Doc, Id } from "./_generated/dataModel.js";
 import { auth } from "./auth.js";
-import { getDefaultPackCatalog } from "./content.js";
+import { officialPacks, type ContentKind } from "./game/content.js";
+import { fail } from "./game/errors.js";
+import { cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-async function buildDefaultPackOptions(
-  _ctx: QueryCtx,
-  mode: "word" | "question"
-) {
-  const catalog = getDefaultPackCatalog(mode);
+const contentKindValidator = v.union(v.literal("word"), v.literal("question"));
 
-  return catalog.map((pack) => ({
+export type PackOption = {
+  key: string;
+  title: string;
+  icon: string;
+  source: "default" | "custom";
+  count: number;
+  /** Ready for `game/lobby:setPack`. */
+  ref: PackRef;
+};
+
+function defaultOptions(kind: ContentKind): PackOption[] {
+  return officialPacks(kind).map((pack) => ({
     key: pack.key,
     title: pack.title,
     icon: pack.icon,
-    source: "default" as const,
+    source: "default",
     count: pack.items.length,
+    ref: { source: "official", key: pack.key },
   }));
 }
 
+async function packsOf(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"customPacks">[]> {
+  return await ctx.db
+    .query("customPacks")
+    .withIndex("by_author", (q) => q.eq("authorId", userId))
+    .order("desc")
+    .take(PACK_LIMITS.packsPerUser);
+}
+
 export const getMyPacks = query({
-  args: { mode: v.optional(v.union(v.literal("word"), v.literal("question"))) },
+  args: { mode: v.optional(contentKindValidator) },
   handler: async (ctx, args) => {
     const userId = await auth.getUserId(ctx);
     if (!userId) return [];
-
-    const packsQuery = ctx.db
-      .query("customPacks")
-      .withIndex("by_author", (q) => q.eq("authorId", userId));
-
-    const packs = await packsQuery.order("desc").collect();
-
-    if (args.mode) {
-      return packs.filter((pack) => pack.mode === args.mode);
-    }
-    return packs;
+    const packs = await packsOf(ctx, userId);
+    return args.mode ? packs.filter((pack) => pack.mode === args.mode) : packs;
   },
 });
 
 export const getDefaultPacks = query({
-  args: { mode: v.union(v.literal("word"), v.literal("question")) },
-  handler: async (ctx, args) => buildDefaultPackOptions(ctx, args.mode),
+  args: { mode: contentKindValidator },
+  handler: async (_ctx, args) => defaultOptions(args.mode),
 });
 
 export const getMergedPackOptions = query({
-  args: { mode: v.union(v.literal("word"), v.literal("question")) },
-  handler: async (ctx, args) => {
-    const defaultPacks = await buildDefaultPackOptions(ctx, args.mode);
+  args: { mode: contentKindValidator },
+  handler: async (ctx, args): Promise<PackOption[]> => {
     const userId = await auth.getUserId(ctx);
-    if (!userId) {
-      return defaultPacks;
-    }
-
-    const customPacks = await ctx.db
-      .query("customPacks")
-      .withIndex("by_author", (q) => q.eq("authorId", userId))
-      .order("desc")
-      .collect();
-
+    const custom = userId ? await packsOf(ctx, userId) : [];
     return [
-      ...defaultPacks,
-      ...customPacks
+      ...defaultOptions(args.mode),
+      ...custom
         .filter((pack) => pack.mode === args.mode)
         .map((pack) => ({
           key: pack._id,
@@ -67,6 +68,7 @@ export const getMergedPackOptions = query({
           icon: "folder",
           source: "custom" as const,
           count: pack.items.length,
+          ref: { source: "custom" as const, id: pack._id },
         })),
     ];
   },
@@ -75,47 +77,66 @@ export const getMergedPackOptions = query({
 export const createPack = mutation({
   args: {
     title: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question")),
-    items: v.array(
-      v.object({
-        content: v.string(),
-        hint: v.string(),
-      })
-    ),
+    mode: contentKindValidator,
+    items: v.array(v.object({ content: v.string(), hint: v.string() })),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<Id<"customPacks">> => {
     const userId = await auth.getUserId(ctx);
-    if (!userId) throw new Error("Apenas usuarios logados podem criar packs.");
-
-    if (args.items.length === 0) {
-      throw new Error("O pack precisa ter pelo menos um item.");
+    if (!userId) fail("Entre na sua conta para criar pacotes.");
+    const title = cleanText(args.title, PACK_LIMITS.titleLength);
+    if (!title) fail("Dê um nome ao pacote.");
+    if (args.items.length > PACK_LIMITS.items) {
+      fail(`Um pacote pode ter no máximo ${PACK_LIMITS.items} itens.`);
+    }
+    if ((await packsOf(ctx, userId)).length >= PACK_LIMITS.packsPerUser) {
+      fail(`Você já tem ${PACK_LIMITS.packsPerUser} pacotes. Apague um para criar outro.`);
     }
 
-    const packId = await ctx.db.insert("customPacks", {
+    const isWord = args.mode === "word";
+    const seen = new Set<string>();
+    const items: { content: string; hint: string }[] = [];
+    for (const [index, item] of args.items.entries()) {
+      const content = cleanText(
+        item.content,
+        isWord ? PACK_LIMITS.wordLength : LIMITS.questionLength
+      );
+      const hint = cleanText(item.hint, isWord ? PACK_LIMITS.hintLength : LIMITS.questionLength);
+      if (!content && !hint) continue;
+      if (!content) fail(`Falta ${isWord ? "a palavra" : "a pergunta"} no item ${index + 1}.`);
+      const key = normalizeText(content);
+      if (isWord && clueLeaksWord(hint, content, [])) {
+        fail(`A dica do item ${index + 1} entrega a palavra. Escreva outra.`);
+      }
+      if (!isWord) {
+        if (!hint) fail(`Falta a pergunta do impostor no item ${index + 1}.`);
+        if (normalizeText(hint) === key) {
+          fail(`As duas perguntas do item ${index + 1} precisam ser diferentes.`);
+        }
+      }
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push({ content, hint });
+    }
+    if (items.length === 0) fail("O pacote precisa ter pelo menos um item.");
+
+    return await ctx.db.insert("customPacks", {
       authorId: userId,
-      title: args.title,
+      title,
       mode: args.mode,
-      items: args.items,
+      items,
       createdAt: Date.now(),
     });
-
-    return packId;
   },
 });
 
 export const deletePack = mutation({
   args: { packId: v.id("customPacks") },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<null> => {
     const userId = await auth.getUserId(ctx);
-    if (!userId) throw new Error("Nao autorizado.");
-
-    const pack = await ctx.db.get(args.packId);
-    if (!pack) throw new Error("Pack nao encontrado.");
-
-    if (pack.authorId !== userId) {
-      throw new Error("Voce so pode deletar seus proprios packs.");
-    }
-
-    await ctx.db.delete(args.packId);
+    if (!userId) fail("Entre na sua conta para apagar pacotes.");
+    const pack = await ctx.db.get("customPacks", args.packId);
+    if (!pack || pack.authorId !== userId) fail("Esse pacote não é seu.");
+    await ctx.db.delete("customPacks", args.packId);
+    return null;
   },
 });
