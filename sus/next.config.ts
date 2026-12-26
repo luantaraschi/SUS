@@ -5,6 +5,7 @@ import type { NextConfig } from "next";
 const appRoot = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   outputFileTracingRoot: appRoot,
   turbopack: {
     root: appRoot,

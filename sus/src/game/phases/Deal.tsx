@@ -1,0 +1,142 @@
+"use client";
+
+import * as m from "motion/react-m";
+import { api } from "../../../convex/_generated/api";
+import type { PlayerId } from "../../../convex/game/types";
+import { Button } from "@/ui";
+import { cn } from "@/lib/cn";
+import { useGameMutation, useRound } from "../GameProvider";
+import { Envelope } from "./opening/Envelope";
+import { Limelight } from "./opening/Limelight";
+import { joinNames } from "./opening/names";
+import styles from "./opening/opening.module.css";
+import { secretCopy, type SecretCopy } from "./opening/secret";
+import { SecretCard } from "./opening/SecretCard";
+import { useHold } from "./opening/useHold";
+
+/**
+ * The most private moment of the match. Everything outside the card is the
+ * same for every role: height, words, sound, timing.
+ */
+export function Deal() {
+  const { my, room, nameOf } = useRound();
+  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as PlayerId));
+  return copy ? <MyEnvelope copy={copy} /> : <Audience />;
+}
+
+function MyEnvelope({ copy }: { copy: SecretCopy }) {
+  const { round, my, me } = useRound();
+  const [ready, sending] = useGameMutation(api.game.match.ready);
+  const { open, latched, peeked, taps, toggle, bind } = useHold();
+  const waits = round.gate.eligibleIds.includes(me.id);
+
+  return (
+    <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-1 sm:pb-4">
+      <Limelight />
+      <div className={cn("relative w-full min-h-0 flex-1", styles.scene)}>
+        <button
+          type="button"
+          {...bind}
+          aria-label="Seu envelope. Segure para ler, solte para fechar."
+          className={cn(styles.hold, "group mx-auto flex h-full cursor-pointer items-center justify-center rounded-felt outline-offset-[-4px]")}
+        >
+          <span className={cn("block transition-transform duration-200 ease-out", open && "scale-[1.015]")}>
+            <Envelope open={open} invite={!peeked} question={copy.isQuestion}>
+              <SecretCard copy={copy} />
+            </Envelope>
+          </span>
+        </button>
+      </div>
+
+      <span role="status" className="sr-only">
+        {open ? `${copy.lead}. ${copy.text}. ${copy.foot}` : ""}
+      </span>
+
+      {/* The instruction gives its place to the button once somebody has looked. */}
+      <div className="grid h-17 w-full max-w-md place-items-center">
+        {my.isReady ? (
+          <Waiting />
+        ) : peeked && waits ? (
+          <m.div
+            className="w-full"
+            initial={{ scale: 0.8, y: 14 }}
+            animate={{ scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 460, damping: 19 }}
+          >
+            <Button size="lg" className="w-full" pending={sending} onClick={() => void ready({})}>
+              Já decorei
+            </Button>
+          </m.div>
+        ) : (
+          <m.p
+            key={taps}
+            initial={false}
+            animate={taps > 0 ? { x: [0, -9, 8, -4, 0] } : undefined}
+            transition={{ duration: 0.35 }}
+            className="display display-shadow text-center text-4xl sm:text-5xl"
+          >
+            {open ? "Solte para fechar" : taps > 0 ? "Segura firme!" : "Segure para espiar"}
+          </m.p>
+        )}
+      </div>
+
+      <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg">
+        <span>{latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure de novo, ou" : "ou"}</span>
+        <button
+          type="button"
+          aria-pressed={latched}
+          onClick={toggle}
+          className="-mx-1 min-h-11 rounded-paper px-1 font-semibold text-paper underline decoration-tungsten decoration-2 underline-offset-4"
+        >
+          {latched ? "Fechar" : "abra com um toque"}
+        </button>
+      </p>
+    </div>
+  );
+}
+
+function useMissing() {
+  const { round, me, nameOf } = useRound();
+  const missing = round.gate.eligibleIds.filter((id) => !round.gate.doneIds.includes(id) && id !== me.id);
+  return { names: missing.map((id) => nameOf(id)), done: round.gate.doneIds.length, total: round.gate.eligibleIds.length };
+}
+
+function Waiting() {
+  const { names } = useMissing();
+  return (
+    <m.p
+      role="status"
+      initial={{ scale: 0.92, y: 8 }}
+      animate={{ scale: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 420, damping: 22 }}
+      className="max-w-full text-center"
+    >
+      <span className="display block text-3xl text-mint">Tá na cabeça</span>
+      <span className="mt-1 block truncate text-base font-medium sm:text-lg">
+        {names.length === 0
+          ? "Todo mundo decorou. Vamos!"
+          : `${names.length > 1 ? "Faltam" : "Falta"} ${joinNames(names)}`}
+      </span>
+    </m.p>
+  );
+}
+
+/** Nothing to open: the sealed envelope is all the audience gets. */
+function Audience() {
+  const { my } = useRound();
+  const { done, total } = useMissing();
+  return (
+    <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-6">
+      <Limelight />
+      <div className={cn("relative grid w-full min-h-0 flex-1 place-items-center opacity-90", styles.scene)}>
+        <Envelope open={false} />
+      </div>
+      <div className="grid gap-1 text-balance text-center">
+        <p className="display display-shadow text-3xl sm:text-4xl">Cada envelope, um segredo</p>
+        <p className="text-lg text-sand">
+          {my.role === "master" ? "Você já sabe demais." : "Da plateia ninguém lê."} {done} de {total} já decoraram.
+        </p>
+      </div>
+    </div>
+  );
+}

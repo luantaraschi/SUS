@@ -1,9 +1,239 @@
 import { defineSchema, defineTable } from "convex/server";
 import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
+import {
+  modeIdValidator,
+  packRefValidator,
+  phaseIdValidator,
+  podiumValidator,
+  roleValidator,
+  roomStatusValidator,
+  roundContentValidator,
+  roundResultValidator,
+  secretValidator,
+  settingsValidator,
+  speakingValidator,
+  submissionKindValidator,
+  verdictValidator,
+} from "./game/validators.js";
 
 export default defineSchema({
   ...authTables,
+
+  // ------------------------------------------------------------------ match
+  gameRooms: defineTable({
+    code: v.string(),
+    status: roomStatusValidator,
+    /** Null only inside the transaction that creates the room. */
+    hostId: v.union(v.id("gamePlayers"), v.null()),
+    modeId: modeIdValidator,
+    settings: settingsValidator,
+    pack: v.object({ ref: packRefValidator, title: v.string(), count: v.number() }),
+    matchNumber: v.number(),
+    roundNumber: v.number(),
+    currentRoundId: v.union(v.id("gameRounds"), v.null()),
+    /** Counts every round ever dealt here; feeds impostor weights and master rotation. */
+    dealCount: v.number(),
+    /** Content already drawn, oldest first. */
+    usedItems: v.array(v.string()),
+    rematchIds: v.array(v.id("gamePlayers")),
+    bannedSessions: v.array(v.string()),
+    /** Last match written to gameHistory. */
+    historyMatch: v.number(),
+    /** Written when a match ends; meaningful only while status is "finished". */
+    podium: v.optional(podiumValidator),
+    notice: v.union(
+      v.object({ id: v.number(), text: v.string(), at: v.optional(v.number()) }),
+      v.null()
+    ),
+    lastActiveAt: v.number(),
+  })
+    .index("by_code", ["code"])
+    .index("by_lastActive", ["lastActiveAt"]),
+
+  gamePlayers: defineTable({
+    roomId: v.id("gameRooms"),
+    /** Credential. Never leaves the server. */
+    sessionId: v.string(),
+    userId: v.optional(v.id("users")),
+    name: v.string(),
+    avatarSeed: v.string(),
+    avatarImageUrl: v.optional(v.string()),
+    isBot: v.boolean(),
+    isSpectator: v.boolean(),
+    /** Written only when it flips; heartbeats live in `presence`. */
+    isOnline: v.boolean(),
+    wins: v.number(),
+    joinedAt: v.number(),
+    /** Left mid-match: kept so the round can still show who they were. */
+    leftAt: v.optional(v.number()),
+    lastImpostorDeal: v.optional(v.number()),
+    lastMasterDeal: v.optional(v.number()),
+  })
+    // `leftAt` keeps whoever is here apart from any number of people who left.
+    .index("by_room", ["roomId", "leftAt"])
+    .index("by_session", ["sessionId"])
+    .index("by_room_session", ["roomId", "sessionId"]),
+
+  gameRounds: defineTable({
+    roomId: v.id("gameRooms"),
+    matchNumber: v.number(),
+    number: v.number(),
+    modeId: modeIdValidator,
+    phase: phaseIdValidator,
+    phaseSeq: v.number(),
+    /** The `phaseSeq` of the latest visit to each phase of this round. */
+    lastVisits: v.optional(v.record(v.string(), v.number())),
+    /** Reschedules inside one phase (turns, shortened ballot). */
+    step: v.number(),
+    phaseStartedAt: v.number(),
+    phaseEndsAt: v.union(v.number(), v.null()),
+    jobId: v.union(v.id("_scheduled_functions"), v.null()),
+    impostorCount: v.number(),
+    masterId: v.union(v.id("gamePlayers"), v.null()),
+    content: v.union(roundContentValidator, v.null()),
+    eligibleIds: v.array(v.id("gamePlayers")),
+    candidateIds: v.array(v.id("gamePlayers")),
+    callVoteIds: v.array(v.id("gamePlayers")),
+    /** Everybody voted and the clock was cut to the last seconds. */
+    isClosing: v.optional(v.boolean()),
+    speaking: v.union(speakingValidator, v.null()),
+    verdict: v.union(verdictValidator, v.null()),
+    guessDraft: v.string(),
+    voided: v.boolean(),
+    result: v.union(roundResultValidator, v.null()),
+  }).index("by_room_match", ["roomId", "matchNumber", "number"]),
+
+  roundSeats: defineTable({
+    roomId: v.id("gameRooms"),
+    roundId: v.id("gameRounds"),
+    playerId: v.id("gamePlayers"),
+    role: roleValidator,
+    secret: v.union(secretValidator, v.null()),
+    /** Left or was removed during the round. */
+    isOut: v.boolean(),
+    /** Impostors only: what `lastImpostorDeal` said before this round. */
+    impostorDealBefore: v.optional(v.number()),
+  })
+    .index("by_round", ["roundId"])
+    .index("by_room", ["roomId"]),
+
+  submissions: defineTable({
+    roomId: v.id("gameRooms"),
+    roundId: v.id("gameRounds"),
+    playerId: v.id("gamePlayers"),
+    kind: submissionKindValidator,
+    phase: phaseIdValidator,
+    phaseSeq: v.number(),
+    text: v.optional(v.union(v.string(), v.null())),
+    targetId: v.optional(v.id("gamePlayers")),
+    lap: v.optional(v.number()),
+  })
+    .index("by_round", ["roundId"])
+    .index("by_room", ["roomId"]),
+
+  /** Custom pack items frozen when the match starts. */
+  matchPacks: defineTable({
+    roomId: v.id("gameRooms"),
+    title: v.string(),
+    items: v.array(v.object({ main: v.string(), alt: v.union(v.string(), v.null()) })),
+  }).index("by_room", ["roomId"]),
+
+  presence: defineTable({
+    roomId: v.id("gameRooms"),
+    playerId: v.id("gamePlayers"),
+    lastBeatAt: v.number(),
+    jobId: v.union(v.id("_scheduled_functions"), v.null()),
+  })
+    .index("by_player", ["playerId"])
+    .index("by_room", ["roomId", "lastBeatAt"]),
+
+  stageEvents: defineTable({
+    roomId: v.id("gameRooms"),
+    playerId: v.id("gamePlayers"),
+    kind: v.union(v.literal("text"), v.literal("emoji"), v.literal("throw")),
+    text: v.string(),
+    targetId: v.union(v.id("gamePlayers"), v.null()),
+    sentAt: v.number(),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_player", ["playerId"]),
+
+  typing: defineTable({
+    roomId: v.id("gameRooms"),
+    playerId: v.id("gamePlayers"),
+    jobId: v.union(v.id("_scheduled_functions"), v.null()),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_player", ["playerId"]),
+
+  // --------------------------------------------------------------- accounts
+  gameHistory: defineTable({
+    userId: v.optional(v.id("users")),
+    sessionId: v.string(),
+    roomCode: v.string(),
+    mode: modeIdValidator,
+    totalRounds: v.number(),
+    wasImpostor: v.number(),
+    timesDetected: v.number(),
+    timesSurvived: v.number(),
+    correctVotes: v.number(),
+    finalScore: v.number(),
+    finalRank: v.number(),
+    totalPlayers: v.number(),
+    playedAt: v.number(),
+    // Added by the remake; absent in older rows.
+    matchNumber: v.optional(v.number()),
+    wordsStolen: v.optional(v.number()),
+    won: v.optional(v.boolean()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_session_user", ["sessionId", "userId"]),
+
+  customPacks: defineTable({
+    authorId: v.id("users"),
+    title: v.string(),
+    mode: v.union(v.literal("word"), v.literal("question")),
+    items: v.array(
+      v.object({
+        content: v.string(), // word or question
+        hint: v.string(),    // hint or impostorQuestion
+      })
+    ),
+    createdAt: v.number(),
+  }).index("by_author", ["authorId"]),
+
+  userProfiles: defineTable({
+    userId: v.id("users"),
+    displayName: v.string(),
+    avatarMode: v.union(v.literal("generated"), v.literal("upload")),
+    avatarSeed: v.optional(v.string()),
+    avatarStorageId: v.optional(v.id("_storage")),
+    avatarUrl: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
+
+  bugReports: defineTable({
+    userId: v.optional(v.id("users")),
+    sessionId: v.string(),
+    route: v.string(),
+    browserInfo: v.string(),
+    message: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_session", ["sessionId"]),
+
+  // ----------------------------------------------------------------- legacy
+  // Unused since the remake. They stay because production still holds rows and
+  // Convex validates every table on deploy.
+  userPreferences: defineTable({
+    userId: v.id("users"),
+    colorScheme: v.union(v.literal("light"), v.literal("dark"), v.literal("system")),
+    backgroundThemeId: v.string(),
+    backgroundAnimationEnabled: v.boolean(),
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
 
   rooms: defineTable({
     code: v.string(),
@@ -129,55 +359,6 @@ export default defineSchema({
     impostorQuestion: v.string(),
   }).index("by_category", ["category"]),
 
-  gameHistory: defineTable({
-    userId: v.optional(v.id("users")),
-    sessionId: v.string(),
-    roomCode: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question")),
-    totalRounds: v.number(),
-    wasImpostor: v.number(),
-    timesDetected: v.number(),
-    timesSurvived: v.number(),
-    correctVotes: v.number(),
-    finalScore: v.number(),
-    finalRank: v.number(),
-    totalPlayers: v.number(),
-    playedAt: v.number(),
-  })
-    .index("by_user", ["userId"])
-    .index("by_session", ["sessionId"]),
-
-  customPacks: defineTable({
-    authorId: v.id("users"),
-    title: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question")),
-    items: v.array(
-      v.object({
-        content: v.string(), // word or question
-        hint: v.string(),    // hint or impostorQuestion
-      })
-    ),
-    createdAt: v.number(),
-  }).index("by_author", ["authorId"]),
-
-  userProfiles: defineTable({
-    userId: v.id("users"),
-    displayName: v.string(),
-    avatarMode: v.union(v.literal("generated"), v.literal("upload")),
-    avatarSeed: v.optional(v.string()),
-    avatarStorageId: v.optional(v.id("_storage")),
-    avatarUrl: v.optional(v.string()),
-    updatedAt: v.number(),
-  }).index("by_user", ["userId"]),
-
-  userPreferences: defineTable({
-    userId: v.id("users"),
-    colorScheme: v.union(v.literal("light"), v.literal("dark"), v.literal("system")),
-    backgroundThemeId: v.string(),
-    backgroundAnimationEnabled: v.boolean(),
-    updatedAt: v.number(),
-  }).index("by_user", ["userId"]),
-
   typingState: defineTable({
     roomId: v.id("rooms"),
     playerId: v.id("players"),
@@ -213,15 +394,4 @@ export default defineSchema({
   })
     .index("by_room", ["roomId"])
     .index("by_room_createdAt", ["roomId", "createdAt"]),
-
-  bugReports: defineTable({
-    userId: v.optional(v.id("users")),
-    sessionId: v.string(),
-    route: v.string(),
-    browserInfo: v.string(),
-    message: v.string(),
-    createdAt: v.number(),
-  })
-    .index("by_user", ["userId"])
-    .index("by_session", ["sessionId"]),
 });

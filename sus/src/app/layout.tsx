@@ -1,89 +1,63 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Balsamiq_Sans,
-  JetBrains_Mono,
-  Kalam,
-  Londrina_Solid,
-  Oswald,
-} from "next/font/google";
+import { Gabarito, Londrina_Solid } from "next/font/google";
+import { Stage } from "@/stage/Stage";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const londrina = Londrina_Solid({
-  weight: ["400", "900"],
-  subsets: ["latin"],
-  variable: "--font-display",
-});
+const londrina = Londrina_Solid({ weight: "900", subsets: ["latin"], variable: "--font-londrina" });
+const gabarito = Gabarito({ subsets: ["latin"], variable: "--font-gabarito" });
 
-const balsamiq = Balsamiq_Sans({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  variable: "--font-body",
-});
-
-const kalam = Kalam({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  preload: false,
-  variable: "--font-hand",
-});
-
-const oswald = Oswald({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  preload: false,
-  variable: "--font-condensed",
-});
-
-const jetbrains = JetBrains_Mono({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  preload: false,
-  variable: "--font-mono",
-});
+const title = "SUS: tem alguém mentindo nessa mesa";
+const description =
+  "Jogo de dedução para 3 a 12 pessoas, cada uma no seu celular. Todo mundo recebe a palavra, menos o SUS. Sem cadastro.";
 
 export const viewport: Viewport = {
-  themeColor: "#09090b",
+  themeColor: "#1a0f12",
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {
-  title: "SUS - Jogo de Deduzir",
-  description: "Um jogo social de deducao online para jogar com a galera! Descubra quem e o impostor.",
-  manifest: "/manifest.json",
+  metadataBase: new URL(
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://localhost:3000",
+  ),
+  title: { default: title, template: "%s | SUS" },
+  description,
+  applicationName: "SUS",
   icons: {
     icon: [
-      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+      { url: "/art/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/art/brand/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" }],
+    apple: "/art/brand/apple-icon.png",
   },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "SUS",
-  },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "SUS" },
   openGraph: {
-    title: "SUS - Jogo de Deduzir",
-    description: "Um jogo social de deducao para jogar com os amigos.",
+    title,
+    description,
     siteName: "SUS",
     locale: "pt_BR",
     type: "website",
+    images: [{ url: "/art/brand/og.jpg", width: 1200, height: 630, alt: "Bonecos de feltro espiando no palco do SUS" }],
   },
+  twitter: { card: "summary_large_image" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="pt-BR"
-      className={`${londrina.variable} ${balsamiq.variable} ${kalam.variable} ${oswald.variable} ${jetbrains.variable}`}
+      data-light="warm"
+      data-camera="wide"
+      className={`${londrina.variable} ${gabarito.variable}`}
       suppressHydrationWarning
     >
-      <body className="antialiased font-body">
-        <Providers>{children}</Providers>
+      <body className="antialiased">
+        <Providers>
+          <Stage>{children}</Stage>
+        </Providers>
       </body>
     </html>
   );

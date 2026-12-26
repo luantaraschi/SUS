@@ -1,0 +1,53 @@
+import type { ComponentType } from "react";
+import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
+import { Answering } from "./phases/Answering";
+import { Deal } from "./phases/Deal";
+import { Discussion } from "./phases/Discussion";
+import { Guess } from "./phases/Guess";
+import { Intro } from "./phases/Intro";
+import { Results } from "./phases/Results";
+import { Reveal } from "./phases/Reveal";
+import { Speaking } from "./phases/Speaking";
+import { Verdict } from "./phases/Verdict";
+import { Voting } from "./phases/Voting";
+import { Writing } from "./phases/Writing";
+
+export type PhaseDef = {
+  /** Shown in the top bar and read out by screen readers. */
+  title: string;
+  Screen: ComponentType;
+  /**
+   * "ledge": the shell keeps the troupe at the bottom.
+   * "screen": the phase places the puppets itself, with <CastMember>.
+   */
+  cast: "ledge" | "screen";
+  /** Puppets the phase borrows from the ledge, e.g. whoever is speaking. */
+  borrows?: (round: RoundView) => PlayerId[];
+  /** Hide the bar for the moments that own the whole frame. */
+  bare?: boolean;
+};
+
+/**
+ * Every phase the client knows how to play. A new mode reuses these by listing
+ * phase ids on the server; a new kind of phase is one screen plus one line here
+ * and one cue in director/cues.ts.
+ */
+export const PHASES: Record<PhaseId, PhaseDef> = {
+  intro: { title: "Vai começar", Screen: Intro, cast: "ledge", bare: true },
+  writing: { title: "O mestre está escrevendo", Screen: Writing, cast: "ledge" },
+  deal: { title: "Abra o envelope", Screen: Deal, cast: "ledge" },
+  speaking: {
+    title: "Rodada de pistas",
+    Screen: Speaking,
+    cast: "ledge",
+    borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
+  },
+  answering: { title: "Responda", Screen: Answering, cast: "ledge" },
+  reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge" },
+  voting: { title: "Votação", Screen: Voting, cast: "screen" },
+  runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
+  verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },
+  guess: { title: "Última chance", Screen: Guess, cast: "screen" },
+  results: { title: "Resultado", Screen: Results, cast: "screen" },
+};

@@ -1,0 +1,126 @@
+/**
+ * What a seat can do in the current phase, shared by people and bots. Each
+ * move checks the rules and records; the caller runs `maybeAdvance` after.
+ */
+import type { MutationCtx } from "../_generated/server.js";
+import type { Doc } from "../_generated/dataModel.js";
+import { fail } from "./errors.js";
+import { currentSpeaker, nextTurn, specOf, type LiveTable } from "./machine.js";
+import type { Seat } from "./modes/definition.js";
+import { seatOf } from "./modes/shared.js";
+import { clueLeaksWord } from "./text.js";
+import type { PlayerId } from "./types.js";
+
+type Kind = Doc<"submissions">["kind"];
+
+/** One entry per person and phase entry: sending again replaces it. */
+export async function record(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  kind: Kind,
+  fields: { text?: string; targetId?: PlayerId }
+): Promise<void> {
+  const existing = table.submissions.find(
+    (entry) =>
+      entry.kind === kind &&
+      entry.playerId === playerId &&
+      entry.phaseSeq === table.round.phaseSeq
+  );
+  if (existing) {
+    await ctx.db.patch("submissions", existing._id, fields);
+    return;
+  }
+  await ctx.db.insert("submissions", {
+    roomId: table.room._id,
+    roundId: table.round._id,
+    playerId,
+    kind,
+    phase: table.round.phase,
+    phaseSeq: table.round.phaseSeq,
+    ...fields,
+  });
+}
+
+export function requireEligible(table: LiveTable, playerId: PlayerId): Seat {
+  const seat = seatOf(table, playerId);
+  if (!seat || seat.isOut || !table.round.eligibleIds.includes(playerId)) {
+    fail("Você está só assistindo a esta rodada.");
+  }
+  return seat;
+}
+
+export async function castVote(
+  ctx: MutationCtx,
+  table: LiveTable,
+  voterId: PlayerId,
+  targetId: PlayerId
+): Promise<void> {
+  if (specOf(table).gate !== "vote") fail("Agora não é hora de votar.");
+  requireEligible(table, voterId);
+  if (voterId === targetId) fail("Não vale votar em você mesmo.");
+  const target = seatOf(table, targetId);
+  if (!target || target.isOut || !table.round.candidateIds.includes(targetId)) {
+    fail("Essa pessoa não pode receber votos agora.");
+  }
+  await record(ctx, table, voterId, "vote", { targetId });
+}
+
+export async function sendAnswer(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  text: string
+): Promise<void> {
+  if (specOf(table).gate !== "answer") {
+    // The second tap of whoever answered last lands on the phase the first opened.
+    const sent = table.submissions.some(
+      (entry) => entry.kind === "answer" && entry.playerId === playerId && entry.text === text
+    );
+    if (sent) return;
+    fail("Agora não é hora de responder.");
+  }
+  requireEligible(table, playerId);
+  if (!text) fail("Escreva uma resposta.");
+  await record(ctx, table, playerId, "answer", { text });
+}
+
+export async function speak(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  clue: string | null
+): Promise<void> {
+  const seat = seatOf(table, playerId);
+  if (!seat || currentSpeaker(table) !== playerId) fail("Ainda não é a sua vez.");
+  const { content } = table.round;
+  // Refusing an impostor's clue would tell them they had just found the word.
+  if (
+    clue &&
+    seat.role === "crew" &&
+    content &&
+    clueLeaksWord(clue, content.main, content.aliases)
+  ) {
+    fail("Essa pista entrega a palavra. Tente outra.");
+  }
+  await nextTurn(ctx, table, clue);
+}
+
+export async function tryGuess(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  text: string
+): Promise<void> {
+  const { phase, phaseSeq } = table.round;
+  const mine = table.submissions.filter(
+    (entry) => entry.kind === "guess" && entry.playerId === playerId
+  );
+  // Only the first guess counts. It closes the phase, so a second tap lands later.
+  if (mine.some((entry) => phase !== "guess" || entry.phaseSeq === phaseSeq)) return;
+  if (phase !== "guess") fail("Agora não é hora de palpite.");
+  requireEligible(table, playerId);
+  if (!text) fail("Escreva o seu palpite.");
+  await ctx.db.patch("gameRounds", table.round._id, { guessDraft: text });
+  await record(ctx, table, playerId, "guess", { text });
+}

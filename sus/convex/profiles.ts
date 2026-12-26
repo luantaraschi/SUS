@@ -2,18 +2,21 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel.js";
 import { mutation, query } from "./_generated/server.js";
 import { auth } from "./auth.js";
+import { fail } from "./game/errors.js";
+import { cleanText } from "./game/text.js";
+import { LIMITS } from "./game/types.js";
 
-const MAX_NAME_LENGTH = 20;
+const MAX_NAME_LENGTH = LIMITS.nameLength;
 
 function getFallbackDisplayName(user: Doc<"users">): string {
   const trimmedName = user.name?.trim();
   if (trimmedName) {
-    return trimmedName.slice(0, MAX_NAME_LENGTH);
+    return cleanText(trimmedName, MAX_NAME_LENGTH);
   }
 
   const emailPrefix = user.email?.split("@")[0]?.trim();
   if (emailPrefix) {
-    return emailPrefix.slice(0, MAX_NAME_LENGTH);
+    return cleanText(emailPrefix, MAX_NAME_LENGTH);
   }
 
   return "Conta";
@@ -27,10 +30,10 @@ function getFallbackAvatarSeed(user: Doc<"users">, displayName: string): string 
 function normalizeDisplayName(displayName: string): string {
   const normalized = displayName.trim().replace(/\s+/g, " ");
   if (!normalized) {
-    throw new Error("O nome do perfil nao pode ficar vazio.");
+    fail("O nome do perfil não pode ficar vazio.");
   }
-  if (normalized.length > MAX_NAME_LENGTH) {
-    throw new Error(`O nome do perfil deve ter no maximo ${MAX_NAME_LENGTH} caracteres.`);
+  if (Array.from(normalized).length > MAX_NAME_LENGTH) {
+    fail(`O nome do perfil deve ter no máximo ${MAX_NAME_LENGTH} caracteres.`);
   }
   return normalized;
 }
@@ -54,6 +57,8 @@ export const current = query({
       .first();
 
     const fallbackDisplayName = getFallbackDisplayName(user);
+    // Names saved before the remake could be longer than what is accepted now.
+    const savedName = profile && cleanText(profile.displayName, MAX_NAME_LENGTH);
     const fallbackSeed = getFallbackAvatarSeed(user, fallbackDisplayName);
     const fallbackMode = user.image ? "upload" : "generated";
     const resolvedMode = profile?.avatarMode ?? fallbackMode;
@@ -65,7 +70,7 @@ export const current = query({
 
     return {
       userId,
-      displayName: profile?.displayName ?? fallbackDisplayName,
+      displayName: savedName || fallbackDisplayName,
       avatarMode: resolvedMode,
       avatarSeed: profile?.avatarSeed ?? fallbackSeed,
       avatarStorageId: profile?.avatarStorageId ?? null,
@@ -81,7 +86,7 @@ export const generateUploadUrl = mutation({
   handler: async (ctx) => {
     const userId = await auth.getUserId(ctx);
     if (!userId) {
-      throw new Error("Apenas usuarios logados podem enviar avatar.");
+      fail("Entre na sua conta para enviar uma foto.");
     }
 
     return await ctx.storage.generateUploadUrl();
@@ -98,12 +103,12 @@ export const updateMyProfile = mutation({
   handler: async (ctx, args) => {
     const userId = await auth.getUserId(ctx);
     if (!userId) {
-      throw new Error("Apenas usuarios logados podem atualizar o perfil.");
+      fail("Entre na sua conta para mudar o perfil.");
     }
 
     const user = await ctx.db.get(userId);
     if (!user) {
-      throw new Error("Usuario nao encontrado.");
+      fail("Conta não encontrada. Entre de novo.");
     }
 
     const displayName = normalizeDisplayName(args.displayName);
@@ -125,13 +130,13 @@ export const updateMyProfile = mutation({
       if (args.avatarStorageId) {
         const uploadedUrl = await ctx.storage.getUrl(args.avatarStorageId);
         if (!uploadedUrl) {
-          throw new Error("Nao foi possivel salvar a imagem enviada.");
+          fail("Não deu para salvar a foto enviada.");
         }
 
         avatarStorageId = args.avatarStorageId;
         avatarUrl = uploadedUrl;
       } else if (!avatarStorageId && !avatarUrl && !user.image) {
-        throw new Error("Envie uma imagem valida para usar como avatar.");
+        fail("Envie uma foto válida.");
       }
 
       avatarUrl = avatarUrl ?? user.image ?? undefined;

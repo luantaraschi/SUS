@@ -1,0 +1,64 @@
+"use client";
+
+import { SlidersHorizontal } from "lucide-react";
+import { cn } from "@/lib/cn";
+import css from "./lobby.module.css";
+import { plural } from "./format";
+
+/** The whole match on one paper ticket. Phones only: the desk is on tap. */
+export function Ticket({
+  packTitle,
+  packNoun,
+  packCount,
+  lines,
+  canEdit,
+  onOpenPack,
+  onOpenDesk,
+  className,
+}: {
+  packTitle: string | null;
+  packNoun: string;
+  packCount: number;
+  lines: [string, string];
+  canEdit: boolean;
+  onOpenPack: () => void;
+  onOpenDesk: () => void;
+  className?: string;
+}) {
+  const half = "flex min-h-12 min-w-0 flex-col justify-center px-4 py-1 [@media(min-height:50rem)]:py-1.5 text-left transition-[background-color] duration-150 active:bg-ink/10";
+  const pack = (
+    <>
+      <span key={packTitle} className={cn("display truncate text-xl", css.caption)}>
+        {packTitle ?? " "}
+      </span>
+      <span className="truncate text-base leading-tight text-ink/75">{packTitle ? plural(packCount, packNoun, `${packNoun}s`) : " "}</span>
+    </>
+  );
+  return (
+    <div className={cn("paper mx-auto grid w-full max-w-md -rotate-[0.6deg] grid-cols-[2fr_3fr] overflow-hidden", className)}>
+      {canEdit ? (
+        <button type="button" onClick={onOpenPack} className={half} aria-label={`Trocar o pacote. Agora: ${packTitle ?? "carregando"}`}>
+          {pack}
+        </button>
+      ) : (
+        <div className={half}>{pack}</div>
+      )}
+      <button
+        type="button"
+        onClick={onOpenDesk}
+        aria-label={`${canEdit ? "Mudar os ajustes" : "Ver os ajustes"}. ${lines.join(", ")}`}
+        className={cn(half, "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-l-2 border-dashed border-ink/25")}
+      >
+        <span className="min-w-0">
+          <span key={lines[0]} className={cn("display block truncate text-xl", css.caption)}>
+            {lines[0]}
+          </span>
+          <span key={lines[1]} className={cn("block truncate text-base leading-tight text-ink/75", css.caption)}>
+            {lines[1]}
+          </span>
+        </span>
+        <SlidersHorizontal aria-hidden className="size-5 shrink-0 text-ink/70" strokeWidth={2.75} />
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,135 @@
+import { v } from "convex/values";
+import { MODE_IDS, PHASE_IDS } from "./types.js";
+
+// Derived from the contract, so a new mode or phase id never touches schema.ts.
+export const modeIdValidator = v.union(...MODE_IDS.map((id) => v.literal(id)));
+export const phaseIdValidator = v.union(...PHASE_IDS.map((id) => v.literal(id)));
+
+export const roomStatusValidator = v.union(
+  v.literal("lobby"),
+  v.literal("playing"),
+  v.literal("finished")
+);
+
+export const settingsValidator = v.object({
+  maxPlayers: v.number(),
+  rounds: v.number(),
+  impostors: v.number(),
+  hintLevel: v.union(v.literal("none"), v.literal("hint")),
+  lastChance: v.boolean(),
+  laps: v.number(),
+  turnTime: v.number(),
+  discussionTime: v.number(),
+  votingTime: v.number(),
+  masterId: v.union(v.id("gamePlayers"), v.null()),
+});
+
+export const settingsPatchValidator = settingsValidator.partial();
+
+export const packRefValidator = v.union(
+  v.object({ source: v.literal("official"), key: v.string() }),
+  v.object({ source: v.literal("custom"), id: v.id("customPacks") })
+);
+
+export const roleValidator = v.union(
+  v.literal("crew"),
+  v.literal("impostor"),
+  v.literal("master")
+);
+
+export const secretValidator = v.object({
+  kind: v.union(v.literal("word"), v.literal("hint"), v.literal("question")),
+  text: v.string(),
+});
+
+export const roundContentValidator = v.object({
+  main: v.string(),
+  alt: v.union(v.string(), v.null()),
+  aliases: v.array(v.string()),
+  category: v.union(v.string(), v.null()),
+});
+
+export const ballotValidator = v.object({
+  voterId: v.id("gamePlayers"),
+  targetId: v.id("gamePlayers"),
+});
+
+export const speakingValidator = v.object({
+  order: v.array(v.id("gamePlayers")),
+  index: v.number(),
+  lap: v.number(),
+  laps: v.number(),
+  turnStartedAt: v.number(),
+  turnEndsAt: v.union(v.number(), v.null()),
+});
+
+export const verdictValidator = v.object({
+  ballots: v.array(ballotValidator),
+  accusedId: v.union(v.id("gamePlayers"), v.null()),
+  accusedIsImpostor: v.boolean(),
+  timeline: v.object({
+    firstBallotAt: v.number(),
+    ballotEvery: v.number(),
+    suspenseAt: v.number(),
+    revealAt: v.number(),
+  }),
+  isRevealed: v.optional(v.boolean()),
+});
+
+/** Ranking and awards as they stood when the match ended. */
+export const podiumValidator = v.object({
+  ranking: v.array(
+    v.object({ playerId: v.id("gamePlayers"), place: v.number(), score: v.number() })
+  ),
+  awards: v.array(
+    v.object({
+      id: v.union(
+        v.literal("detective"),
+        v.literal("pokerFace"),
+        v.literal("scapegoat"),
+        v.literal("wordThief"),
+        v.literal("chameleon"),
+        v.literal("magnet")
+      ),
+      playerId: v.id("gamePlayers"),
+      value: v.number(),
+    })
+  ),
+});
+
+export const roundResultValidator = v.object({
+  outcome: v.union(
+    v.literal("caught"),
+    v.literal("stolen"),
+    v.literal("escaped"),
+    v.literal("tied"),
+    v.literal("silent"),
+    v.literal("void")
+  ),
+  impostorIds: v.array(v.id("gamePlayers")),
+  accusedId: v.union(v.id("gamePlayers"), v.null()),
+  ballots: v.array(ballotValidator),
+  guess: v.union(v.object({ text: v.string(), correct: v.boolean() }), v.null()),
+  points: v.array(
+    v.object({
+      playerId: v.id("gamePlayers"),
+      reason: v.union(
+        v.literal("sharpEye"),
+        v.literal("teamCatch"),
+        v.literal("escape"),
+        v.literal("steal"),
+        v.literal("splitTable")
+      ),
+      points: v.number(),
+    })
+  ),
+});
+
+export const submissionKindValidator = v.union(
+  v.literal("ready"),
+  v.literal("answer"),
+  v.literal("clue"),
+  v.literal("vote"),
+  v.literal("guess"),
+  v.literal("note")
+);

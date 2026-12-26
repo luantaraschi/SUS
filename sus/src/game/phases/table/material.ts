@@ -1,0 +1,89 @@
+"use client";
+
+import { useMemo, useSyncExternalStore } from "react";
+import type { PlayerId, RoundId } from "../../../../convex/game/types";
+import { useRound } from "@/game/GameProvider";
+import { modeInfo } from "@/game/modes";
+import { nameOf } from "../finale/people";
+
+/** What one person put on the table: an answer, or one clue per lap. */
+export type Line = {
+  id: PlayerId;
+  name: string;
+  isMe: boolean;
+  said: string[];
+  /** Shown when there is nothing written. */
+  silence: string;
+};
+
+/** The evidence of the round, same shape for every mode. */
+export function useMaterial() {
+  const game = useRound();
+  const { round, me } = game;
+  return useMemo(() => {
+    const isQuestion = modeInfo(game.room.modeId).evidence === "answers";
+    let lines: Line[];
+    if (isQuestion) {
+      lines = round.answers.map((answer) => ({
+        id: answer.playerId,
+        name: nameOf(game, answer.playerId),
+        isMe: answer.playerId === me.id,
+        said: answer.text ? [answer.text] : [],
+        silence: "Deixou em branco",
+      }));
+    } else {
+      const byPlayer = new Map<PlayerId, Line>();
+      for (const clue of round.clues) {
+        const line = byPlayer.get(clue.playerId) ?? {
+          id: clue.playerId,
+          name: nameOf(game, clue.playerId),
+          isMe: clue.playerId === me.id,
+          said: [],
+          silence: "Falou em voz alta",
+        };
+        if (clue.text) line.said.push(clue.text);
+        byPlayer.set(clue.playerId, line);
+      }
+      lines = [...byPlayer.values()];
+    }
+    return {
+      isQuestion,
+      title: isQuestion ? round.questionMain : round.category,
+      lines,
+      lineOf: (id: PlayerId | null) => lines.find((line) => line.id === id),
+      /** False when the whole table played out loud. */
+      hasWords: lines.some((line) => line.said.length > 0),
+      noun: isQuestion ? "respostas" : "pistas",
+    };
+  }, [game, round, me.id]);
+}
+
+/**
+ * Private highlighter: lines marked during the debate are still marked in the
+ * ballot. Lives in memory only, and only for the current round.
+ */
+const NONE: ReadonlySet<PlayerId> = new Set();
+let markedRound: RoundId | null = null;
+let marked = NONE;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useMarks(roundId: RoundId) {
+  const marks = useSyncExternalStore(
+    subscribe,
+    () => (markedRound === roundId ? marked : NONE),
+    () => NONE,
+  );
+  const toggle = (id: PlayerId) => {
+    const next = new Set(markedRound === roundId ? marked : NONE);
+    if (!next.delete(id)) next.add(id);
+    markedRound = roundId;
+    marked = next;
+    listeners.forEach((listener) => listener());
+  };
+  return [marks, toggle] as const;
+}

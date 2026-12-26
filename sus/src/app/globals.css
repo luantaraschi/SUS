@@ -1,617 +1,487 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* ------------------------------------------------------------------ */
+/* Tokens. See docs/remake/arte.md.                                    */
+/* `sus` (acid green) belongs to the impostor. Never use it for        */
+/* anything else, or the reveal loses its punch.                       */
+/* ------------------------------------------------------------------ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-ink: #1a0f12;
+  --color-backstage: #2a161b;
+  --color-backstage-high: #3b2027;
+  --color-velvet: #a81e2b;
+  --color-velvet-deep: #6b111b;
+  --color-tomato: #f0442e;
+  --color-tomato-deep: #a82618;
+  --color-tungsten: #ffb732;
+  --color-tungsten-deep: #b8760c;
+  --color-paper: #fff0d6;
+  --color-paper-deep: #d8bd93;
+  --color-sand: #d9bf9d;
+  --color-mint: #2fb59b;
+  --color-mint-deep: #1a7462;
+  --color-sus: #c6f432;
+  --color-sus-deep: #6f8f0a;
+  --color-blush: #ff8f7a;
 
-/* ===== DESIGN SYSTEM TOKENS ===== */
-@theme inline {
-  /* --- shadcn base --- */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-body);
+  --font-display: var(--font-londrina), "Arial Narrow", Impact, sans-serif;
+  --font-body: var(--font-gabarito), system-ui, sans-serif;
 
-  /* --- Surface --- */
-  --color-surface-primary: #200268;
-  --color-surface-secondary: #36128F;
-  --color-surface-white: #FFFFFF;
+  --radius-felt: 1.1rem;
+  --radius-paper: 0.4rem;
 
-  /* --- Game palette --- */
-  --color-game-impostor: #FF577B;
-  --color-game-safe: #4DDBA8;
-  --color-game-info: #00B8EB;
-  --color-game-warning: #FF8940;
-  --color-game-special: #D64DC2;
-  --color-game-green: #7ED957;
+  --ease-stage: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-curtain: cubic-bezier(0.76, 0, 0.18, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  /* --- Background gradient stops --- */
-  --color-bg-center: #FAFA39;
-  --color-bg-mid1: #FF8940;
-  --color-bg-mid2: #D64DC2;
-  --color-bg-outer: #902EED;
-
-  /* --- Font families --- */
-  --font-display: var(--font-display), cursive;
-  --font-body: var(--font-body), cursive;
-  --font-hand: var(--font-hand), cursive;
-  --font-condensed: var(--font-condensed), sans-serif;
-  --font-mono: var(--font-mono), monospace;
-
-  /* --- Border radius --- */
-  --radius-pill: 999px;
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-
-  /* --- shadcn color tokens --- */
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-
-  /* --- Animations --- */
-  --animate-bounce-result: bounce-result 900ms ease-in-out infinite;
-  --animate-shake: shake 500ms ease-in-out;
-  --animate-fade-in: fade-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-shimmer-sweep: shimmer-sweep 1.6s var(--ease-in-out) infinite;
-  --animate-marching-ants: marching-ants 600ms linear infinite;
-
-  /* --- v2 Color tokens --- */
-  --color-bg-1: #2A0A6E;
-  --color-bg-2: #3A138F;
-  --color-bg-3: #5A2FD6;
-  --color-text: #FDFCFF;
-  --color-text-muted: #CDBCFF;
-  --color-imp: #FF577B;
-  --color-safe: #4DDBA8;
-  --color-info: #00B8EB;
-  --color-warn: #FF8940;
-  --color-special: #D64DC2;
-  --color-gold: #FFD76A;
-  --color-green: #7ED957;
-  --color-primary-1: #6A5BF0;
-  --color-primary-2: #4733C8;
-  --color-primary-press: #2C1F8F;
-  /* gradient highlight + on-color text tokens (button variants) */
-  --color-safe-light: #5fe6b6;
-  --color-safe-text: #08381f;
-  --color-imp-light: #ff6f93;
-
-  /* --- v2 Radius tokens (redesign scale under --r-* to avoid shadcn --radius-* collision) --- */
-  --r-xs: 8px;
-  --r-sm: 12px;
-  --r-md: 18px;
-  --r-lg: 26px;
-  --r-xl: 32px;
-  --r-2xl: 40px;
-  --r-pill: 999px;
-
-  /* --- v2 Blur tokens --- */
-  --blur-sm: 8px;
-  --blur-md: 16px;
-  --blur-lg: 24px;
-
-  /* --- v2 Typography scale --- */
-  --text-display: 4.5rem;
-  --text-h1: 2rem;
-  --text-h2: 1.5rem;
-  --text-base: 1rem;
-  --text-sm: .875rem;
-  --text-xs: .75rem;
+  --animate-lamp: lamp 2.4s ease-in-out infinite;
+  --animate-sway: sway 5s ease-in-out infinite;
 }
 
-:root {
-  --background: #200268;
-  --foreground: #FFFFFF;
-  --card: #FFFFFF;
-  --card-foreground: #200268;
-  --popover: #FFFFFF;
-  --popover-foreground: #200268;
-  --primary: #200268;
-  --primary-foreground: #FFFFFF;
-  --secondary: #36128F;
-  --secondary-foreground: #FFFFFF;
-  --muted: #36128F;
-  --muted-foreground: rgba(255, 255, 255, 0.6);
-  --accent: #D64DC2;
-  --accent-foreground: #FFFFFF;
-  --destructive: #FF577B;
-  --border: rgba(255, 255, 255, 0.15);
-  --input: rgba(255, 255, 255, 0.15);
-  --ring: #00B8EB;
-  --chart-1: #FF577B;
-  --chart-2: #4DDBA8;
-  --chart-3: #00B8EB;
-  --chart-4: #FF8940;
-  --chart-5: #D64DC2;
-  --radius: 0.625rem;
-  --sidebar: #200268;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #D64DC2;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #36128F;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: rgba(255, 255, 255, 0.15);
-  --sidebar-ring: #00B8EB;
-  --panel-surface: rgba(255, 255, 255, 0.92);
-  --panel-elevated: rgba(255, 255, 255, 0.98);
-  --panel-border: #1a1a2e;
-  --panel-muted: rgba(32, 2, 104, 0.08);
-  --panel-text: #200268;
-  --panel-soft-text: rgba(32, 2, 104, 0.6);
-  --control-surface: #ffffff;
-  --control-surface-muted: rgba(32, 2, 104, 0.08);
-  --control-border: rgba(32, 2, 104, 0.22);
-  --control-text: #200268;
-  --control-soft-text: rgba(32, 2, 104, 0.64);
-  --control-disabled-bg: #e5e7eb;
-  --control-disabled-border: #d7dbe8;
-  --control-disabled-text: #8f95a3;
-  --bg-base: radial-gradient(circle at 24% 22%, #ff9adf 0%, #d64dc2 26%, #5b1ad0 62%, #18004c 100%);
-  --bg-blob-1: rgba(250, 250, 57, 0.42);
-  --bg-blob-2: rgba(255, 137, 64, 0.34);
-  --bg-blob-3: rgba(144, 46, 237, 0.36);
-
-  /* --- v2 Glass / alpha tokens --- */
-  --glass-1: rgba(255,255,255,.08);
-  --glass-2: rgba(255,255,255,.12);
-  --glass-border: rgba(255,255,255,.16);
-  --text-dim: rgba(255,255,255,.55);
-  --w-04: rgba(255,255,255,.04);
-  --w-08: rgba(255,255,255,.08);
-  --w-12: rgba(255,255,255,.12);
-  --w-16: rgba(255,255,255,.16);
-  --w-20: rgba(255,255,255,.20);
-  --w-28: rgba(255,255,255,.28);
-  --w-40: rgba(255,255,255,.40);
-  --w-60: rgba(255,255,255,.60);
-  --w-72: rgba(255,255,255,.72);
-
-  /* --- v2 Shadow tokens --- */
-  --shadow-sm: 0 2px 8px rgba(0,0,0,.18);
-  --shadow-md: 0 18px 50px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.14);
-  --shadow-lg: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
-  --shadow-press: 0 4px 0 var(--color-primary-press);
-  /* NOTE: --ring already exists as a color token (#00B8EB); spec --ring (box-shadow) is added as --ring-focus to avoid collision */
-  --ring-focus: 0 0 0 3px color-mix(in srgb, var(--color-info) 55%, transparent);
-
-  /* --- v2 Motion tokens --- */
-  --t-micro: 120ms;
-  --t-quick: 200ms;
-  --t-base: 300ms;
-  --t-slow: 450ms;
-  --ease-out: cubic-bezier(.16,1,.3,1);
-  --ease-in: cubic-bezier(.55,0,1,.45);
-  --ease-in-out: cubic-bezier(.65,0,.35,1);
-  --spring-playful: cubic-bezier(.34,1.56,.64,1);
+@utility z-stage {
+  z-index: 0;
+}
+@utility z-play {
+  z-index: 10;
+}
+@utility z-blackout {
+  z-index: 20;
+}
+@utility z-curtain {
+  z-index: 30;
+}
+@utility z-front {
+  z-index: 40;
+}
+@utility z-dialog {
+  z-index: 50;
+}
+@utility z-toast {
+  z-index: 60;
 }
 
-html[data-color-scheme="dark"] {
-  --background: #0e0627;
-  --foreground: #F8F7FF;
-  --card: #181131;
-  --card-foreground: #F8F7FF;
-  --popover: #181131;
-  --popover-foreground: #F8F7FF;
-  --primary: #F8F7FF;
-  --primary-foreground: #200268;
-  --secondary: #2a1d59;
-  --secondary-foreground: #F8F7FF;
-  --muted: #211845;
-  --muted-foreground: rgba(248, 247, 255, 0.68);
-  --border: rgba(255, 255, 255, 0.12);
-  --input: rgba(255, 255, 255, 0.12);
-  --panel-surface: rgba(22, 15, 42, 0.96);
-  --panel-elevated: rgba(34, 24, 62, 0.98);
-  --panel-border: rgba(255, 255, 255, 0.14);
-  --panel-muted: rgba(255, 255, 255, 0.09);
-  --panel-text: #F8F7FF;
-  --panel-soft-text: rgba(248, 247, 255, 0.82);
-  --control-surface: rgba(43, 31, 76, 0.92);
-  --control-surface-muted: rgba(255, 255, 255, 0.08);
-  --control-border: rgba(255, 255, 255, 0.14);
-  --control-text: #F8F7FF;
-  --control-soft-text: rgba(248, 247, 255, 0.72);
-  --control-disabled-bg: rgba(255, 255, 255, 0.08);
-  --control-disabled-border: rgba(255, 255, 255, 0.08);
-  --control-disabled-text: rgba(248, 247, 255, 0.38);
-  --bg-base: radial-gradient(circle at 28% 18%, #42246f 0%, #241047 34%, #14072c 70%, #090312 100%);
-  --bg-blob-1: rgba(96, 43, 255, 0.2);
-  --bg-blob-2: rgba(214, 77, 194, 0.18);
-  --bg-blob-3: rgba(0, 184, 235, 0.12);
+/* Room for two columns: a desktop, or a phone lying down. */
+@custom-variant sidebyside (@media ((min-width: 64rem) or ((max-height: 30rem) and (min-width: 36rem))));
+/* Phones in landscape, or with the keyboard up. */
+@custom-variant short (@media (max-height: 30rem));
 
-  /* --- v2 Dark-mode glass overrides --- */
-  --glass-1: rgba(255,255,255,.06);
-  --glass-2: rgba(255,255,255,.10);
-  --glass-border: rgba(255,255,255,.12);
-  --text-dim: rgba(255,255,255,.45);
-}
-
-/* ===== BASE RESET ===== */
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  input,
-  textarea {
-    user-select: text;
-    -webkit-user-select: text;
-  }
-
-  body {
-    @apply bg-background text-foreground;
-    overflow-x: hidden;
-    min-height: 100dvh;
-    background: var(--bg-base);
-  }
-
   html {
-    @apply font-sans;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.45;
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-tungsten);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-tungsten);
+    color: var(--color-ink);
+  }
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
   }
 }
 
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(32, 2, 104, 0.25) transparent;
+/* ------------------------------------------------------------------ */
+/* Materials                                                           */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* A slab of felt with a running stitch near the edge. */
+  .felt {
+    --felt: var(--color-tomato);
+    --felt-edge: var(--color-tomato-deep);
+    --stitch: color-mix(in oklab, var(--felt) 45%, var(--color-paper));
+    --lift: 0.3rem;
+    position: relative;
+    border-radius: var(--radius-felt);
+    background: url("/art/texture/felt.webp") 0 0 / 11rem, var(--felt);
+    box-shadow:
+      0 var(--lift) 0 var(--felt-edge),
+      0 calc(var(--lift) + 0.35rem) 0.9rem rgb(10 4 6 / 0.4);
+  }
+  .felt::after {
+    content: "";
+    position: absolute;
+    inset: 0.3rem;
+    border: 2px dashed var(--stitch);
+    border-radius: calc(var(--radius-felt) - 0.3rem);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  .felt-tomato {
+    --felt: var(--color-tomato);
+    --felt-edge: var(--color-tomato-deep);
+  }
+  .felt-tungsten {
+    --felt: var(--color-tungsten);
+    --felt-edge: var(--color-tungsten-deep);
+  }
+  .felt-paper {
+    --felt: var(--color-paper);
+    --felt-edge: var(--color-paper-deep);
+    --stitch: var(--color-paper-deep);
+  }
+  .felt-mint {
+    --felt: var(--color-mint);
+    --felt-edge: var(--color-mint-deep);
+  }
+  .felt-sus {
+    --felt: var(--color-sus);
+    --felt-edge: var(--color-sus-deep);
+  }
+  .felt-dark {
+    --felt: var(--color-backstage-high);
+    --felt-edge: #170a0d;
+    --stitch: #7a4c4f;
+  }
+  .felt-velvet {
+    --felt: var(--color-velvet);
+    --felt-edge: var(--color-velvet-deep);
+  }
+
+  /* Cut paper: cards, ballots, answers. Ink on cream. */
+  .paper {
+    position: relative;
+    border-radius: var(--radius-paper);
+    /* The same fibres as felt, washed out: people read text on this. */
+    background:
+      linear-gradient(rgb(255 240 214 / 0.62) 0 0),
+      url("/art/texture/felt.webp") 0 0 / 16rem,
+      var(--color-paper);
+    color: var(--color-ink);
+    box-shadow:
+      0 1px 0 #fffaf0 inset,
+      0 0.15rem 0 var(--color-paper-deep),
+      0 0.6rem 1.4rem rgb(10 4 6 / 0.45);
+  }
+
+  /* Dark painted board, for quiet panels that sit on the stage. */
+  .board {
+    position: relative;
+    border-radius: var(--radius-felt);
+    background: rgb(32 16 20 / 0.92);
+    box-shadow:
+      0 0 0 1px rgb(255 240 214 / 0.09) inset,
+      0 0.8rem 2rem rgb(10 4 6 / 0.45);
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: 0.005em;
+  }
+  .display-shadow {
+    text-shadow: 0 0.06em 0 rgb(26 15 18 / 0.85);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
+/* ------------------------------------------------------------------ */
+/* Stage: driven by data attributes on <html>, written by control.ts.    */
+/* Nothing here re-renders React, and only opacity/transform animate.  */
+/* ------------------------------------------------------------------ */
+.stage-set {
+  transform: scale(var(--cam, 1));
+  transform-origin: 50% 62%;
+  transition: transform 1.8s var(--ease-stage);
+}
+[data-camera="close"] {
+  --cam: 1.14;
+}
+[data-camera="tight"] {
+  --cam: 1.3;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(32, 2, 104, 0.25);
-  border-radius: 999px;
-}
-
-/* ===== GLASS PANEL (overrides panel/control tokens for translucent cards) ===== */
-.glass-panel {
-  --panel-text: #F8F7FF;
-  --panel-soft-text: rgba(248, 247, 255, 0.7);
-  --panel-muted: rgba(255, 255, 255, 0.08);
-  --control-surface: rgba(255, 255, 255, 0.12);
-  --control-border: rgba(255, 255, 255, 0.18);
-  --control-text: #F8F7FF;
-  --control-soft-text: rgba(248, 247, 255, 0.6);
-  --control-surface-muted: rgba(255, 255, 255, 0.08);
-  --control-disabled-bg: rgba(255, 255, 255, 0.06);
-  --control-disabled-border: rgba(255, 255, 255, 0.08);
-  --control-disabled-text: rgba(248, 247, 255, 0.38);
-}
-
-.glass-panel .custom-scrollbar {
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
-}
-
-.glass-panel .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.25);
-}
-
-.glass-shell {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06)),
-    rgba(7, 4, 18, 0.28);
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(24px);
-}
-
-.glass-shell::before {
-  content: "";
+.stage-light {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease-out;
+}
+.stage-light-warm {
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 28%),
-    linear-gradient(330deg, rgba(255, 255, 255, 0.08), transparent 38%);
+    radial-gradient(60% 75% at 50% 0%, rgb(255 183 50 / 0.26), transparent 72%),
+    radial-gradient(90% 45% at 50% 104%, rgb(168 30 43 / 0.3), transparent 75%);
+}
+.stage-light-suspense {
+  background: radial-gradient(
+    42% 58% at 50% 44%,
+    rgb(255 200 110 / 0.13) 0%,
+    rgb(12 5 7 / 0.35) 48%,
+    rgb(12 5 7 / 0.86) 100%
+  );
+}
+.stage-light-sus {
+  background:
+    radial-gradient(75% 85% at 50% 108%, rgb(198 244 50 / 0.62), rgb(120 160 10 / 0.24) 46%, transparent 76%),
+    linear-gradient(rgb(8 12 2 / 0.72), rgb(16 24 2 / 0.3));
+}
+.stage-light-party {
+  background:
+    radial-gradient(48% 80% at 18% 0%, rgb(255 183 50 / 0.42), transparent 70%),
+    radial-gradient(48% 80% at 82% 0%, rgb(255 143 122 / 0.42), transparent 70%),
+    radial-gradient(90% 50% at 50% 106%, rgb(240 68 46 / 0.4), transparent 72%);
+}
+[data-light="warm"] .stage-light-warm,
+[data-light="suspense"] .stage-light-suspense,
+[data-light="sus"] .stage-light-sus,
+[data-light="party"] .stage-light-party {
+  opacity: 1;
 }
 
-.glass-shell::after {
-  content: "";
-  position: absolute;
-  left: 8%;
-  top: -18%;
-  height: 16rem;
-  width: 16rem;
-  border-radius: 999px;
+/* Blackout sits above the actors, below the curtain. Cuts, not fades. */
+.stage-blackout {
+  background: #0a0405;
+  opacity: 0;
   pointer-events: none;
-  opacity: 0.9;
-  background: radial-gradient(circle, var(--glass-accent, rgba(214, 77, 194, 0.26)) 0%, transparent 72%);
-  filter: blur(44px);
+  transition: opacity 0.35s ease-out;
+}
+[data-light="out"] .stage-blackout {
+  opacity: 0.97;
+  transition-duration: 0.04s;
 }
 
-.glass-section {
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(18px);
+/* The cloth. Phones get a lighter cut of the same photo. */
+:root {
+  --cloth-left: url("/art/stage/cortina-esquerda.webp");
+  --cloth-right: url("/art/stage/cortina-direita.webp");
 }
-
-.glass-field {
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(10, 6, 26, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 14px 36px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(16px);
-}
-
-.glass-input,
-.glass-textarea {
-  width: 100%;
-  background: transparent;
-  color: #f8f7ff;
-  font-family: var(--font-body);
-  outline: none;
-}
-
-.glass-input {
-  min-height: 3rem;
-  padding: 0.85rem 1rem;
-}
-
-.glass-textarea {
-  min-height: 7.25rem;
-  resize: none;
-  padding: 0.95rem 1rem;
-  line-height: 1.55;
-}
-
-.glass-input::placeholder,
-.glass-textarea::placeholder {
-  color: rgba(248, 247, 255, 0.45);
-}
-
-.glass-tone-neutral {
-  --glass-accent: rgba(255, 255, 255, 0.18);
-}
-
-.glass-tone-safe {
-  --glass-accent: rgba(77, 219, 168, 0.3);
-}
-
-.glass-tone-impostor {
-  --glass-accent: rgba(255, 87, 123, 0.32);
-}
-
-.glass-tone-special {
-  --glass-accent: rgba(214, 77, 194, 0.32);
-}
-
-.glass-tone-info {
-  --glass-accent: rgba(0, 184, 235, 0.28);
-}
-
-.post-it-paper {
-  box-shadow:
-    0 18px 32px rgba(0, 0, 0, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.reaction-pill {
-  animation: float-up-fade var(--reaction-duration, 3000ms) ease-out both;
-  transform-origin: center bottom;
-  will-change: transform, opacity;
-}
-
-/* ===== REDUCED MOTION GUARD ===== */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+@media (max-width: 40rem) {
+  :root {
+    --cloth-left: url("/art/stage/cortina-esquerda-celular.webp");
+    --cloth-right: url("/art/stage/cortina-direita-celular.webp");
   }
 }
 
-/* ===== v2 QUALITY UTILITIES ===== */
-.tnum { font-variant-numeric: tabular-nums; }
-
-h1, h2, h3 { text-wrap: balance; }
-p { text-wrap: pretty; }
-
-.visually-hidden {
+.curtain-panel {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
+  inset-block: -2%;
+  width: 54%;
+  background-size: 100% 100%;
+  background-color: var(--color-velvet-deep);
+  transition: transform 0.95s var(--ease-curtain);
+  will-change: transform;
 }
-
-/* ===== KEYFRAMES ===== */
-@keyframes bounce-result {
-  0%, 100% {
-    transform: scale(1);
-  }
-  30% {
-    transform: scale(0.85);
-  }
-  60% {
-    transform: scale(1.05);
-  }
+.curtain-left {
+  background-image: var(--cloth-left);
+  left: 0;
+  transform: translate3d(-104%, 0, 0);
 }
-
-@keyframes shake {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  10%, 50%, 90% {
-    transform: translateX(-10px);
-  }
-  30%, 70% {
-    transform: translateX(10px);
-  }
+.curtain-right {
+  background-image: var(--cloth-right);
+  right: 0;
+  transform: translate3d(104%, 0, 0);
 }
-
-@keyframes fade-in {
+[data-curtain="closed"] .curtain-panel {
+  transform: translate3d(0, 0, 0);
+  transition-duration: 0.7s;
+}
+/* First paint: the curtain is already closed and opens by itself, without JS. */
+html:not([data-curtain]) .curtain-left {
+  animation: curtain-left-in 1.25s var(--ease-curtain) 0.15s backwards;
+}
+html:not([data-curtain]) .curtain-right {
+  animation: curtain-right-in 1.25s var(--ease-curtain) 0.15s backwards;
+}
+@keyframes curtain-left-in {
   from {
-    opacity: 0;
-    transform: scale(0.23);
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes curtain-right-in {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.stage-shake {
+  animation: stage-shake 0.42s linear;
+}
+@keyframes stage-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-7px, 4px, 0) rotate(-0.4deg);
+  }
+  35% {
+    transform: translate3d(6px, -5px, 0) rotate(0.35deg);
+  }
+  55% {
+    transform: translate3d(-4px, 3px, 0);
+  }
+  75% {
+    transform: translate3d(2px, -2px, 0);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Puppets                                                             */
+/* ------------------------------------------------------------------ */
+.puppet {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  transform-origin: 50% 100%;
+}
+.puppet-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+.puppet[data-idle] .puppet-body {
+  animation: puppet-idle var(--beat, 4s) ease-in-out var(--offset, 0s) infinite;
+}
+.puppet[data-talking] .puppet-body {
+  animation: puppet-talk 0.36s ease-in-out infinite alternate;
+}
+.puppet-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+@keyframes puppet-idle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-0.9deg);
+  }
+  50% {
+    transform: translate3d(0, 1.8%, 0) rotate(1.1deg);
+  }
+}
+@keyframes puppet-talk {
+  from {
+    transform: scale(1, 1) rotate(-1.2deg);
   }
   to {
-    opacity: 1;
-    transform: scale(1);
+    transform: scale(0.985, 1.035) rotate(1.4deg);
   }
 }
 
-@keyframes background-float-a {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(2%, -3%, 0) scale(1.08);
-  }
-}
-
-@keyframes background-float-b {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-3%, 2%, 0) scale(1.06);
-  }
-}
-
-@keyframes glass-breathe {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.88;
-  }
-  50% {
-    transform: scale(1.05);
+@keyframes lamp {
+  0%,
+  100% {
     opacity: 1;
   }
+  50% {
+    opacity: 0.55;
+  }
 }
-
-@keyframes glass-sheen {
-  0% {
-    transform: translateX(-120%) skewX(-18deg);
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.72;
-  }
+@keyframes sway {
+  0%,
   100% {
-    transform: translateX(170%) skewX(-18deg);
-    opacity: 0;
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+@keyframes countdown-drain {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 1;
   }
 }
 
-@keyframes float-up-fade {
-  0% {
-    opacity: 0;
-    transform:
-      translate3d(var(--reaction-drift, 0px), 8px, 0)
-      scale(var(--reaction-scale, 0.96))
-      rotate(var(--reaction-tilt, 0deg));
-  }
-  12% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform:
-      translate3d(
-        calc(var(--reaction-drift, 0px) + var(--reaction-sway, 0px)),
-        calc(-1 * var(--reaction-rise, 72px)),
-        0
-      )
-      scale(calc(var(--reaction-scale, 1) * 1.04))
-      rotate(calc(var(--reaction-tilt, 0deg) + 2deg));
-  }
+/* A slab nobody can press yet is out of the light, but still easy to read.
+   Outside the layers, so it wins over the tone and opacity utilities. */
+button.felt:disabled {
+  --felt: #38212a;
+  --felt-edge: #1d0f14;
+  --stitch: #6d4a4e;
+  color: #cdb394;
+  opacity: 1;
+  filter: none;
 }
 
-/* A translateX gradient sweep, for highlight/shine effects.
-   Apply to an overlay element; the gradient is supplied by the element's bg. */
-@keyframes shimmer-sweep {
-  0% {
-    transform: translateX(-130%);
-  }
-  100% {
-    transform: translateX(130%);
-  }
+/* Dialogs and toasts (Base UI data attributes). */
+.sheet-backdrop {
+  background: rgb(10 4 6 / 0.72);
+  transition: opacity 0.25s ease-out;
+}
+.sheet-popup {
+  transition:
+    transform 0.42s var(--ease-stage),
+    opacity 0.2s ease-out;
+}
+.sheet-backdrop[data-starting-style],
+.sheet-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.sheet-popup[data-starting-style],
+.sheet-popup[data-ending-style] {
+  transform: translate3d(0, 2.5rem, 0) rotate(-0.6deg);
+  opacity: 0;
+}
+.sheet-popup[data-ending-style] {
+  transition-duration: 0.18s;
 }
 
-/* background-position shift for dashed "sneaky" outlines (marching ants). */
-@keyframes marching-ants {
-  0% {
-    background-position: 0 0, 0 0, 0 0, 0 0;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
-  100% {
-    background-position: 16px 0, -16px 0, 0 16px, 0 -16px;
+  .stage-set,
+  .curtain-panel,
+  .sheet-popup {
+    transition-duration: 0.01ms !important;
   }
-}
-
-/* ===== v2 SHINE / SNEAKY UTILITIES ===== */
-/* Shimmer overlay: a moving highlight band. Parent should be relative + overflow-hidden. */
-.shimmer-sweep {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 70%
-  );
-  animation: var(--animate-shimmer-sweep);
-}
-
-/* Dashed animated "sneaky" outline drawn with 4 edge gradients so it can march. */
-.marching-ants {
-  background-image:
-    linear-gradient(90deg, var(--ants-color, var(--w-60)) 50%, transparent 50%),
-    linear-gradient(90deg, var(--ants-color, var(--w-60)) 50%, transparent 50%),
-    linear-gradient(0deg, var(--ants-color, var(--w-60)) 50%, transparent 50%),
-    linear-gradient(0deg, var(--ants-color, var(--w-60)) 50%, transparent 50%);
-  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
-  background-size: 16px 2px, 16px 2px, 2px 16px, 2px 16px;
-  background-position: 0 0, 0 100%, 0 0, 100% 0;
-  animation: var(--animate-marching-ants);
+  .dial-ring {
+    animation: none !important;
+    stroke-dashoffset: var(--gone);
+  }
+  /* A curtain that jumps is worse than one that fades. */
+  [data-camera] {
+    --cam: 1;
+  }
 }

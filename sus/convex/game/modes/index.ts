@@ -1,0 +1,12 @@
+import type { ModeId } from "../types.js";
+import type { ModeDefinition } from "./definition.js";
+import { masterMode } from "./master.js";
+import { questionMode } from "./question.js";
+import { wordMode } from "./word.js";
+
+/** Adding a mode: one file here, one line below, one id in types.ts. */
+export const MODES: Record<ModeId, ModeDefinition> = {
+  word: wordMode,
+  question: questionMode,
+  master: masterMode,
+};

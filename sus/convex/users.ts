@@ -1,32 +1,40 @@
-import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { auth } from "./auth";
+import { mutation, query } from "./_generated/server.js";
+import { auth } from "./auth.js";
+
+const LINK_LIMIT = 500;
 
 export const current = query({
   args: {},
   handler: async (ctx) => {
     const userId = await auth.getUserId(ctx);
-    if (userId === null) {
-      return null;
-    }
-    return await ctx.db.get(userId);
+    if (userId === null) return null;
+    return await ctx.db.get("users", userId);
   },
 });
 
+/** Hands the matches this browser played as a guest over to the account. */
 export const linkSession = mutation({
   args: { sessionId: v.string() },
-  handler: async (ctx) => {
+  handler: async (ctx, args): Promise<{ players: number; matches: number } | null> => {
     const userId = await auth.getUserId(ctx);
-    if (!userId) {
-      return;
-    }
+    if (!userId) return null;
 
-    // In a more complex app we could query existing players by sessionId
-    // and update them to use the userId. 
-    // Here we just make sure there's a link if we need it later.
-    // However, users table schema is controlled by Convex Auth,
-    // so we might need a separate table to store user settings/metadata,
-    // or just rely on passing the auth.getUserId(ctx) whenever they are logged in.
-    return { success: true, userId };
+    const players = await ctx.db
+      .query("gamePlayers")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .take(LINK_LIMIT);
+    // Rows that already belong to an account stay with it: two people may
+    // share a computer.
+    const freeMatches = await ctx.db
+      .query("gameHistory")
+      .withIndex("by_session_user", (q) =>
+        q.eq("sessionId", args.sessionId).eq("userId", undefined)
+      )
+      .take(LINK_LIMIT);
+    const freePlayers = players.filter((player) => player.userId === undefined && !player.isBot);
+    for (const player of freePlayers) await ctx.db.patch("gamePlayers", player._id, { userId });
+    for (const match of freeMatches) await ctx.db.patch("gameHistory", match._id, { userId });
+    return { players: freePlayers.length, matches: freeMatches.length };
   },
 });

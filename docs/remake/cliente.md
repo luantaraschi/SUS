@@ -1,0 +1,23 @@
+# SUS: como montar uma tela
+
+Contrato da base do cliente. Quem escreve tela usa estas peças e não cria outra versão delas.
+
+## Peças
+- `@/ui`: `Button` (`tone` tomato, tungsten, paper, mint, dark; `size` sm, md, lg; `pending`), `ButtonLink`, `IconButton` (exige `label`), `TextField`, `TextArea`, `Toggle`, `Segmented`, `Stepper`, `Slider`, `Sheet` (único modal), `Confirm`, `toast(texto, "error"?)`, `Countdown`, `Sign` (placa com lâmpadas).
+- Materiais em `globals.css`: `.felt` mais `.felt-<tom>`, `.paper`, `.board`, `.display`, `.display-shadow`. Camadas: `z-stage`, `z-play`, `z-blackout`, `z-curtain`, `z-front`, `z-dialog`, `z-toast`. Variante `short:` para tela baixa.
+- `@/stage`: `stage.light(...)`, `stage.camera(...)`, `stage.curtain(...)`, `stage.shake()`, `stage.burst("confetti" | "fluff" | "ballots", { x, y, amount })`, `buzz(padrão)`, `Puppet`, `CAST`, `resolveCast`.
+- `@/director/audio`: `playSfx`, `setMusic`, `say`, `duck`. `@/director/clock`: `serverNow()`, `useTimeline(início, marcas)`, `useBeats(início, batidas)`. A deixa de entrada de cada fase (luz, trilha, locutor) já é tocada por `Match` a partir de `director/cues.ts`: a tela só cuida do que acontece dentro da fase.
+- `@/game/GameProvider`: `useGame()`, `useRound()`, `useGameMutation(api.game.match.vote)` devolve `[executar, pendente]`, já com sala, sessão, trava de toque duplo e aviso de erro.
+- `CastMember` põe um jogador em cena. O `layoutId` faz o boneco andar entre as telas, então cada jogador aparece no máximo uma vez por vez.
+
+## Regras
+- Fase é um componente sem props em `src/game/phases/`, ligado em `src/game/registry.tsx`. A moldura (barra, bonecos no balcão, conversa) é de `Match`.
+- Arte pronta: `/art/props/*.webp` (envelope-fechado, envelope-aberto, urna, cruzeta, holofote, tomate, tomate-splat, trofeu, microfone, carimbo, modo-palavra, modo-pergunta, modo-mestre), `/art/brand/logo.webp`, `/art/stage/*`.
+- `m` de `motion/react-m`, nunca `motion.*` (o `LazyMotion` está em modo estrito). Os recursos carregam depois da hidratação, então conteúdo que precisa aparecer logo não pode nascer com `initial={{ opacity: 0 }}`: use CSS.
+- Só `transform` e `opacity` animam. Nada de `backdrop-filter` nem `filter: blur` animado.
+- Verde `sus` só para o impostor, e só quando a tela já pode dizer isso.
+- Nada na tela pode denunciar o papel de quem segura o celular: nem cor, nem tempo, nem som, nem vibração, nem altura do bloco.
+
+## Ver uma tela sem partida
+`/dev/cena` (só em desenvolvimento) monta qualquer fase com dados inventados:
+`?phase=intro|writing|deal|speaking|answering|reveal|discussion|voting|runoff|verdict|guess|results|lobby|podium&mode=word|question|master&n=3..12&role=crew|impostor|master|spectator&outcome=caught|stolen|escaped|tied|silent|void&host=0|1&done=0|1&sus=1..3&stress=0|1`

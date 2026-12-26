@@ -1,0 +1,153 @@
+/* Loops for the social layer. Reduced motion is handled in globals.css. */
+.dot {
+  animation: dot 0.9s ease-in-out infinite;
+}
+.dot:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.dot:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@keyframes dot {
+  0%,
+  60%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translate3d(0, -0.3rem, 0);
+    opacity: 1;
+  }
+}
+
+.clapLeft,
+.clapRight {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.clapping .clapLeft,
+.clapping .clapRight {
+  animation: clap 0.24s ease-in infinite alternate;
+}
+@keyframes clap {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+
+.laughing {
+  transform-origin: 50% 80%;
+  animation: laughing 0.17s ease-in-out infinite alternate;
+}
+@keyframes laughing {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-7deg);
+  }
+  to {
+    transform: translate3d(0, -7%, 0) rotate(6deg);
+  }
+}
+
+/* A placard held by somebody who cannot keep still. */
+.held {
+  transform-origin: 50% 100%;
+  animation: held 0.75s ease-in-out infinite alternate;
+}
+@keyframes held {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+/* Lands flat, hangs for a beat, then gravity remembers it. */
+.drip {
+  transform-origin: 50% 20%;
+  animation: drip 2.6s var(--ease-stage) both;
+}
+@keyframes drip {
+  0% {
+    transform: scale(0.35);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  7% {
+    transform: scale(1.16, 1.06);
+  }
+  13% {
+    transform: scale(1);
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  38% {
+    transform: translate3d(0, 1%, 0) scale(1, 1.02);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 24%, 0) scale(0.94, 1.14);
+    opacity: 0;
+  }
+}
+
+/* Sits on the head until it slides off. */
+.perch {
+  transform-origin: 50% 90%;
+  animation: perch 2.6s ease-in-out both;
+}
+@keyframes perch {
+  0% {
+    transform: rotate(-30deg) scale(1.15, 0.8);
+  }
+  10% {
+    transform: rotate(16deg) scale(0.96, 1.06);
+  }
+  22%,
+  66% {
+    transform: rotate(8deg);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  100% {
+    transform: translate3d(46%, 130%, 0) rotate(150deg);
+    opacity: 0;
+  }
+}
+
+/* Applause and laughter: hang over the target, then leave. */
+.linger {
+  animation: linger 2.6s var(--ease-stage) both;
+}
+@keyframes linger {
+  0% {
+    transform: scale(1.3, 0.8);
+  }
+  9% {
+    transform: scale(0.94, 1.08);
+  }
+  17%,
+  80% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -40%, 0) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* globals.css jumps animations to their last frame, which here is "gone". */
+  .drip,
+  .perch,
+  .linger {
+    animation: none;
+  }
+}

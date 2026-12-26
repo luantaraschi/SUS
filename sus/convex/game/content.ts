@@ -1,0 +1,139 @@
+import type { Doc, Id } from "../_generated/dataModel.js";
+import type { MutationCtx } from "../_generated/server.js";
+import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
+import { drawUnused } from "./core.js";
+import { clueLeaksWord, normalizeText } from "./text.js";
+import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
+
+export type ContentKind = "word" | "question";
+
+export type ContentItem = { main: string; alt: string | null; aliases: readonly string[] };
+export type ContentPack = { key: string; title: string; icon: string; items: ContentItem[] };
+
+// Optional fields may or may not exist in the catalog; read them defensively.
+type WordSource = { word: string; hint: string; aliases?: readonly string[] };
+type QuestionSource = { question: string; impostorQuestion: string };
+
+const CATALOG: Record<ContentKind, ContentPack[]> = {
+  word: DEFAULT_WORD_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map((item: WordSource) => ({
+      main: item.word,
+      alt: item.hint || null,
+      aliases: item.aliases ?? [],
+    })),
+  })),
+  question: DEFAULT_QUESTION_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map((item: QuestionSource) => ({
+      main: item.question,
+      alt: item.impostorQuestion,
+      aliases: [],
+    })),
+  })),
+};
+
+const DEFAULT_PACK_KEY = "classico";
+const USED_ITEMS_LIMIT = 1000;
+
+export function officialPacks(kind: ContentKind): readonly ContentPack[] {
+  return CATALOG[kind];
+}
+
+export function findOfficialPack(kind: ContentKind, key: string): ContentPack | null {
+  return CATALOG[kind].find((pack) => pack.key === key) ?? null;
+}
+
+export function defaultPack(kind: ContentKind): ContentPack {
+  return findOfficialPack(kind, DEFAULT_PACK_KEY) ?? CATALOG[kind][0]!;
+}
+
+export function describeOfficial(pack: ContentPack): Doc<"gameRooms">["pack"] {
+  return {
+    ref: { source: "official", key: pack.key },
+    title: pack.title,
+    count: pack.items.length,
+  };
+}
+
+function customItems(pack: Doc<"customPacks">) {
+  // Older packs predate the size limits and the check on hints.
+  const textLimit = LIMITS.questionLength;
+  return pack.items.slice(0, PACK_LIMITS.items).map((item) => {
+    const main = item.content.slice(0, textLimit);
+    const alt = item.hint.slice(0, textLimit);
+    const isUseless = pack.mode === "word" && clueLeaksWord(alt, main, []);
+    return { main, alt: isUseless ? null : alt || null };
+  });
+}
+
+async function snapshotOf(ctx: MutationCtx, roomId: Id<"gameRooms">) {
+  return await ctx.db
+    .query("matchPacks")
+    .withIndex("by_room", (q) => q.eq("roomId", roomId))
+    .first();
+}
+
+/**
+ * Freezes a custom pack for the match: editing or deleting it halfway through
+ * must not change what the table is playing. Returns false when it is gone, or
+ * now holds the other kind of content, and no copy of it was kept.
+ */
+export async function snapshotPack(
+  ctx: MutationCtx,
+  room: Doc<"gameRooms">,
+  kind: ContentKind
+): Promise<boolean> {
+  const ref: PackRef = room.pack.ref;
+  if (ref.source === "official") return true;
+  const existing = await snapshotOf(ctx, room._id);
+  const pack = await ctx.db.get("customPacks", ref.id);
+  // A rematch may still use the copy made for the previous match.
+  if (!pack || pack.mode !== kind) return existing !== null && existing.title === room.pack.title;
+  if (existing) await ctx.db.delete("matchPacks", existing._id);
+  await ctx.db.insert("matchPacks", {
+    roomId: room._id,
+    title: pack.title,
+    items: customItems(pack),
+  });
+  // It may have been edited after the host chose it.
+  await ctx.db.patch("gameRooms", room._id, {
+    pack: { ref, title: pack.title, count: pack.items.length },
+  });
+  return true;
+}
+
+/** Draws the secret of a round and records it as used by the room. */
+export async function drawContent(
+  ctx: MutationCtx,
+  room: Doc<"gameRooms">,
+  kind: ContentKind
+): Promise<NonNullable<Doc<"gameRounds">["content"]>> {
+  const ref = room.pack.ref;
+  let items: readonly ContentItem[] = [];
+  if (ref.source === "official") {
+    items = (findOfficialPack(kind, ref.key) ?? defaultPack(kind)).items;
+  } else {
+    const snapshot = await snapshotOf(ctx, room._id);
+    items = snapshot?.items.map((item) => ({ ...item, aliases: [] })) ?? [];
+  }
+  const keyOf = (item: ContentItem) => normalizeText(item.main);
+  const item =
+    drawUnused(items, keyOf, room.usedItems, Math.random) ??
+    drawUnused(defaultPack(kind).items, keyOf, room.usedItems, Math.random)!;
+  await ctx.db.patch("gameRooms", room._id, {
+    usedItems: [...room.usedItems.filter((key) => key !== keyOf(item)), keyOf(item)].slice(
+      -USED_ITEMS_LIMIT
+    ),
+  });
+  return {
+    main: item.main,
+    alt: item.alt,
+    aliases: [...item.aliases],
+    category: room.pack.title,
+  };
+}
