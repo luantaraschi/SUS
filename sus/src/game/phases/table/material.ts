@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { PlayerId, RoundId } from "../../../../convex/game/types";
 import { useRound } from "@/game/GameProvider";
-import { modeInfo } from "@/game/modes";
+import { modeInfo, talkOf } from "@/game/modes";
 import { nameOf } from "../finale/people";
 import { tallyLabel, tallyOf } from "./replay";
 
@@ -22,7 +22,9 @@ export function useMaterial() {
   const game = useRound();
   const { round, me } = game;
   return useMemo(() => {
-    const { evidence } = modeInfo(game.room.modeId);
+    const mode = modeInfo(game.room.modeId);
+    const { evidence } = mode;
+    const talk = talkOf(mode);
     const isQuestion = evidence === "answers";
     const drawing = evidence === "drawing" ? round.drawing : null;
     let lines: Line[];
@@ -61,12 +63,13 @@ export function useMaterial() {
       isQuestion,
       /** Set when what the table argues over is the sheet. */
       drawing,
-      title: isQuestion ? round.questionMain : round.category,
+      title: isQuestion ? round.questionMain : (round.scale?.topic ?? round.category),
       lines,
       lineOf: (id: PlayerId | null) => lines.find((line) => line.id === id),
       /** False when the whole table played out loud. */
       hasWords: lines.some((line) => line.said.length > 0),
-      noun: isQuestion ? "respostas" : "pistas",
+      talk,
+      noun: isQuestion ? "respostas" : talk.many,
     };
   }, [game, round, me.id]);
 }

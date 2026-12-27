@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { playSfx } from "@/director/audio";
+import { polesOf } from "../../../convex/game/scale";
 import { errorText } from "@/game/GameProvider";
 import { cn } from "@/lib/cn";
 import { stage } from "@/stage";
@@ -28,8 +29,8 @@ type Copy = {
   placeholder: string;
   /** Before there is anything to preview. */
   empty: string;
-  /** The name of the second half of a line, in the preview. */
-  second: string;
+  /** The name of the second half of a line, in the preview. Null when it is the two ends of a ruler. */
+  second: string | null;
 };
 
 const COPY: Record<PackKind, Copy> = {
@@ -63,6 +64,16 @@ const COPY: Record<PackKind, Copy> = {
     placeholder: "Praia / Piscina\nSogra / Cunhada\nBoteco / Padaria",
     empty: "Escreva ou cole a lista. Cada linha vira duas irmãs: uma vai para a mesa, a outra para o impostor.",
     second: "Irmã",
+  },
+  scale: {
+    one: "escala",
+    many: "escalas",
+    atLeast: "uma escala",
+    modes: "Serve no modo De 0 a 10.",
+    hint: "Uma por linha: o tema, dois pontos, o que é um 0 e o que é um 10, com uma barra no meio.",
+    placeholder: "Comida: horrível / perfeita\nDesculpa para faltar: ninguém acredita / comovente\nTio no churrasco: some / assume a grelha",
+    empty: "Escreva ou cole a lista. Cada linha vira uma régua, e o número secreto sai no sorteio.",
+    second: null,
   },
 };
 
@@ -173,7 +184,9 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
               { value: "word", label: "Palavras" },
               { value: "question", label: "Perguntas" },
               { value: "pair", label: "Irmãs" },
+              { value: "scale", label: "Escalas" },
             ]}
+            className="max-sm:grid max-sm:grid-cols-2"
           />
           <p aria-live="polite" className="mt-2 text-base text-sand">
             {copy.modes}
@@ -277,7 +290,9 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
                   </button>
                 ) : (
                   <span className="block leading-snug text-ink/75">
-                    {line.hint ? (
+                    {second === null ? (
+                      <Poles hint={line.hint} />
+                    ) : line.hint ? (
                       <>
                         <span className="font-semibold">{second}:</span> {line.hint}
                       </>
@@ -292,5 +307,24 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
         </ol>
       )}
     </section>
+  );
+}
+
+/** Both ends of a ruler, each behind its number. */
+function Poles({ hint }: { hint: string }) {
+  const poles = polesOf(hint);
+  if (!poles) return null;
+  return (
+    <span className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
+      {[
+        { step: 0, text: poles.low, tint: "bg-mint-deep" },
+        { step: 10, text: poles.high, tint: "bg-tomato-deep" },
+      ].map(({ step, text, tint }) => (
+        <span key={step} className="flex min-w-0 items-baseline gap-1.5">
+          <span className={cn("display min-w-6 shrink-0 rounded-md px-1 text-center text-lg leading-6 text-paper tabular-nums", tint)}>{step}</span>
+          <span className="min-w-0">{text}</span>
+        </span>
+      ))}
+    </span>
   );
 }

@@ -200,6 +200,53 @@
   }
 }
 
+/* The number and the ruler share the card: what is left of the height goes to the number. */
+.rulerCard {
+  gap: min(0.45rem, 2.4cqh);
+  --ruler-h: clamp(1.9rem, 19cqh, 3.6rem);
+}
+.number {
+  font-size: min(24cqw, 36cqh);
+  line-height: 0.85;
+}
+.stretchText {
+  font-size: min(11.5cqw, 24cqh);
+  line-height: 0.9;
+}
+.leadRow {
+  gap: 2.5cqw;
+}
+.leadRow > * {
+  white-space: nowrap;
+  font-size: clamp(0.875rem, 5.2cqw, 1.35rem);
+}
+.leadRow > .stretchText {
+  font-size: min(9.4cqw, 24cqh);
+}
+.topic {
+  font-size: clamp(1rem, min(6.4cqw, 11cqh), 2rem);
+}
+.topicLong {
+  font-size: clamp(0.95rem, min(5cqw, 9cqh), 1.5rem);
+}
+.topicLongest {
+  font-size: clamp(0.8rem, min(4.4cqw, 8cqh), 1.3rem);
+}
+.poles {
+  font-size: clamp(0.875rem, min(4.2cqw, 8.5cqh), 1.25rem);
+}
+.polesLong {
+  font-size: clamp(0.78rem, min(4cqw, 7.5cqh), 1.25rem);
+}
+@container (max-height: 11rem) {
+  .rulerCard .lead {
+    font-size: 0.875rem;
+  }
+  .topicLong {
+    font-size: 0.8rem;
+  }
+}
+
 /* ------------------------------------------------------- sign and ropes */
 .rope {
   width: 0.55rem;

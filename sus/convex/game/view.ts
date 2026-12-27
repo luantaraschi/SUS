@@ -135,6 +135,12 @@ function drawingView(table: LiveTable): RoundView["drawing"] {
   };
 }
 
+/** Everybody plays on the same scale. Where on it is the secret, and stays out of here. */
+function scaleView(table: LiveTable): RoundView["scale"] {
+  const scale = table.round.content?.scale;
+  return scale ? { topic: scale.topic, low: scale.low, high: scale.high } : null;
+}
+
 function answersView(table: LiveTable): Answer[] {
   if (!ANSWERS_SHOWN.includes(table.round.phase)) return [];
   if (!MODES[table.round.modeId].phases.answering) return [];
@@ -150,7 +156,7 @@ function answersView(table: LiveTable): Answer[] {
 
 function resultView(table: LiveTable, result: RoundResult): RoundView["result"] {
   const { content, number } = table.round;
-  const shown = content ? MODES[table.round.modeId].unveil(content) : null;
+  const shown = content ? MODES[table.round.modeId].unveil(content, table.settings) : null;
   return {
     outcome: result.outcome,
     impostorIds: result.impostorIds,
@@ -205,6 +211,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
     phaseStartedAt: round.phaseStartedAt,
     phaseEndsAt: round.phaseEndsAt,
     category: round.content?.category ?? null,
+    scale: scaleView(table),
     impostorCount: round.impostorCount,
     masterId: round.masterId,
     participantIds: table.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId),

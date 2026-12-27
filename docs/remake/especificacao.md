@@ -10,12 +10,12 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
 5. **O suspense é de todos.** Vereditos e revelações seguem o relógio do servidor, então a mesa inteira vê junto.
 
 ## Regras
-| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` |
-|---|---|---|---|---|---|
-| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 |
-| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela |
-| O impostor sabe? | sim | sim | só no veredito | sim | só no veredito |
-| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra |
+| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` | De 0 a 10 `scale` |
+|---|---|---|---|---|---|---|
+| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 | 3 |
+| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela | número de 0 a 10; o impostor recebe uma faixa ou nada |
+| O impostor sabe? | sim | sim | só no veredito | sim | só no veredito | sim |
+| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra | as da Palavra |
 
 - **Impostores:** teto por quem pode receber o papel, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor nem conta para o teto.
 - **Mestre:** definido antes do sorteio dos impostores. Até a revelação, cada pessoa vê no debate a pergunta que recebeu, e a plateia não vê nenhuma. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
@@ -29,14 +29,19 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
   - Última chance: o impostor descobre no veredito e tenta a palavra da mesa. Repetir a palavra do próprio cartão nunca vale como acerto. A palavra dele aparece para todos no resultado.
   - Pacote escrito pelas pessoas: o par é recusado quando um palpite serviria para as duas palavras (`areAlike`, em `text.ts`), como em Menino e Menina.
   - Bots: nunca escrevem pista que contenha uma das duas palavras.
+- **De 0 a 10:** a régua da rodada (`round.scale`: o tema e o que valem o 0 e o 10) é pública desde o começo e igual para todos, plateia inclusive. O segredo é o número sorteado nela. Na sua vez, cada pessoa dá um exemplo que valha aquele número.
+  - Dica: o impostor recebe uma faixa de cinco números seguidos ("Entre 4 e 8"), sempre dentro da régua e sempre com o número dentro. A faixa é sorteada antes, e o número sai dela com chance igual para os cinco, então nenhum lugar da faixa vale mais como chute. As duas faixas das pontas saem mais, para o 0 e o 10 não ficarem raros demais. Sem dica, ele joga só com a régua.
+  - Exemplo escrito: um número solto ("7", "nota sete", "entre 6 e 8") é recusado para qualquer papel, com a mesma frase. Um exemplo que contenha o número do próprio cartão, em algarismo ou por extenso ("os sete anões", para um 7), é recusado só para a tripulação. O impostor não tem o número no cartão, então nunca ouve essa recusa: ela confirmaria o número. "Um" por extenso não conta como 1, porque quase sempre é artigo.
+  - Última chance: só vale um número inteiro de 0 a 10, e só o exato rouba a rodada. Errar por um é errar.
+  - Bots: não entendem do tema, então dizem a altura ("Passa da metade com folga"), com uma folga de até 2 para cada lado, para que a frase de um bot não entregue o número. O da tripulação mira no número, e o impostor num número qualquer da faixa, ou da régua inteira se não tiver dica.
 - **Chamar votação:** em `speaking` e `discussion`, e em `drawing` depois das voltas combinadas. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
 - **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.
 - **Empate:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
-- **Última chance** (Palavra, Desenho e Irmãs): impostor pego tem 25 s para dizer a palavra ou o tema. A mesa assiste à digitação. Comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
+- **Última chance** (Palavra, Desenho, Irmãs e De 0 a 10): impostor pego tem 25 s para dizer a palavra, o tema ou o número. A mesa assiste à digitação, ou à agulha andando na régua. Em palavra e tema, comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
 - **Pontos:** voto em impostor +1 (sempre); impostor pego, +1 para cada tripulante; impostor não pego +3; roubo da palavra +2 ao impostor e a tripulação perde o +1 coletivo; mestre +1 quando ninguém passa de metade dos votos. O placar é a soma dos pontos por rodada, então recomeçar uma rodada não paga duas vezes.
 - **Rodada anulada (`void`):** todos os impostores saíram, a tripulação acabou ou sobrou menos gente que o mínimo. Quem só perdeu a conexão continua valendo, a não ser que restem menos de 2 votantes conectados. Sem pontos.
 - **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. A revanche começa quando a maioria dos humanos conectados pede. Ela zera o placar, mantém mesa e ajustes e soma vitórias da noite. Quem venceu e saiu continua no pódio.
-- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São quatro tipos: `word`, `question`, `drawing` e `pair`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar. `pair` guarda duas palavras irmãs, cada uma com os seus apelidos, e a cada rodada o servidor sorteia qual delas vai para a mesa, para que conhecer o pacote não ajude. O par conta como usado pela primeira palavra, seja qual for o lado sorteado.
+- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São cinco tipos: `word`, `question`, `drawing`, `pair` e `scale`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar. `pair` guarda duas palavras irmãs, cada uma com os seus apelidos, e a cada rodada o servidor sorteia qual delas vai para a mesa, para que conhecer o pacote não ajude. O par conta como usado pela primeira palavra, seja qual for o lado sorteado. `scale` guarda o tema e as duas pontas, e o número é sorteado a cada rodada, fora do pacote. Nos pacotes escritos pelas pessoas, as pontas vêm num texto só, separadas por uma barra ("horrível / perfeita"), são diferentes entre si e têm até 24 letras cada.
 
 ## Prazos (ms)
 intro 3600 · writing 150000 (vencido: par oficial) · deal 40000 · answering 90000 · reveal 2600 + 2400 por resposta · runoff 20000 · verdict 1800 + 700 por voto + 2600 de suspense + 4200 de revelação · guess 25000 · results 45000, ou todos prontos.
@@ -51,7 +56,7 @@ Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa p
 - `game/lobby:create` `{ sessionId, name, avatarSeed, avatarImageUrl?, modeId? }` → `{ code }`
 - `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl?, keepPuppet? }` → `{ code, asSpectator }`. Sem `keepPuppet`, quem chega com o boneco de outra pessoa recebe um livre
 - `game/lobby:leave`, `:kick { targetId }`, `:addBot`, `:removeBot { targetId }`, `:setMode { modeId }`, `:updateSettings { patch }`, `:setPack { ref }`, `:updateMe { name, avatarSeed, avatarImageUrl? }`
-- `game/match:start`, `:ready { seenAt? }`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue?, ink?, seenAt? }` (`ink` em `drawing`, obrigatório; `seenAt` é o início da vez que a pessoa tinha na tela, e o pedido é ignorado se ela já passou), `:sketch { ink, seenAt? }` (o traço enquanto a mão anda; vazio apaga; ignorado fora da vez), `:toggleCallVote { seenAt? }`, `:vote { targetId, seenAt? }` (nestes três, `seenAt` é o início da fase que a pessoa tinha na tela, e o toque atrasado é ignorado), `:guess { text }`, `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking` e `drawing`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/match:start`, `:ready { seenAt? }`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue?, ink?, seenAt? }` (`ink` em `drawing`, obrigatório; `seenAt` é o início da vez que a pessoa tinha na tela, e o pedido é ignorado se ela já passou), `:sketch { ink, seenAt? }` (o traço enquanto a mão anda; vazio apaga; ignorado fora da vez), `:toggleCallVote { seenAt? }`, `:vote { targetId, seenAt? }` (nestes três, `seenAt` é o início da fase que a pessoa tinha na tela, e o toque atrasado é ignorado), `:guess { text }` (em De 0 a 10, só `"0"` a `"10"`), `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking` e `drawing`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
 - `game/social:send { kind: "text" | "emoji" | "throw", text, targetId? }`, `:recent` query `{ code, sessionId }`, `:setTyping { typing }`, `:typing` query
 - `game/presence:beat { code, sessionId }` a cada 15 s, ausente após 40 s
 
@@ -77,5 +82,5 @@ src/app/       rotas finas
 3. **Sua vez:** o boneco vai para o foco, os outros escurecem. Tomate e aplauso da plateia.
 4. **Voto:** luz de suspense, cédulas de papel, cada voto cai na urna sem dizer em quem.
 5. **Veredito:** cédulas abertas uma a uma. Silêncio. "Fulano era..." Todas as luzes caem. Verde sobe se era, âmbar volta se não era.
-6. **Última chance:** a mesa vê o impostor digitar letra por letra.
+6. **Última chance:** a mesa vê o impostor digitar letra por letra, ou hesitar de número em número na régua.
 7. **Pódio:** 3º, 2º, 1º, papel picado, prêmios, revanche.

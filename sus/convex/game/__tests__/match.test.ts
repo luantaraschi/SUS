@@ -115,6 +115,20 @@ describe("word mode", () => {
   });
 
   test.each([
+    ["none", null],
+    ["hint", WORD.alt],
+  ] as const)("with hints at %s, the results say what the impostor was told", async (hintLevel, hint) => {
+    const game = await Game.open(TABLE, { settings: { hintLevel } });
+    await game.start();
+    await game.rigImpostor("Duda");
+    await game.rigContent(WORD);
+    await toVoting(game);
+    await voteAgainst(game, TABLE, "Ana");
+    await game.waitFor("results");
+    expect((await game.view("Bia")).round!.result).toMatchObject({ word: WORD.main, hint });
+  });
+
+  test.each([
     ["bicicletas", true],
     ["BICICLÉTA", true],
     ["bicicreta", true],

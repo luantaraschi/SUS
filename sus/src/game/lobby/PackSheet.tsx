@@ -19,6 +19,7 @@ type Pack = { ref: PackRef; title: string; count: number };
 const NOTES: Partial<Record<ModeInfo["content"], string>> = {
   drawing: "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar.",
   pair: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
+  scale: "Nenhuma régua se repete na sala. Aqui entram os seus pacotes do tipo Escalas.",
 };
 
 const keyOf = (ref: PackRef) => (ref.source === "official" ? ref.key : ref.id);
@@ -34,7 +35,7 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
       open={open}
       onOpenChange={onOpenChange}
       wide
-      title={`De onde sai ${desk.mode.secret.the}?`}
+      title={`De onde sai ${kind === "scale" ? "a régua" : desk.mode.secret.the}?`}
       description={NOTES[kind] ?? "Nada se repete na sala, nem na revanche."}
     >
       {options ? (

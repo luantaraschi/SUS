@@ -8,7 +8,7 @@ import { useDirector } from "@/director/useDirector";
 import { cn } from "@/lib/cn";
 import { CastRow } from "./CastRow";
 import { GameContext, useGameState, useRound, type GameState } from "./GameProvider";
-import { modeInfo } from "./modes";
+import { modeInfo, talkOf } from "./modes";
 import { PHASES } from "./registry";
 import { SocialLayer } from "./social/SocialLayer";
 import { titleFor } from "./titles";
@@ -18,9 +18,10 @@ import { TopBar } from "./TopBar";
 export function Match() {
   const { room, round, my, players, me } = useRound();
   const phase = PHASES[round.phase];
-  const title = titleFor(round.phase, my.role) ?? phase.title;
+  const mode = modeInfo(room.modeId);
+  const title = titleFor(round.phase, my.role) ?? (round.phase === "speaking" ? talkOf(mode).title : phase.title);
   const cue = PHASE_CUES[round.phase];
-  const line = cue.line && (modeInfo(room.modeId).lines?.[cue.line] ?? cue.line);
+  const line = cue.line && (mode.lines?.[cue.line] ?? cue.line);
   useDirector({ ...cue, line }, round.phaseSeq, round.phaseStartedAt);
 
   const borrowed = phase.borrows?.(round) ?? [];

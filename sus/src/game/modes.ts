@@ -3,6 +3,37 @@ import type { LineId } from "@/director/audio";
 
 export type SettingKey = keyof RoomSettings;
 
+/** Every line of the screens about what is said in turns, so that each mode can call it by its name. */
+export type Talk = {
+  /** "Quem copiou a pista de alguém?" */
+  the: string;
+  one: string;
+  many: string;
+  /** Over the phase, in the bar on top. */
+  title: string;
+  /** What the turn asks of whoever holds the mic. The same for every role. */
+  ask: string;
+  placeholder: string;
+  /** Over the page with all of them, where a tap runs the highlighter. */
+  tap: string;
+  /** Nobody comes after this one. */
+  last: string;
+  /** Nothing was written, so there is nothing to read. */
+  outLoud: string;
+};
+
+const CLUE: Talk = {
+  the: "a pista",
+  one: "pista",
+  many: "pistas",
+  title: "Rodada de pistas",
+  ask: "Solte uma pista em voz alta.",
+  placeholder: "Quer deixar por escrito?",
+  tap: "Toque numa pista para grifar.",
+  last: "Última pista antes do debate.",
+  outLoud: "As pistas foram ditas em voz alta. Puxa pela memória.",
+};
+
 export type ModeInfo = {
   id: ModeId;
   name: string;
@@ -10,7 +41,7 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing" | "pair";
+  content: "word" | "question" | "drawing" | "pair" | "scale";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, or the paper. */
@@ -23,6 +54,8 @@ export type ModeInfo = {
   susIsUnaware?: true;
   /** Announcer lines to swap where the usual recording says "palavra". */
   lines?: Partial<Record<LineId, LineId>>;
+  /** What each turn is about, where it is not a clue. Read it with `talkOf`. */
+  talk?: Talk;
   /** Name of the `turnTime` knob, in modes played one person at a time. */
   turnLabel?: string;
   /** Foot of the card for whoever holds the real secret. */
@@ -108,6 +141,32 @@ const BY_ID = {
     cardFoot: "Alguém recebeu a irmã dela. Vai que é você.",
     susFoot: { hinted: "A mesa recebeu a irmã desta." },
   },
+  scale: {
+    id: "scale",
+    name: "De 0 a 10",
+    pitch: "Todo mundo vê a régua, mas o SUS não sabe o número. Dê um exemplo à altura.",
+    art: "/art/props/modo-escala.webp",
+    content: "scale",
+    settings: ["rounds", "impostors", "hintLevel", "lastChance", "laps", "turnTime", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "clues",
+    turnLabel: "Cada fala",
+    secret: { the: "o número", one: "número", many: "números", that: "esse" },
+    packUnit: { one: "escala", many: "escalas" },
+    lines: { guess: "guessNumber", stolen: "stolenNumber" },
+    talk: {
+      the: "o exemplo",
+      one: "exemplo",
+      many: "exemplos",
+      title: "Exemplos",
+      ask: "Dê um exemplo que valha o número.",
+      placeholder: "Quer escrever o exemplo?",
+      tap: "Toque num exemplo para grifar.",
+      last: "Último exemplo antes do debate.",
+      outLoud: "Os exemplos foram ditos em voz alta. Puxa pela memória.",
+    },
+    cardFoot: "Dê exemplos. O número, nunca.",
+    susFoot: { hinted: "Está aí dentro. Fale com convicção.", blind: "Ouça os exemplos e faça as contas." },
+  },
 } satisfies Record<ModeId, ModeInfo>;
 
 /** "A palavra", for the start of a sentence. */
@@ -117,6 +176,8 @@ export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.
 export const isKnownMode = (id: string) => Object.hasOwn(BY_ID, id);
 
 export const MODES: readonly ModeInfo[] = Object.values(BY_ID);
+
+export const talkOf = (mode: ModeInfo): Talk => mode.talk ?? CLUE;
 
 export function modeInfo(id: ModeId): ModeInfo {
   return BY_ID[id];

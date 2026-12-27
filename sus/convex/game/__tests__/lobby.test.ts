@@ -269,6 +269,26 @@ test("a pack of sisters needs both words, and a swapped pair is the same pair", 
   expect(pack?.items.map(({ content }) => content)).toEqual(["Praia", "Lago"]);
 });
 
+test("a pack of scales needs a topic and both ends", async () => {
+  const game = await Game.open(["Ana"]);
+  const { as } = await signUp(game, "Ana");
+  const save = (content: string, hint: string) =>
+    as.mutation(api.packs.savePack, { title: "Réguas", mode: "scale", items: [{ content, hint }] });
+  await expect(save("", "a / b")).rejects.toThrow("Falta o tema da escala no item 1.");
+  for (const hint of ["", "ruim", "ruim /", "a / b / c"]) await expect(save("Comida", hint)).rejects.toThrow("duas pontas");
+  await expect(save("Comida", "ruim / Ruim")).rejects.toThrow("iguais");
+  await expect(save("Comida", `${"a".repeat(25)} / bom`)).rejects.toThrow("até 24 letras");
+  await expect(save("Comida", `${"a".repeat(24)} / ${"b".repeat(25)}`)).rejects.toThrow("até 24 letras");
+  const id = await save("Comida", "ruim / boa");
+
+  await game.t.mutation(api.game.lobby.setMode, { ...game.who("Ana"), modeId: "scale" });
+  await as.mutation(api.game.lobby.setPack, { ...game.who("Ana"), ref: { source: "custom", id } });
+  for (const name of ["Bia", "Caio"]) await game.join(name);
+  await game.t.mutation(api.game.lobby.updateSettings, { ...game.who("Ana"), patch: { rounds: 1 } });
+  await game.start();
+  expect((await game.view("Bia")).round!.scale).toEqual({ topic: "Comida", low: "ruim", high: "boa" });
+});
+
 describe("accounts", () => {
   test("history follows the login, and linking claims guest matches", async () => {
     const game = await Game.open(["Ana", "Bia", "Caio"], { settings: { rounds: 1 } });

@@ -49,6 +49,7 @@ export const roundContentValidator = v.object({
   alt: v.union(v.string(), v.null()),
   aliases: v.array(v.string()),
   category: v.union(v.string(), v.null()),
+  scale: v.optional(v.object({ topic: v.string(), low: v.string(), high: v.string() })),
 });
 
 export const ballotValidator = v.object({

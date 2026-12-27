@@ -75,11 +75,19 @@ export type ModeDefinition = {
   dealAt: PhaseId;
   phases: Partial<Record<PhaseId, PhaseSpec>>;
   secretFor: (role: RoleId, content: RoundContent, settings: RoomSettings) => Seat["secret"];
+  /**
+   * Why a written clue is refused, in Portuguese, or null. Left out, it may not
+   * hold the word on the speaker's own card. A refusal must not tell an impostor
+   * anything about the secret.
+   */
+  clueProblem?: (clue: string, seat: Seat) => string | null;
   /** The impostor plays as crew, and finds out with everybody else at the reveal. */
   impostorIsUnaware: boolean;
   isQuestionPublic: (phase: PhaseId) => boolean;
+  /** For the results. `hint` is what the impostor was really told, so null when that was nothing. */
   unveil: (
-    content: RoundContent
+    content: RoundContent,
+    settings: RoomSettings
   ) => Pick<ResultView, "word" | "hint" | "questionMain" | "questionImpostor">;
   score: (input: ScoreInput<PlayerId>) => Points<PlayerId>[];
 };

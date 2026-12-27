@@ -1,4 +1,22 @@
 /**
+ * What a turn sounds like on a ruler from 0 to 10, for whoever has to go first.
+ * It hangs where the examples will, until somebody has spoken, and is never
+ * about the scale being played: the topics are written as in the catalogue.
+ */
+const EXAMPLE_TURNS: { number: number; topic: string; scale: string; line: string }[] = [
+  { number: 2, topic: "Comida", scale: "de horrível a perfeita", line: "Miojo cru" },
+  { number: 1, topic: "Superpoder", scale: "de inútil a supremo", line: "Achar tampa de caneta" },
+  { number: 9, topic: "Animal", scale: "de fofo a assustador", line: "Ganso bravo" },
+  { number: 8, topic: "Cheiro", scale: "de nojento a delicioso", line: "Café passado na hora" },
+];
+
+/** The same one for the whole table: a tip on one phone only would look like a secret. */
+export function exampleTurn(roundNumber: number, topic: string) {
+  const others = EXAMPLE_TURNS.filter((example) => example.topic !== topic);
+  return others[roundNumber % others.length];
+}
+
+/**
  * Pairs that teach the trick: one answer has to fit both questions, so the SUS
  * sounds normal until somebody starts to wonder.
  */

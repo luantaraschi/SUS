@@ -111,7 +111,8 @@ describe("before the reveal", () => {
 });
 
 test("caught, the impostor learns it and may still name the word of the table", async () => {
-  const game = await atTheTalk();
+  // Not a hint, so the results tell the sister whatever the room says about hints.
+  const game = await atTheTalk({ hintLevel: "none" });
   await game.call("Ana");
   for (const name of TABLE) await game.vote(name, name === "Caio" ? "Ana" : "Caio");
   await game.waitFor("verdict");

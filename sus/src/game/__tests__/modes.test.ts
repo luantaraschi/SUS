@@ -18,3 +18,9 @@ test("a pack of sisters is counted in pairs, and what the SUS steals is still a 
   expect(packSize(120, modeInfo("word"))).toBe("120 palavras");
   expect(AWARDS.wordThief.fact(2, sister.secret)).toBe("roubou 2 palavras");
 });
+
+test("a ruler is counted in scales, and what the SUS steals is a number", () => {
+  const scale = modeInfo("scale");
+  expect([packSize(1, scale), packSize(60, scale)]).toEqual(["1 escala", "60 escalas"]);
+  expect(AWARDS.wordThief.fact(2, scale.secret)).toBe("roubou 2 números");
+});

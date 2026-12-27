@@ -1,8 +1,9 @@
 import { LIMITS, PACK_LIMITS as SAVED } from "../../../convex/game/types";
+import { joinPoles, POLE_LENGTH, polesOf } from "../../../convex/game/scale";
 import { areAlike, clueLeaksWord, normalizeText } from "../../../convex/game/text";
 
-export const PACK_KINDS = ["word", "question", "pair"] as const;
-/** A word with a hint, two questions, or two sister words. */
+export const PACK_KINDS = ["word", "question", "pair", "scale"] as const;
+/** A word with a hint, two questions, two sister words, or a topic with what a 0 and a 10 are. */
 export type PackKind = (typeof PACK_KINDS)[number];
 export type PackItem = { content: string; hint: string };
 export type PackLine = PackItem & {
@@ -27,6 +28,12 @@ const LOOSE = /\s*;\s*|\s+[=/\-\u2013\u2014]\s+/;
 const COLON = /\s*:(?!\d)\s*/;
 /** From the clearest to what usually belongs inside a word: sisters are always two, so something parts them. */
 const BETWEEN_SISTERS = [STRONG, /\s+\/\s+/, LOOSE, /\s+(?:x|\u00d7|vs\.?)\s+/i, COLON, /\s*,(?!\d)\s*/, /\s*\/\s*/];
+/** Between the two ends of a ruler. */
+const BETWEEN_POLES = [/\s+\/\s+/, /\s*\/\s*/, /\s*;\s*|\s+[=\-\u2013\u2014]\s+/, /\s*,(?!\d)\s*/];
+/** Between a topic and its ends, once tabs and bars are out of the way. */
+const AFTER_TOPIC = [COLON, ...BETWEEN_POLES.slice(2), ...BETWEEN_POLES.slice(0, 2)];
+/** "Comida, de horrível a perfeita", the way people say it. */
+const FROM_TO = /^(?:(.*\S)\s*(?:[,:;]|\s[\-\u2013\u2014])\s*)?de\s+(.+?)\s+(?:a|ao|\u00e0|at\u00e9)\s+(.+)$/i;
 /** "1 - Praia / Piscina", or a first column of numbers, from a list somebody numbered. */
 const NUMBERED = /^\d{1,3}(?:\s+[\-\u2013\u2014]\s+(?!.*[\t|])|\t)/;
 const LOOSE_END = /[\s,;|/]+$/;
@@ -42,7 +49,12 @@ function splitAt(text: string, separator: RegExp): [string, string] | null {
   return [text.slice(0, match.index), text.slice(match.index + match[0].length)];
 }
 
-const separatorIn = (text: string) => BETWEEN_SISTERS.find((separator) => separator.test(text));
+const separatorIn = (text: string, among = BETWEEN_SISTERS) => among.find((separator) => separator.test(text));
+
+function splitFirst(text: string, among: RegExp[]): [string, string] {
+  const separator = separatorIn(text, among);
+  return (separator && splitAt(text, separator)) ?? [text, ""];
+}
 
 function splitSisters(raw: string): PackItem & { isCrowded: boolean } {
   const line = raw.replace(LOOSE_END, "");
@@ -53,10 +65,43 @@ function splitSisters(raw: string): PackItem & { isCrowded: boolean } {
   return { content: tidy(content), hint: tidy(hint), isCrowded: separator !== undefined && separator.test(hint) };
 }
 
-/** `isCrowded`: more than two words asked for a place in the pair. */
+/** The two ends, or every piece when there are more of them than ends. */
+function splitPoles(text: string): string[] {
+  const said = text.includes("/") ? null : FROM_TO.exec(text);
+  if (said && !said[1]) return [said[2], said[3]];
+  const separator = separatorIn(text, BETWEEN_POLES);
+  return separator ? text.split(separator) : [text, ""];
+}
+
+/** Topic, what a 0 is, what a 10 is. More than that when the line holds more. */
+function scaleParts(text: string): string[] {
+  const parts = text.split(STRONG);
+  if (parts.length > 2) return parts;
+  if (parts.length === 2) {
+    const [left, right] = parts;
+    // "Comida: horrível | perfeita" against "Missão: Impossível | ruim / boa".
+    return COLON.test(left) && !right.includes("/") ? [...splitFirst(left, [COLON]), right] : [left, ...splitPoles(right)];
+  }
+  const said = text.includes("/") ? null : FROM_TO.exec(text);
+  if (said?.[1]) return said.slice(1);
+  const [topic, poles] = splitFirst(text, AFTER_TOPIC);
+  return [topic, ...splitPoles(poles)];
+}
+
+function splitScale(raw: string): PackItem & { isCrowded: boolean } {
+  const line = raw.replace(LOOSE_END, "");
+  const read = (text: string) => scaleParts(text).map(tidy);
+  const bare = read(line.replace(NUMBERED, ""));
+  const [content = "", low = "", high = "", ...rest] = bare[2] ? bare : read(line);
+  const isCrowded = rest.length > 0 || `${low}${high}`.includes("/");
+  return { content, hint: low && high ? joinPoles({ low, high }) : low || high, isCrowded };
+}
+
+/** `isCrowded`: more than two asked for a place in the pair, or on the ruler. */
 function splitLine(raw: string, kind: PackKind): PackItem & { isCrowded?: boolean } {
   const text = raw.replace(BULLET, "");
   if (kind === "pair") return splitSisters(text);
+  if (kind === "scale") return splitScale(text);
   const pair =
     splitAt(text, STRONG) ??
     (kind === "question" ? (AFTER_QUESTION.exec(text)?.slice(1) as [string, string] | undefined) : undefined) ??
@@ -67,7 +112,7 @@ function splitLine(raw: string, kind: PackKind): PackItem & { isCrowded?: boolea
 }
 
 /** What each half of a line is called when something is wrong with it. */
-const TEXTS: Record<PackKind, { noContent: string; noHint?: string; same: string; content: string; hint: string }> = {
+const TEXTS: Record<PackKind, { noContent: string; noHint?: string; crowded?: string; same: string; content: string; hint: string }> = {
   word: { noContent: "Faltou a palavra antes da dica.", same: "A dica entrega a palavra.", content: "A palavra", hint: "A dica" },
   question: {
     noContent: "Faltou a pergunta da mesa.",
@@ -79,15 +124,25 @@ const TEXTS: Record<PackKind, { noContent: string; noHint?: string; same: string
   pair: {
     noContent: "Faltou a primeira palavra do par.",
     noHint: "Falta a palavra irmã, na mesma linha.",
+    crowded: "Tem mais de duas palavras aqui. Deixe só um par por linha.",
     same: "Parecidas demais: um palpite serviria para as duas.",
     content: "A primeira palavra",
     hint: "A palavra irmã",
+  },
+  scale: {
+    noContent: "Faltou o tema antes das pontas.",
+    noHint: "Faltam as pontas: o que é um 0 e o que é um 10, com uma barra no meio.",
+    crowded: "Tem mais de duas pontas aqui. Deixe só o que é um 0 e o que é um 10.",
+    same: "As duas pontas são iguais. Troque uma.",
+    content: "O tema",
+    hint: "A ponta",
   },
 };
 const MAX: Record<PackKind, { content: number; hint: number }> = {
   word: { content: PACK_LIMITS.word, hint: PACK_LIMITS.hint },
   question: { content: PACK_LIMITS.question, hint: PACK_LIMITS.question },
   pair: { content: PACK_LIMITS.word, hint: PACK_LIMITS.word },
+  scale: { content: PACK_LIMITS.word, hint: POLE_LENGTH },
 };
 
 /** Two that the table could not tell apart are of no use as two. */
@@ -95,7 +150,17 @@ const IS_SAME: Record<PackKind, (content: string, hint: string) => boolean> = {
   word: (content, hint) => hint !== "" && clueLeaksWord(hint, content, []),
   question: (content, hint) => normalizeText(content) === normalizeText(hint),
   pair: areAlike,
+  scale: (_topic, hint) => {
+    const poles = polesOf(hint);
+    return poles !== null && normalizeText(poles.low) === normalizeText(poles.high);
+  },
 };
+
+/** The second half of a line, in the pieces that have a limit each. */
+function piecesOf(hint: string, kind: PackKind): string[] {
+  const poles = kind === "scale" ? polesOf(hint) : null;
+  return poles ? [poles.low, poles.high] : [hint];
+}
 
 function problemOf({ content, hint, isCrowded }: ReturnType<typeof splitLine>, kind: PackKind, seen: Set<string>, taken: number): string | null {
   const texts = TEXTS[kind];
@@ -104,8 +169,13 @@ function problemOf({ content, hint, isCrowded }: ReturnType<typeof splitLine>, k
 
   if (!content) return texts.noContent;
   if (texts.noHint && !hint) return texts.noHint;
-  if (isCrowded) return "Tem mais de duas palavras aqui. Deixe só um par por linha.";
-  const long = over(content, MAX[kind].content, texts.content) ?? over(hint, MAX[kind].hint, texts.hint);
+  if (isCrowded && texts.crowded) return texts.crowded;
+  const pieces = piecesOf(hint, kind);
+  if (kind === "scale" && pieces.length < 2) return `Falta a outra ponta. "${hint}" é o 0 ou o 10?`;
+  const long = pieces.reduce<string | null>(
+    (found, piece) => found ?? over(piece, MAX[kind].hint, kind === "scale" ? `"${piece}"` : texts.hint),
+    over(content, MAX[kind].content, texts.content),
+  );
   if (long) return long;
   if (IS_SAME[kind](content, hint)) return texts.same;
   const key = normalizeText(content);
@@ -135,7 +205,7 @@ export function parsePack(text: string, kind: PackKind): PackLine[] {
 }
 
 /** How a person would type it. */
-const FRIENDLY: Record<PackKind, string> = { word: ": ", question: " ", pair: " / " };
+const FRIENDLY: Record<PackKind, string> = { word: ": ", question: " ", pair: " / ", scale: ": " };
 
 /** Back to text for editing. Falls back to "|" when the friendly form would read differently. */
 export function formatPack(items: readonly PackItem[], kind: PackKind): string {
