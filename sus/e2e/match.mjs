@@ -3,12 +3,14 @@
  *
  *   npx convex dev      (terminal 1)
  *   npm run dev         (terminal 2)
- *   npm run e2e -- word 1        mode (word, question, master, draw, sister, scale), rounds
+ *   npm run e2e -- word 1        mode (word, question, master, draw, sister, scale, three), rounds
  *
  * Besides reaching the podium, it reads what the server sends to the impostor's
  * browser: the secret must never be there before the reveal. In the sister mode
  * nothing there may say who they are either, and the crew must not see the sister.
  * In the scale mode the secret is a digit, so it looks at which field carries it.
+ * In three, two, one there is an order per gesture, and each one may only reach the
+ * impostor once its countdown is over.
  * Uses the installed Chrome. BASE_URL and SHOTS (a folder) are optional.
  */
 import { mkdirSync } from "node:fs";
@@ -18,20 +20,24 @@ const [mode = "word", rounds = "1"] = process.argv.slice(2);
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
 const NAMES = ["Ana", "Bia", "Caio", "Duda"];
-const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs", scale: "De 0 a 10" }[mode];
+const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs", scale: "De 0 a 10", three: "Três, dois, um!" }[mode];
 /** In these the impostor must not know what the rest of the table was given. */
 const HAS_SECRET = mode === "word" || mode === "draw" || mode === "sister";
 /** No card says who the impostor is: everybody reads a word, and one of them differs. */
 const IS_UNAWARE = mode === "sister";
 /** The secret is a number, given on its own to the crew and as a stretch to the impostor. */
 const IS_NUMBER = mode === "scale";
+/** Several secrets a round, each read out to the whole table after its countdown. */
+const HAS_ORDERS = mode === "three";
+/** COUNT.reveal in convex/game/orders.ts, in ms. */
+const ORDER_REVEAL = 10_200;
 /** The crew votes for the impostor, so that the last chance is always played. */
 const CATCHES = IS_UNAWARE || IS_NUMBER;
 /** Fits any word, so the server never turns it down. In the scale mode it is an example. */
 const CLUE = IS_NUMBER ? "Pastel de feira" : "Isso tem história";
 /** Leaves the results: to the next round, or to the podium after the last one. */
 const ONWARD = /^Bora pr/;
-const DEADLINE = Date.now() + (60 + Number(rounds) * 110) * 1000;
+const DEADLINE = Date.now() + (60 + Number(rounds) * (HAS_ORDERS ? 160 : 110)) * 1000;
 
 const problems = [];
 const log = (...args) => console.log(`[${mode}]`, ...args);
@@ -45,12 +51,15 @@ async function openPlayer(name, index) {
     hasTouch: index !== 0,
   });
   const page = await context.newPage();
-  const player = { name, page, frames: [], secret: null, isImpostor: false, acted: new Set() };
+  const player = { name, page, frames: [], arrivals: [], secret: null, isImpostor: false, acted: new Set() };
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(`${name} console: ${message.text().slice(0, 240)}`);
   });
-  page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => player.frames.push(String(payload))));
+  page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => {
+    player.frames.push(String(payload));
+    player.arrivals.push(Date.now());
+  }));
   return player;
 }
 
@@ -147,6 +156,24 @@ async function act(player) {
     }
   }
   await tap(page, "Já decorei", 150);
+  if (HAS_ORDERS && /ordem/i.test(phase)) {
+    // The first order was opened above. The others are read just as slowly by everybody.
+    if (!player.card && (await tap(page, "abra com um toque"))) {
+      await page.waitForTimeout(700);
+      player.card = await page.locator("main").innerText();
+      await shot(player, "envelope-aberto");
+      await tap(page, "Fechar");
+    }
+    await tap(page, "Pronto", 150);
+  }
+  if (HAS_ORDERS && /três, dois/i.test(phase)) {
+    const told = page.getByText("A ordem era", { exact: true });
+    if (!player.sawOrder && (await told.count())) {
+      player.sawOrder = true;
+      await shot(player, "ordem-revelada");
+    }
+    if (await tap(page, /^(Próximo gesto|Bora debater)$/, 150)) player.movedOn = true;
+  }
 
   if (/pistas|exemplos/i.test(phase)) {
     // One person writes it down, the others only say it.
@@ -321,6 +348,32 @@ function checkNumber(players) {
   if (!impostor.picked) problems.push("the last chance was not played through the number picker");
 }
 
+/** Nobody without the order may receive it before its countdown ends, and then everybody must. */
+function checkOrders(players) {
+  const impostor = players.find((player) => player.isImpostor);
+  if (!impostor) return problems.push("could not tell the impostor from the crew");
+  const crew = players.filter((player) => player !== impostor);
+  const told = viewsOf(crew[0]).findLast(({ round }) => round.orders)?.round.orders.told ?? [];
+  if (told.length < 2) return problems.push(`sanity: only ${told.length} orders were played`);
+
+  const waits = [];
+  for (const [index, { text }] of told.entries()) {
+    for (const player of crew) if (!viewsOf(player).some(({ my }) => my.secret?.text === text)) problems.push(`sanity: ${player.name} never got the order "${text}"`);
+    const at = impostor.frames.findIndex((frame) => frame.includes(text));
+    if (at < 0) problems.push(`the impostor was never told "${text}"`);
+    // Same machine, same clock: the frame itself cannot have come before the end of the count.
+    const count = viewsOf(impostor).find(({ round }) => round.phase === "count" && round.orders.index === index + 1);
+    const wait = impostor.arrivals[at] - (count?.round.phaseStartedAt ?? Infinity);
+    waits.push(wait);
+    if (!(wait >= ORDER_REVEAL)) problems.push(`SECRET LEAKED: the impostor received "${text}" ${wait} ms into the count`);
+  }
+  for (const { my, round } of viewsOf(impostor)) {
+    const { index, told: known } = round.orders ?? { index: 0, told: [] };
+    if (known.length > index) problems.push("an order was read out before its turn");
+    if (my.secret && told.some(({ text }) => text === my.secret.text)) problems.push("SECRET LEAKED: the impostor's envelope carries the order");
+  }
+  log("orders:", told.map(({ text }) => text), "| reached the impostor, ms into the count:", waits);
+}
 try {
   const players = await Promise.all(NAMES.map(openPlayer));
   const [host, ...guests] = players;
@@ -370,6 +423,7 @@ try {
       checkSecrets(players);
       if (IS_UNAWARE) checkUnaware(players);
       if (IS_NUMBER) checkNumber(players);
+      if (HAS_ORDERS) checkOrders(players);
     }
     if (await host.page.getByRole("button", { name: /Revanche/ }).count()) break;
     await host.page.waitForTimeout(250);
@@ -379,8 +433,9 @@ try {
   await shot(host, "podium");
   await shot(guests[0], "podium");
   log("podium reached");
-  if ((HAS_SECRET || IS_NUMBER) && !checked) problems.push("the secret was never checked");
+  if ((HAS_SECRET || IS_NUMBER || HAS_ORDERS) && !checked) problems.push("the secret was never checked");
   if (/^(word|sister|scale)$/.test(mode)) for (const player of players) if (!player.frames.some((frame) => frame.includes(CLUE))) problems.push(`${player.name} never read the written clue`);
+  if (HAS_ORDERS && !players.some((player) => player.movedOn)) problems.push("nobody could move on from an order");
   if (mode === "draw") for (const player of players) if (!player.drew) problems.push(`${player.name} never drew`);
   const ids = await Promise.all(players.map(({ page }) => page.evaluate(() => localStorage.getItem("sus-session-id"))));
   players.forEach((player, index) => {
