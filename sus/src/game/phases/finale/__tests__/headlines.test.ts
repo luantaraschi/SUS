@@ -4,14 +4,15 @@ import { headlines, type Loser } from "../headlines";
 
 const [ana, bia] = ["Ana", "Bia"] as PlayerId[];
 
-function say(result: Partial<ResultView>, { left = 2, standing = 3 }: { left?: number | null; standing?: number } = {}) {
+function say(result: Partial<ResultView>, { left = 2, standing = 3 }: { left?: number | null | (number | null)[]; standing?: number } = {}) {
   const losses = result.losses ?? [];
-  const losers = losses.map((loss): Loser => ({ ...loss, left, popAt: 0 }));
+  const losers = losses.map((loss, index): Loser => ({ ...loss, left: Array.isArray(left) ? left[index] : left, popAt: 0 }));
   return headlines({
     result: { outcome: "spared", losses, accusedId: null, hasFled: false, isLastRound: false, ...result } as ResultView,
     only: losers.length === 1 ? losers[0] : null,
     nameFor: (id) => id,
     fallen: losers.filter((loser) => loser.left === 0).map((loser) => loser.playerId),
+    gone: losers.filter((loser) => loser.left === null).map((loser) => loser.playerId),
     standing,
     wroteNothing: false,
   });
@@ -26,6 +27,14 @@ test("a life lost, and the last one", () => {
 
 test("whoever lost a life and walked out did not go to the jury", () => {
   expect(say({ losses: worst, accusedId: bia }, { left: null })).toEqual({ title: "Bia perdeu uma vida", note: "Deu o pior da rodada.\nE saiu da mesa." });
+});
+
+test("several lives lost say who is not on the stage any more", () => {
+  const blanks: LifeLoss[] = [ana, bia].map((playerId) => ({ playerId, reason: "blank" }));
+  expect(say({ losses: blanks }).note).toBe("Ninguém saiu do palco ainda.");
+  expect(say({ losses: blanks }, { left: [2, null] }).note).toBe("Bia saiu da mesa.");
+  expect(say({ losses: blanks }, { left: null }).note).toBe("Ana e Bia saíram da mesa.");
+  expect(say({ losses: blanks }, { left: [0, null] }).note).toBe("Ana foi pro júri.");
 });
 
 test("no life lost says whether the table voted", () => {

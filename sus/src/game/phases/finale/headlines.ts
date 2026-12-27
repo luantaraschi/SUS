@@ -10,10 +10,12 @@ export function headlines(input: {
   only: Loser | null;
   nameFor: (id: PlayerId) => string;
   fallen: string[];
+  /** Lost a life and is not in the room any more. */
+  gone: string[];
   standing: number;
   wroteNothing: boolean;
 }): { title: string; note: string } {
-  const { result, only, nameFor, fallen, standing, wroteNothing } = input;
+  const { result, only, nameFor, fallen, gone, standing, wroteNothing } = input;
   if (result.outcome === "void") return { title: "Rodada anulada", note: "Essa não valeu.\nNinguém perde vida." };
   const isAlone = standing === 1;
   if (result.losses.length === 0) {
@@ -43,6 +45,10 @@ export function headlines(input: {
         ? `${fallen.length} foram pro júri de uma vez só.`
         : fallen.length > 0
           ? `${listNames(fallen).replace(/^você/, "Você")} ${fallen.length > 1 ? "foram" : "foi"} pro júri.`
-          : "Ninguém saiu do palco ainda.",
+          : gone.length > 3
+            ? `${gone.length} pessoas saíram da mesa.`
+            : gone.length > 0
+              ? `${listNames(gone)} ${gone.length > 1 ? "saíram" : "saiu"} da mesa.`
+              : "Ninguém saiu do palco ainda.",
   };
 }
