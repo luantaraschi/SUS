@@ -15,6 +15,7 @@ import { CallVote } from "./table/CallVote";
 import { DrawingBoard } from "./table/DrawingBoard";
 import { EASE_FALL, play, thump } from "./table/fx";
 import { useMaterial } from "./table/material";
+import { OrdersTalk } from "./table/OrdersTalk";
 import { Script, ScriptSheet } from "./table/Script";
 
 const FALL_AT = 500;
@@ -27,7 +28,8 @@ const BESIDE = "short:min-[36rem]:flex-row short:min-[36rem]:items-start short:m
 
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
-  const { drawing } = useMaterial();
+  const { drawing, orders } = useMaterial();
+  if (orders) return <OrdersTalk orders={orders} />;
   if (!drawing) return <Talk />;
   return (
     <DrawingBoard drawing={drawing} canGrow className="mx-auto h-full max-w-7xl px-3 pb-2 sm:px-6 lg:px-16 short:pr-18">

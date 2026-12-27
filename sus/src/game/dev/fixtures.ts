@@ -9,6 +9,7 @@ import type {
   RoundView,
 } from "../../../convex/game/types";
 import { encodeInk, type Point } from "../../../convex/game/ink";
+import { COUNT, FACE_IDS, orderText, susOrder, type OrderItem, type OrderKind } from "../../../convex/game/orders";
 import { hintText, type Scale } from "../../../convex/game/scale";
 import { CAST } from "@/stage/cast";
 import { modeInfo } from "../modes";
@@ -37,6 +38,10 @@ export type SceneOptions = {
   outLoud: boolean;
   /** Zero to ten: where on the scale the secret is. */
   number: number;
+  /** Three, two, one: what the order at hand asks for. */
+  kind: OrderKind;
+  /** How many bots sit at the end of the table. */
+  bots: number;
   startedAt: number;
   /** The server only tells who it was at `revealAt`; Scene flips this then. */
   revealed: boolean;
@@ -91,7 +96,15 @@ const SECRETS: Record<ModeId, Secret> = {
   scale: { category: "Clássicas", main: "7", odd: "Entre 4 e 8", pack: { title: "Clássicas", count: 60 }, clues: EXAMPLES, draft: "5", right: "7", wrong: "4" },
   question: QUESTIONS,
   master: QUESTIONS,
+  three: { category: "Clássicas", main: "", odd: "", pack: { title: "Clássicas", count: 51 }, draft: "", right: "", wrong: "" },
 };
+const ORDERS: Record<OrderKind, OrderItem> = {
+  point: { kind: "point", text: "quem chega sempre atrasado" },
+  face: { kind: "face", text: "quem viu a conta do bar" },
+  fingers: { kind: "fingers", text: "quantos cafés você já tomou hoje" },
+};
+/** As long as a pack lets them be. */
+const LONG_ORDER = "quem promete chegar em cinco minutos e ainda está saindo do chuveiro";
 const SCALE: Scale = { topic: "Comida", low: "horrível", high: "perfeita" };
 /** As long as a pack lets them be: one word that never breaks, and a whole phrase. */
 const LONG_SISTERS = { main: "Otorrinolaringologista", odd: "Churrasco de domingo na laje da vizinha", wrong: "a festa de aniversário do meu primo Caio" };
@@ -126,7 +139,7 @@ export function buildScene(options: SceneOptions): GameView {
     name: options.stress ? LONG_NAMES[index % LONG_NAMES.length] : NAMES[index % NAMES.length],
     avatar: { seed: CAST[index % CAST.length].id, imageUrl: null },
     isHost: options.host ? index === 0 : index === 1,
-    isBot: index === count - 1 && count > 3,
+    isBot: index >= count - options.bots && count > 3,
     isSpectator: role === "spectator" && index === 0,
     isOnline: index !== 4,
     score: [7, 5, 5, 4, 3, 3, 2, 1, 1, 0, 0, 0][index] ?? 0,
@@ -136,8 +149,17 @@ export function buildScene(options: SceneOptions): GameView {
   const me = players[0];
   const isWord = modeInfo(mode).evidence !== "answers";
   const { susIsUnaware } = modeInfo(mode);
+  // The kind on screen is always the second of the round.
+  const kinds: OrderKind[] = [options.kind === "point" ? "fingers" : "point", options.kind, options.kind === "face" ? "fingers" : "face"];
+  // As many as a room may ask for.
+  if (options.stress) kinds.push("point", "face");
+  const list = kinds.map((kind) => ({ ...ORDERS[kind], ...(options.stress && { text: LONG_ORDER }) }));
+  const isPlaying = phase === "order" || phase === "count";
+  const toldCount = isPlaying ? (phase === "count" && options.revealed ? 2 : 1) : list.length;
+  const current = list[isPlaying ? 1 : 2];
   const secret = {
     ...SECRETS[mode],
+    ...(mode === "three" ? { main: orderText(current), odd: susOrder(current.kind) } : null),
     ...(mode === "sister" && options.stress ? LONG_SISTERS : null),
     ...(mode === "scale" ? { ...numbersFor(options), ...(options.stress && { clues: LONG_EXAMPLES }) } : null),
   };
@@ -172,6 +194,8 @@ export function buildScene(options: SceneOptions): GameView {
     intro: 3600,
     writing: 150_000,
     deal: 40_000,
+    order: 20_000,
+    count: COUNT.end,
     speaking: 600_000,
     drawing: 30_000,
     answering: 90_000,
@@ -199,7 +223,7 @@ export function buildScene(options: SceneOptions): GameView {
         masterId,
         participantIds: participants,
         gate: {
-          kind: phase === "answering" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "results" ? "ready" : "none",
+          kind: phase === "answering" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "order" || (phase === "count" && options.revealed) || phase === "results" ? "ready" : "none",
           eligibleIds: seated,
           doneIds,
         },
@@ -228,9 +252,29 @@ export function buildScene(options: SceneOptions): GameView {
                 palette: seated,
               }
             : null,
+        orders:
+          mode === "three"
+            ? {
+                index: isPlaying ? 2 : 3,
+                total: list.length,
+                kind: current.kind,
+                told: list.slice(0, toldCount).map((order) => ({ kind: order.kind, text: orderText(order) })),
+                gestures: players
+                  .filter((player) => player.isBot && !player.isSpectator)
+                  .flatMap((player, index) =>
+                    list.slice(0, phase === "count" ? 2 : toldCount).map(({ kind }, lap) => ({
+                      playerId: player.id,
+                      lap: lap + 1,
+                      targetId: kind === "point" ? seated[(index * 2 + 1) % (seated.length - options.bots || 1)] : null,
+                      face: kind === "face" ? FACE_IDS[index % FACE_IDS.length] : null,
+                      fingers: kind === "fingers" ? (index * 3 + 2) % 11 : null,
+                    })),
+                  ),
+              }
+            : null,
         answers: isWord ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
         questionMain: !isWord && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? (isTold ? secret.main : role === "spectator" ? null : mine) : null,
-        callVote: phase === "speaking" || phase === "discussion" || (phase === "drawing" && options.calling) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
+        callVote: phase === "speaking" || phase === "discussion" || (phase === "drawing" && options.calling) || phase === "order" || (phase === "count" && options.revealed) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
         candidateIds: phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
@@ -244,8 +288,8 @@ export function buildScene(options: SceneOptions): GameView {
                 impostorIds,
                 accusedId,
                 ballots,
-                word: isWord ? secret.main : null,
-                hint: isWord && (options.hint || susIsUnaware) ? secret.odd : null,
+                word: isWord && mode !== "three" ? secret.main : null,
+                hint: isWord && mode !== "three" && (options.hint || susIsUnaware) ? secret.odd : null,
                 questionMain: isWord ? null : secret.main,
                 questionImpostor: isWord ? null : secret.odd,
                 guess:
@@ -293,6 +337,7 @@ export function buildScene(options: SceneOptions): GameView {
         lastChance: true,
         laps: 2,
         drawLaps: 2,
+        gestures: 3,
         turnTime: 30,
         discussionTime: 120,
         votingTime: 60,
@@ -311,7 +356,7 @@ export function buildScene(options: SceneOptions): GameView {
       ? {
           role: role === "impostor" && !isTold ? "crew" : role,
           secret:
-            role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint)
+            role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint && mode !== "three")
               ? null
               : { kind: !isWord ? "question" : role === "impostor" && !susIsUnaware ? "hint" : "word", text: mine },
           isReady: options.done,

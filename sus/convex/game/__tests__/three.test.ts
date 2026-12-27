@@ -24,7 +24,7 @@ async function open(settings: Partial<RoomSettings> = {}, bots = 0) {
   await game.start();
   await game.rigImpostor("Caio");
   const { _id, content } = await game.round();
-  const list = LIST.slice(0, content!.orders!.list.length);
+  const list = LIST.slice(0, content!.orders!.list.length).map(({ kind, text }) => ({ kind, text }));
   await game.t.run(async (ctx) => {
     await ctx.db.patch("gameRounds", _id, { content: { ...content!, orders: { list, at: -1, told: 0 } } });
   });

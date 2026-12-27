@@ -1,11 +1,13 @@
 import type { ComponentType } from "react";
 import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
 import { Answering } from "./phases/Answering";
+import { Count } from "./phases/Count";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
 import { Drawing } from "./phases/Drawing";
 import { Guess } from "./phases/Guess";
 import { Intro } from "./phases/Intro";
+import { Order } from "./phases/Order";
 import { Results } from "./phases/Results";
 import { Reveal } from "./phases/Reveal";
 import { Speaking } from "./phases/Speaking";
@@ -42,6 +44,8 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   intro: { title: "Vai começar", Screen: Intro, cast: "ledge", bare: true },
   writing: { title: "O mestre está escrevendo", Screen: Writing, cast: "ledge" },
   deal: { title: "Abra o envelope", Screen: Deal, cast: "ledge" },
+  order: { title: "Sua ordem", Screen: Order, cast: "ledge" },
+  count: { title: "Três, dois, um", Screen: Count, cast: "screen", bare: true },
   speaking: {
     title: "Rodada de pistas",
     Screen: Speaking,
@@ -58,7 +62,7 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   },
   answering: { title: "Responda", Screen: Answering, cast: "ledge" },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
-  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || round.orders !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
   runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
   verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },

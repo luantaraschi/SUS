@@ -11,6 +11,8 @@ export function titleFor(phase: PhaseId, role: MyRoundView["role"]): string | nu
       return role === "master" ? "Arme a cilada" : "Hora do mestre";
     case "deal":
       return role === "spectator" ? "Os envelopes" : null;
+    case "order":
+      return role === "spectator" ? "As ordens" : null;
     case "answering":
       return role === "crew" || role === "impostor" ? null : "A mesa responde";
     default:

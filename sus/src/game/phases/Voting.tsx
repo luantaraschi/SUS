@@ -11,6 +11,7 @@ import { Ledge } from "@/game/CastRow";
 import { useGameMutation, useRound } from "@/game/GameProvider";
 import { capitalize } from "@/game/modes";
 import { Paper } from "@/game/drawing/Paper";
+import { OrdersBoard, OrdersSheet } from "@/game/orders/OrdersBoard";
 import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
@@ -28,7 +29,7 @@ import { Urn, type UrnHandle } from "./table/Urn";
 /** Ballot and runoff. The puppets are the ballot; the box is on the table. */
 export function Voting() {
   const { round, my, me, player, nameOf } = useRound();
-  const { drawing } = useMaterial();
+  const { drawing, orders } = useMaterial();
   const { eligibleIds, doneIds } = round.gate;
   const canVote = eligibleIds.includes(me.id);
   const isRunoff = round.phase === "runoff";
@@ -45,7 +46,7 @@ export function Voting() {
   const candidates = round.candidateIds
     .flatMap((id) => player(id) ?? [])
     .sort((a, b) => Number(a.id === me.id) - Number(b.id === me.id));
-  const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined, drawing !== null, round.scale !== null);
+  const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined, drawing !== null || orders !== null, round.scale !== null);
   const saved = my.voteTargetId;
   const isSaved = picked !== null && picked === saved && !casting;
   // My own vote only counts once the paper is in the box.
@@ -102,7 +103,7 @@ export function Voting() {
         )}
       >
         {round.scale ? <ScaleSign scale={round.scale} slim className="hidden shrink-0 short:block short:py-1 short:[--ruler-h:1.75rem]" /> : null}
-        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", round.scale && "short:h-26 short:min-h-20", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
+        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", round.scale && "short:h-26 short:min-h-20", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52", orders && "lg:[@media(max-height:47.5rem)]:h-34 short:h-36")}>
           <div className="relative h-full min-w-0 flex-1">
             {target ? (
               <Ballot
@@ -150,6 +151,16 @@ export function Voting() {
       </div>
     </div>
   );
+  if (orders) {
+    return (
+      <div className="mx-auto h-full max-w-[110rem] lg:grid lg:grid-cols-[1.4fr_1fr] lg:gap-6 lg:pr-18 short:block!">
+        {booth}
+        <div className="paper no-scrollbar hidden max-h-[calc(100%-3rem)] self-center overflow-y-auto px-6 py-3 lg:block short:hidden">
+          <OrdersBoard orders={orders} />
+        </div>
+      </div>
+    );
+  }
   if (!drawing) return booth;
   return (
     <div className="mx-auto h-full max-w-[110rem] lg:grid lg:grid-cols-[1.4fr_1fr] lg:gap-6 lg:pr-18 short:block!">
@@ -231,7 +242,7 @@ function Row({
 function Choice({ id }: { id: PlayerId }) {
   const { nameOf, round } = useRound();
   const isTight = round.scale !== null;
-  const { lineOf, drawing } = useMaterial();
+  const { lineOf, drawing, orders } = useMaterial();
   const line = lineOf(id);
   const words = line?.said.join(" · ") ?? "";
   if (drawing) {
@@ -261,7 +272,7 @@ function Choice({ id }: { id: PlayerId }) {
         <p
           className={cn(
             "mt-1 min-h-0 overflow-hidden text-base font-medium leading-snug wrap-anywhere line-clamp-5 sm:mt-2 sm:text-xl short:line-clamp-4 short:mt-0 short:text-base short:leading-tight",
-            words.length <= 50 && "text-2xl leading-tight sm:text-4xl short:text-xl",
+            words.length <= 50 && !orders && "text-2xl leading-tight sm:text-4xl short:text-xl",
             isTight && "short:line-clamp-2 short:text-base short:leading-[1.05]",
             !words && "italic text-ink/70",
           )}
@@ -306,7 +317,18 @@ function Idle({
 
 /** Everything said this round, without leaving the ballot. */
 function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isQuestion, hasWords, noun, talk, drawing } = useMaterial();
+  const { isQuestion, hasWords, noun, talk, drawing, orders } = useMaterial();
+  if (orders) {
+    return (
+      <>
+        <Button tone="dark" onClick={() => onOpenChange(true)} aria-label="Reler as ordens" className="min-h-14 shrink-0 px-4 lg:hidden short:inline-flex">
+          <ScrollText className="size-6" strokeWidth={2.5} aria-hidden />
+          <span className="hidden sm:inline short:hidden">Ordens</span>
+        </Button>
+        <OrdersSheet orders={orders} open={open} onOpenChange={onOpenChange} />
+      </>
+    );
+  }
   if (drawing) {
     return (
       <>

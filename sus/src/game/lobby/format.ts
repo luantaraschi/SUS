@@ -29,5 +29,8 @@ export function summarize(mode: ModeInfo, settings: RoomSettings, masterName: st
     const turn = mode.evidence === "drawing" ? "traço" : "fala";
     return [first, settings.turnTime ? `${formatTime(settings.turnTime)} por ${turn}` : `${turn === "fala" ? "Fala" : "Traço"} sem limite`];
   }
+  if (mode.settings.includes("gestures")) {
+    return [first, `${plural(settings.gestures, "gesto", "gestos")} por rodada`];
+  }
   return [first, `${formatTime(settings.discussionTime)} de debate`];
 }

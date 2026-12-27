@@ -1,0 +1,239 @@
+/* The countdown is read from the other side of a table: it takes all the room
+   there is, measured on whichever side of the screen is shorter. */
+.prop {
+  width: min(34dvh, 58vw);
+}
+.digit {
+  font-size: min(84dvh, 122vw);
+  line-height: 0.78;
+}
+.word {
+  margin-top: 0.12em;
+  font-size: min(15dvh, 24vw);
+  line-height: 0.9;
+}
+.shout {
+  font-size: min(80dvh, 62vw);
+  line-height: 0.85;
+}
+
+/* One wave per beat. */
+.ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 60vmin;
+  height: 60vmin;
+  margin: -30vmin;
+  border: 2.5vmin solid var(--color-tungsten);
+  border-radius: 50%;
+  opacity: 0;
+  animation: wave 0.85s var(--ease-stage) both;
+}
+@keyframes wave {
+  from {
+    opacity: 0.55;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+
+/* A single flash, on "já!". */
+.flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--color-paper), rgb(255 183 50 / 0.5) 60%, transparent);
+  opacity: 0;
+  animation: flash 0.5s ease-out both;
+}
+@keyframes flash {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------ after "já!" */
+.after {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: min(1rem, 2dvh);
+  padding: max(0.9rem, env(safe-area-inset-top)) 0.9rem max(0.9rem, env(safe-area-inset-bottom));
+}
+.centre {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  place-items: center;
+  container-type: size;
+}
+.held {
+  width: min(38cqh, 40cqw);
+}
+.hold {
+  font-size: min(30cqh, 25cqw);
+  line-height: 0.9;
+}
+.look {
+  font-size: min(19cqh, 12.5cqw, 4rem);
+  line-height: 1.05;
+}
+.order {
+  position: relative;
+  display: flex;
+  width: min(100cqw, 62rem);
+  max-height: 100cqh;
+  margin-top: min(1.25rem, 6cqh);
+  flex-direction: column;
+  align-items: center;
+  gap: min(0.9rem, 3cqh);
+  padding: min(1.75rem, 6cqh) min(2.5rem, 5cqw) min(2rem, 7cqh);
+  text-align: center;
+}
+/* The longer the order, the smaller the letters: about the same area of ink. */
+.sentence {
+  --area: calc(min(100cqw, 62rem) * 0.92);
+  font-size: clamp(1.2rem, min(24cqh, 21cqw, calc(var(--area) * 2.1 / (4 + var(--letters) * 0.24))), 7.5rem);
+  line-height: 0.98;
+}
+.pinned {
+  position: absolute;
+  top: 0;
+  left: -0.4rem;
+  width: clamp(3rem, min(22cqh, 15cqw), 7rem);
+  translate: 0 -45%;
+  rotate: -10deg;
+}
+.foot {
+  display: flex;
+  min-height: 5.75rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+.fuse {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-tungsten);
+  transform-origin: left;
+  animation: burn 1s linear both;
+}
+@keyframes burn {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* ------------------------------------------------------- puppets that play */
+.crowd {
+  --seat: min(calc((100vw - 2rem) / var(--cols)), 10rem, calc(40dvh / var(--rows) * 0.58));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: calc(var(--seat) * var(--cols) + 1px);
+  margin-inline: auto;
+}
+.seat {
+  position: relative;
+  display: flex;
+  width: var(--seat);
+  flex-direction: column;
+  align-items: center;
+  padding-inline: 0.2rem;
+  container-type: inline-size;
+}
+.tag {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  min-height: 46cqw;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: -6cqw;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.35rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 0.15rem 0 var(--color-paper-deep);
+  transform-origin: 50% 100%;
+}
+.icon {
+  width: 38cqw;
+  height: 38cqw;
+  object-fit: contain;
+}
+.caption {
+  overflow: hidden;
+  max-width: 88cqw;
+  font-size: max(0.875rem, 12cqw);
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.words {
+  white-space: normal;
+  text-wrap: balance;
+}
+.number {
+  font-family: var(--font-display);
+  font-size: max(1.4rem, 34cqw);
+  font-weight: 900;
+  line-height: 0.85;
+}
+
+/* A crowd of small ones: the picture alone says it. */
+@container (max-width: 4.4rem) {
+  .words {
+    display: none;
+  }
+  .tag {
+    min-height: 0;
+    margin-bottom: -4cqw;
+    padding: 0.15rem 0.25rem;
+  }
+  .number {
+    font-size: 1.25rem;
+  }
+}
+/* Upright screens with room to spare stand them all in a line. */
+@media (min-width: 48rem) and (min-height: 30.01rem) {
+  .crowd {
+    --rows: var(--wide-rows) !important;
+    --cols: var(--wide-cols) !important;
+  }
+}
+
+/* Lying down: the order on one half, the puppets on the other. */
+@media (max-height: 30rem) {
+  .after[data-crowd] {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 1.25rem;
+  }
+  .after[data-crowd] .crowd {
+    --seat: min(calc(43vw / var(--cols)), 8rem, calc((100dvh - 2rem) / var(--rows) * 0.56));
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .flash,
+  .fuse {
+    display: none;
+  }
+}

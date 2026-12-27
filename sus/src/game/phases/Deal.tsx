@@ -1,6 +1,7 @@
 "use client";
 
 import * as m from "motion/react-m";
+import type { ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { PlayerId } from "../../../convex/game/types";
 import { Button } from "@/ui";
@@ -25,7 +26,8 @@ export function Deal() {
   return copy ? <MyEnvelope copy={copy} /> : <Audience />;
 }
 
-function MyEnvelope({ copy }: { copy: SecretCopy }) {
+/** `sign` hangs over the envelope and `aside` stands at the foot, for phases with something to add. */
+export function MyEnvelope({ copy, action = "Já decorei", sign, aside }: { copy: SecretCopy; action?: string; sign?: ReactNode; aside?: ReactNode }) {
   const { round, my, me } = useRound();
   const [ready, sending] = useGameMutation(api.game.match.ready);
   const { open, latched, peeked, taps, toggle, bind } = useHold();
@@ -34,6 +36,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
   return (
     <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-1 sm:pb-4">
       <Limelight />
+      {sign}
       {/* On small screens the card carries it alone. */}
       {round.scale ? <ScaleSign scale={round.scale} slim className="mt-1 hidden max-w-xl shrink-0 [@media(min-height:44rem)]:block" /> : null}
       <div className={cn("relative w-full min-h-0 flex-1", styles.scene)}>
@@ -67,7 +70,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
             transition={{ type: "spring", stiffness: 460, damping: 19 }}
           >
             <Button size="lg" className="w-full" pending={sending} onClick={() => void ready({ seenAt: round.phaseStartedAt })}>
-              Já decorei
+              {action}
             </Button>
           </m.div>
         ) : (
@@ -83,17 +86,20 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
         )}
       </div>
 
-      <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg">
-        <span>{latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure, ou" : "ou"}</span>
-        <button
-          type="button"
-          aria-pressed={latched}
-          onClick={toggle}
-          className="-mx-1 min-h-11 rounded-paper px-1 font-semibold text-paper underline decoration-tungsten decoration-2 underline-offset-4"
-        >
-          {latched ? "Fechar" : "abra com um toque"}
-        </button>
-      </p>
+      <div className={aside ? "flex w-full max-w-md items-center justify-between gap-3" : "contents"}>
+        <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg">
+          <span>{aside ? (latched ? "Psiu!" : "ou") : latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure, ou" : "ou"}</span>
+          <button
+            type="button"
+            aria-pressed={latched}
+            onClick={toggle}
+            className="-mx-1 min-h-11 rounded-paper px-1 font-semibold text-paper underline decoration-tungsten decoration-2 underline-offset-4"
+          >
+            {latched ? "Fechar" : "abra com um toque"}
+          </button>
+        </p>
+        {aside}
+      </div>
     </div>
   );
 }
@@ -125,12 +131,13 @@ function Waiting() {
 }
 
 /** Nothing to open: the sealed envelope is all the audience gets. */
-function Audience() {
+export function Audience({ sign }: { sign?: ReactNode }) {
   const { my, round } = useRound();
   const { done, total } = useMissing();
   return (
     <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-6">
       <Limelight />
+      {sign}
       {round.scale ? <ScaleSign scale={round.scale} slim className="mt-1 max-w-xl shrink-0" /> : null}
       <div className={cn("relative grid w-full min-h-0 flex-1 place-items-center opacity-90", styles.scene)}>
         <Envelope open={false} />
