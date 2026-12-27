@@ -73,7 +73,7 @@ export function buildCity(options: SceneOptions, seated: PlayerId[], meId: Playe
   const days = phase === "intro" || phase === "deal" ? [] : [dayOne, ...(phase === "verdict" || isDone ? [{ night: 2, ballots, outId }] : [])];
   if (outId && (isDone || (phase === "verdict" && options.revealed))) fallen.push({ playerId: outId, night: 2, how: "vote" });
 
-  const picks: Ballot[] = living.filter((id) => id !== meId).map((voterId, index) => ({ voterId, targetId: options.stress || roles.get(voterId) === "impostor" ? living[1] : living[(index * 2 + 1) % living.length] }));
+  const picks: Ballot[] = living.filter((id) => id !== meId).map((voterId, index) => ({ voterId, targetId: options.stress ? living[2] : roles.get(voterId) === "impostor" ? living[1] : living[(index * 2 + 1) % living.length] }));
   const truth: CityTruth = { roles: seated.map((playerId) => ({ playerId, role: roles.get(playerId)! })), nights };
   const partnerIds = mine === "impostor" ? killerIds.filter((id) => id !== meId) : [];
   const hasWon = (id: PlayerId) => killerIds.includes(id) === (options.outcome === "killersWon");

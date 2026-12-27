@@ -38,9 +38,9 @@ export function Night() {
           <ul key={at} className="flex justify-center">
             {row.map((owner) => {
               const fallen = fallenOf(owner.id);
-              const callers = beyond?.picks.filter((pick) => pick.targetId === owner.id) ?? [];
+              const callers = (beyond?.picks ?? []).flatMap(({ voterId, targetId }) => (targetId === owner.id && player(voterId)) || []).slice(0, MOST_CALLERS);
               const role = beyond?.roles.find((entry) => entry.playerId === owner.id)?.role;
-              const { isFan, face, step } = layCallers(Math.min(callers.length, MOST_CALLERS), seat);
+              const { isFan, face, step } = layCallers(callers.length, seat);
               return (
                 <House
                   key={owner.id}
@@ -54,16 +54,15 @@ export function Night() {
                   badge={role ? <RoleChip role={role} isTight={seat < 96} /> : null}
                   callers={
                     callers.length > 0 ? (
-                      <span className={cn("absolute -right-1 z-1 flex", isFan ? (seat < 96 ? "top-[calc(2%+1.05rem)]" : "top-[calc(2%+1.4rem)]") : "top-[18%] flex-col")}>
-                        {callers.slice(0, MOST_CALLERS).map(({ voterId }, at) => {
-                          const voter = player(voterId);
-                          const isKiller = beyond?.roles.find((entry) => entry.playerId === voterId)?.role === "impostor";
-                          return voter ? (
-                            <span key={voterId} style={{ width: face, height: face, ...(at > 0 ? { [isFan ? "marginLeft" : "marginTop"]: step } : {}) }} className={cn("block shrink-0 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)]", isKiller ? "bg-tomato" : "bg-paper")}>
+                      <span className={cn("absolute -right-1 z-1 flex", isFan ? (seat < 96 ? "top-[calc(2%+1.3rem)]" : "top-[calc(2%+1.4rem)]") : "top-[18%] flex-col")}>
+                        {callers.map((voter, at) => {
+                          const isKiller = beyond?.roles.find((entry) => entry.playerId === voter.id)?.role === "impostor";
+                          return (
+                            <span key={voter.id} style={{ width: face, height: face, ...(at > 0 ? { [isFan ? "marginLeft" : "marginTop"]: step } : {}) }} className={cn("block shrink-0 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)]", isKiller ? "bg-tomato" : "bg-paper")}>
                               <Puppet seed={voter.avatar.seed} imageUrl={voter.avatar.imageUrl} idle={false} sizes="36px" />
                               <span className="sr-only">{voter.name} marcou esta casa</span>
                             </span>
-                          ) : null;
+                          );
                         })}
                       </span>
                     ) : null
