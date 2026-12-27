@@ -4,6 +4,8 @@ import { LIMITS } from "./types";
 
 /** The reel turns on every screen before anybody can write. Part of the phase, on the server clock. */
 export const LETTER_SPIN_MS = 4500;
+/** The reel stops here, and the rest of the spin is the letter alone. */
+export const LETTER_LANDS_MS = 3600;
 
 /** For themes nobody wrote examples for. The rare ones would only be cruel. */
 export const COMMON_LETTERS = [..."ABCDEFGILMNOPRSTV"] as const;
