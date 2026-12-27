@@ -11,6 +11,8 @@ A luz conta a história. Tungstênio quente é o normal. Verde ácido é o impos
 - `suspense`: um foco só, o resto apagado.
 - `sus`: verde ácido de baixo para cima, sombra longa.
 - `festa`: âmbar e rosa, papel picado.
+- `noite`: azul fundo com luar de cima, só as janelas acesas. Nunca verde: na Cidade dorme o verde entregaria um assassino.
+- `amanhecer`: rosa e pêssego subindo do chão, com o sol puxado por cordas.
 
 ## Tintas
 | token | hex | papel |

@@ -10,12 +10,12 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
 5. **O suspense é de todos.** Vereditos e revelações seguem o relógio do servidor, então a mesa inteira vê junto.
 
 ## Regras
-| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` | De 0 a 10 `scale` | Lanterna `letter` |
-|---|---|---|---|---|---|---|---|
-| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 | 3 | 3 |
-| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela | número de 0 a 10; o impostor recebe uma faixa ou nada | nenhum: letra e tema são de todos |
-| O impostor sabe? | sim | sim | só no veredito | sim | não há impostor | só no veredito | sim |
-| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra | as da Palavra | intro, answering, reveal, discussion, voting, (duel, runoff) até 2 vezes, verdict, results |
+| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` | De 0 a 10 `scale` | Lanterna `letter` | Cidade dorme `city` |
+|---|---|---|---|---|---|---|---|---|
+| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 | 3 | 3 | 5 |
+| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela | número de 0 a 10; o impostor recebe uma faixa ou nada | nenhum: letra e tema são de todos | o papel de cada um |
+| O impostor sabe? | sim | sim | só no veredito | sim | só no veredito | sim | não há impostor | sim, e os assassinos se conhecem |
+| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra | as da Palavra | intro, answering, reveal, discussion, voting, (duel, runoff) até 2 vezes, verdict, results | intro, deal, [night, dawn, discussion, voting, (runoff), verdict] até alguém vencer, results |
 
 - **Impostores:** teto por quem pode receber o papel, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor nem conta para o teto.
 - **Mestre:** definido antes do sorteio dos impostores. Até a revelação, cada pessoa vê no debate a pergunta que recebeu, e a plateia não vê nenhuma. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
@@ -42,6 +42,17 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
   - Jurados: quem chega com a partida andando também entra como jurado, então nunca alcança quem está desde o começo.
   - Fim: além de sobrar um, três rodadas seguidas sem ninguém perder vida encerram a partida. A ordem do pódio é a das vidas que restam e, sem vidas, a da rodada em que cada um caiu (`ranking[].outAt`). Quem caiu junto divide o lugar.
   - Bots: respondem com o exemplo do pacote ou com uma bobagem da mesma letra (`sillyPicks.ts`).
+- **Cidade dorme:** uma cidade inteira cabe numa rodada (`rounds`, padrão 1, é o número de cidades). Sempre há um anjo, um detetive e o resto é cidadão. Assassinos: 1 até 6 pessoas, 2 de 7 a 10, 3 com 11 ou 12. Com 3 humanos ou mais na mesa, no máximo metade deles é assassino, e bots completam o time. No motor o assassino é o papel `impostor`. Tudo o que a cidade guarda está em `round.city`.
+  - Noite: todo mundo vivo marca uma casa, seja qual for o papel, e pode trocar até o fim. O servidor aceita qualquer marca e, se ela não vale (assassino marcando o time, anjo repetindo a pessoa da noite anterior, detetive marcando a si), ela só não tem efeito. O aviso aparece no cartão, enquanto o dedo segura: recusa seria uma resposta diferente por papel. A noite acaba antes do prazo só depois de 12 s e com todos marcados. A tela mostra quantos já marcaram, nunca quem.
+  - Assassinos: a casa mais marcada pelo time, com sorteio no empate. Sem marca, ninguém some.
+  - Manhã: o jornal cai fechado e o conteúdo só sai do servidor na hora de abrir. Ele diz quem sumiu ou que ninguém sumiu, sem dizer se foi o anjo ou falta de escolha. As marcas dos cidadãos viram o boato. Boato que daria o nome de quem sumiu não é impresso. A resposta do detetive chega no cartão na mesma hora.
+  - Dia: só os vivos votam, e "Ninguém sai hoje" é um voto (`targetId: null`). Empate leva ao segundo turno, e novo empate ou "Ninguém" na frente deixa todo mundo na cidade. O veredito mostra voto por voto e quem saiu. O papel não aparece, e `accusedIsImpostor` é sempre falso: nada na visão, na luz, no som ou no tempo diz se a cidade acertou.
+  - Fantasma: quem sumiu ou foi votado vê todos os papéis e as marcas da noite ao vivo (`round.city.beyond`). Lê a conversa dos vivos e só escreve na dos fantasmas (`stageEvents.isGhostly`). A conversa dos vivos fecha de noite, igual para todos.
+  - Susto: o fantasma pede (`game/haunts:haunt`) e o servidor sorteia qual é e quando cai, de 4 a 14 s depois. O teatro também assombra sozinho. Assim um susto nunca vira código. Um pedido por fantasma a cada 40 s, só em `night`, `discussion` e `voting`.
+  - Fim: a cidade vence quando não resta assassino, e os assassinos quando são tantos quanto os outros. Depois de 12 noites acaba sem vencedor. Quem sai da sala conta como vivo até o jornal ou o veredito contar, porque a saída não pode encerrar a cidade e entregar o papel. Com menos de 2 vivos, a rodada é anulada.
+  - Pontos, contados só no fim: +2 para cada pessoa do lado que venceu, vivos ou não, +1 para quem desse lado chegou vivo e +1 por voto em assassino na votação que o tirou.
+  - Resultado: `result.city` traz os papéis e o que houve em cada noite, e a tela conta como um filme que dá para pular e rever.
+  - Bots: marcam no mesmo intervalo de tempo em qualquer papel. Votam pelo que saiu no jornal e pelo que o próprio papel sabe.
 - **Chamar votação:** em `speaking` e `discussion`, e em `drawing` depois das voltas combinadas. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
 - **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.
 - **Empate** (menos na Lanterna)**:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
@@ -56,6 +67,8 @@ intro 3600 · writing 150000 (vencido: par oficial) · deal 40000 · answering 9
 
 Na Lanterna: answering 4500 de roleta + 45000 · duel 4500 + 30000 · runoff 30000 · results 25000.
 
+Na Cidade dorme: night 30000, com o mínimo de 12000 · dawn 15000 · verdict com 2200 a mais · results 90000.
+
 ## API (Convex)
 Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa por um único `requirePlayer`. Erros são `ConvexError<string>` em português, prontos para a tela.
 
@@ -66,7 +79,8 @@ Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa p
 - `game/lobby:create` `{ sessionId, name, avatarSeed, avatarImageUrl?, modeId? }` → `{ code }`
 - `game/lobby:join` `{ code, sessionId, name, avatarSeed, avatarImageUrl?, keepPuppet? }` → `{ code, asSpectator }`. Sem `keepPuppet`, quem chega com o boneco de outra pessoa recebe um livre
 - `game/lobby:leave`, `:kick { targetId }`, `:addBot`, `:removeBot { targetId }`, `:setMode { modeId }`, `:updateSettings { patch }`, `:setPack { ref }`, `:updateMe { name, avatarSeed, avatarImageUrl? }`
-- `game/match:start`, `:ready { seenAt? }`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue?, ink?, seenAt? }` (`ink` em `drawing`, obrigatório; `seenAt` é o início da vez que a pessoa tinha na tela, e o pedido é ignorado se ela já passou), `:sketch { ink, seenAt? }` (o traço enquanto a mão anda; vazio apaga; ignorado fora da vez), `:toggleCallVote { seenAt? }`, `:vote { targetId, seenAt? }` (nestes três, `seenAt` é o início da fase que a pessoa tinha na tela, e o toque atrasado é ignorado), `:guess { text }` (em De 0 a 10, só `"0"` a `"10"`), `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking` e `drawing`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/match:start`, `:ready { seenAt? }`, `:writeQuestions { main, impostor, impostorId? }`, `:answer { text }`, `:passTurn { clue?, ink?, seenAt? }` (`ink` em `drawing`, obrigatório; `seenAt` é o início da vez que a pessoa tinha na tela, e o pedido é ignorado se ela já passou), `:sketch { ink, seenAt? }` (o traço enquanto a mão anda; vazio apaga; ignorado fora da vez), `:toggleCallVote { seenAt? }`, `:vote { targetId, seenAt? }` (`targetId` nulo é "Ninguém sai hoje", só na Cidade dorme), `:pick { targetId, seenAt? }` (a casa marcada de noite. Nestes quatro, `seenAt` é o início da fase que a pessoa tinha na tela, e o toque atrasado é ignorado), `:guess { text }` (em De 0 a 10, só `"0"` a `"10"`), `:guessDraft { text }`, `:note { text }`, `:hostSkip { seenAt? }` (adianta qualquer fase; em `speaking` e `drawing`, só a vez atual; `seenAt` é o início da fase ou da vez que o host tinha na tela, e o pedido é ignorado se ela já passou), `:restartRound`, `:rematch`, `:backToLobby`
+- `game/haunts:haunt { code, sessionId }`, o susto pedido por um fantasma
 - `game/social:send { kind: "text" | "emoji" | "throw", text, targetId? }`, `:recent` query `{ code, sessionId }`, `:setTyping { typing }`, `:typing` query
 - `game/presence:beat { code, sessionId }` a cada 15 s, ausente após 40 s
 

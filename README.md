@@ -52,6 +52,14 @@ Everybody writes an answer, defends it, and the table votes for the worst, which
 costs a life. Ties go to a duel with a new letter. Whoever runs out of lives
 joins the jury and keeps voting until one person is left with the lights on.
 
+**Cidade dorme (city).** Werewolf with cardboard houses, for 5 to 12. Killers, one
+angel, one detective and citizens. At night everybody taps a house, whatever
+they are, so no phone looks different. In the morning the paper tells who
+vanished, and by day the table votes somebody out, or nobody. What people were
+only comes out at the end. Until then the ones who left are ghosts: they see
+every role, talk among themselves and haunt the stage, with no way to pass on
+what they know.
+
 ![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
 
 A match has 1 to 10 rounds, or as many as it takes in Lanterna, and ends on a
@@ -162,7 +170,7 @@ auth variables listed in [`sus/DEPLOYMENT.md`](sus/DEPLOYMENT.md).
 npm run typecheck
 npm run lint
 npm test                 # engine, view, content and client logic
-npm run e2e -- word 1    # word, question, master, draw, sister, scale or letter, and the number of rounds
+npm run e2e -- word 1    # word, question, master, draw, sister, scale, letter or city, and the number of rounds
 ```
 
 The engine tests cover whole matches, people leaving at every phase and
@@ -174,7 +182,9 @@ the impostor apart, or if the sister word reaches the rest of the table. In
 scale mode the secret is a digit, which shows up everywhere, so it checks field
 by field where the number is allowed to be. It also plays the last chance on the
 number picker. In letter mode it plays a duel, a blank sheet and two jurors, and
-fails if anybody receives an answer before the table reads them all.
+fails if anybody receives an answer before the table reads them all. In city mode
+two bots join, and it fails if a living browser receives any role but its own, a
+word the ghosts said, or a night screen that differs from the others.
 
 There is no CI workflow.
 
