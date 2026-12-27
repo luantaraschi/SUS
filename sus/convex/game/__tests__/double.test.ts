@@ -105,6 +105,8 @@ describe("asking", () => {
   test.each(["runs out of time", "leaves", "drops"])("whoever asks %s: a question of the house goes in", async (how) => {
     const game = await atTheFirstQuestion({}, [...TABLE, "Edu"]);
     const asker = await askerOf(game);
+    // The impostor leaving would void the round, which is another story.
+    await game.rigImpostor(asker === "Caio" ? "Ana" : "Caio");
     const { offers } = (await game.round()).quiz!.turns[0]!;
     if (how === "leaves") await leave(game, asker);
     if (how === "drops") await game.drop(asker);
@@ -323,6 +325,23 @@ test("either double may be the one the table gets, each with its own nicknames",
     seen.add(own === pair.a);
   }
   expect(seen.size).toBe(2);
+});
+
+test("a pack of pairs somebody wrote is dealt here, with the general ready questions", async () => {
+  const game = await Game.open(["Ana", "Bia", "Caio"], { modeId: "double", settings: { rounds: 1 } });
+  const userId = await game.t.run((ctx) => ctx.db.insert("users", { name: "Ana" }));
+  const as = game.t.withIdentity({ subject: `${userId}|test` });
+  const items = [{ content: "Tia Neide", hint: "Tio Paulo" }];
+  const id = await as.mutation(api.packs.savePack, { title: "Família", mode: "pair", items });
+  await as.mutation(api.game.lobby.setPack, { ...game.who("Ana"), ref: { source: "custom", id } });
+  await game.start();
+  const { main, alt } = (await game.round()).content!;
+  expect([main, alt].sort()).toEqual(["Tia Neide", "Tio Paulo"]);
+  await game.waitFor("asking");
+  const general = readyFor(null).map(({ text }) => text);
+  const { offers } = (await game.round()).quiz!.turns[0]!;
+  expect(offers).toHaveLength(4);
+  for (const offer of offers) expect(general).toContain(offer);
 });
 
 test("bots alone keep the round going, asking and answering", async () => {
