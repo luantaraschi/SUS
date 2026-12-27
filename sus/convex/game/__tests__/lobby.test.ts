@@ -278,6 +278,7 @@ test("a pack of scales needs a topic and both ends", async () => {
   for (const hint of ["", "ruim", "ruim /", "a / b / c"]) await expect(save("Comida", hint)).rejects.toThrow("duas pontas");
   await expect(save("Comida", "ruim / Ruim")).rejects.toThrow("iguais");
   await expect(save("Comida", `${"a".repeat(25)} / bom`)).rejects.toThrow("até 24 letras");
+  await expect(save("Comida", `${"a".repeat(24)} / ${"b".repeat(25)}`)).rejects.toThrow("até 24 letras");
   const id = await save("Comida", "ruim / boa");
 
   await game.t.mutation(api.game.lobby.setMode, { ...game.who("Ana"), modeId: "scale" });

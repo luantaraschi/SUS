@@ -23,12 +23,12 @@ const CLUES = [
   "Meu primo é viciado", "Depende do dia", "Clássico, né?", "Tem gente que coleciona",
 ];
 
-// How high on a scale of anything. A bot cannot taste, so it points.
+// How high on a scale of anything. A bot cannot taste, so it points, more or less.
 const HEIGHTS: readonly (readonly [upTo: number, clues: readonly string[]])[] = [
-  [2, ["Quase no chão", "Lá no comecinho da régua", "Mal sai do lugar", "Pior que isso é difícil", "Fica no rodapé"]],
-  [4, ["Abaixo da média", "Podia ser mais", "Um degrau antes do meio", "Fica devendo um pouco", "Nem chega na metade"]],
-  [5, ["Bem no meio do caminho", "Nem lá nem cá", "Em cima do muro", "Metade e olhe lá", "Mais ou menos, literalmente"]],
-  [7, ["Passa da metade com folga", "Um pouco acima da média", "Quase chegando lá", "Já impressiona a vizinha", "Mais para lá do que para cá"]],
+  [1, ["Quase no chão", "Lá no comecinho da régua", "Mal sai do lugar", "Pior que isso é difícil", "Fica no rodapé"]],
+  [3, ["Abaixo da média", "Podia ser mais", "Um degrau antes do meio", "Fica devendo um pouco", "Nem chega na metade"]],
+  [6, ["Bem no meio do caminho", "Nem lá nem cá", "Em cima do muro", "Metade e olhe lá", "Mais ou menos, literalmente"]],
+  [8, ["Passa da metade com folga", "Um pouco acima da média", "Quase chegando lá", "Já impressiona a vizinha", "Mais para lá do que para cá"]],
   [TOP, ["Encosta no teto", "Quase não dá para passar", "Lá na ponta da régua", "Digno de troféu", "Difícil achar maior"]],
 ];
 
@@ -44,6 +44,8 @@ const ANSWERS = [
   "Um clássico dos anos 90",
 ];
 
+/** How far from the number a bot may point. Sharper, and one of its clues would hand the number over. */
+const AIM = 2;
 const HINT_CLUE_CHANCE = 0.25;
 const SILENT_CHANCE = 0.15;
 const RIGHT_GUESS_CHANCE = 0.3;
@@ -74,11 +76,12 @@ export function wrongGuesses(modeId: ModeId, content: Content | null): string[] 
   return pack.items.map(({ main }) => main).filter((word) => word !== content?.main && word !== content?.alt);
 }
 
-/** The crew points at the number, and an impostor at a guess within what they were told. */
+/** The crew points near the number, and an impostor near a guess within what they were told. */
 export function heightsFor(secret: Seat["secret"], random: () => number): readonly string[] {
   const { from, to } = (secret?.kind === "hint" && readHint(secret.text)) || { from: 0, to: TOP };
   const number = secret?.kind === "word" ? Number(secret.text) : from + Math.floor(random() * (to - from + 1));
-  return HEIGHTS.find(([upTo]) => number <= upTo)![1];
+  const spot = Math.min(TOP, number - AIM + Math.floor(random() * (2 * AIM + 1)));
+  return HEIGHTS.find(([upTo]) => spot <= upTo)![1];
 }
 
 function clueFor(table: LiveTable, seat: Seat): string | null {

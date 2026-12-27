@@ -114,7 +114,8 @@ const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
   },
   scale: {
     contentLimit: PACK_LIMITS.wordLength,
-    hintLimit: joinPoles({ low: "", high: "" }).length + 2 * POLE_LENGTH,
+    // One to spare, so that an end that is too long is refused instead of trimmed.
+    hintLimit: joinPoles({ low: "", high: "" }).length + 2 * POLE_LENGTH + 1,
     problem: (content, hint, where) => {
       if (!content) return `Falta o tema da escala no ${where}.`;
       const poles = polesOf(hint);

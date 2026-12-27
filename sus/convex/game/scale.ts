@@ -1,5 +1,5 @@
 /** Everything about the ruler from 0 to 10 that is not a phase. Used by the server and by the pack editor. */
-import { clueLeaksWord, normalizeText } from "./text";
+import { normalizeText } from "./text";
 
 export const TOP = 10;
 /** How many numbers the hint leaves on the table. */
@@ -19,8 +19,9 @@ const NUMBER_WORDS = [
 ] as const;
 /** What people put around a number and still say nothing but the number. */
 const FILLERS = new Set([
-  "a", "acho", "de", "e", "eh", "entre", "eu", "mais", "menos", "meio", "nota", "numero", "o", "ou", "que",
-  "quase", "tipo", "um", "uma", "umas", "uns", "vale",
+  "a", "abaixo", "acho", "acima", "ate", "da", "daria", "de", "diria", "do", "dou", "e", "eh", "entre", "eu", "mais",
+  "menos", "meio", "nota", "numero", "o", "os", "ou", "para", "perto", "por", "pra", "que", "quase", "seria", "tipo",
+  "um", "uma", "umas", "uns", "vale",
 ]);
 
 /** Packs keep both ends in one text: "horrível / perfeita". Null when one is missing. */
@@ -34,7 +35,7 @@ export function polesOf(text: string): Pick<Scale, "low" | "high"> | null {
 
 export const joinPoles = ({ low, high }: Pick<Scale, "low" | "high">) => `${low} / ${high}`;
 
-export const isOnScale = (text: string) => /^\d{1,2}$/.test(text) && Number(text) <= TOP;
+export const isOnScale = (text: string) => /^(\d|10)$/.test(text);
 
 /** Where a hint may start. The two ends come up more often, or a 0 and a 10 would hardly ever be drawn. */
 const STARTS = [0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 6, 6] as const;
@@ -65,6 +66,6 @@ export function isJustANumber(clue: string): boolean {
 /** The number itself inside an example: "os sete anões", for a 7. */
 export function saysNumber(clue: string, number: string): boolean {
   const word = NUMBER_WORDS[Number(number)];
-  // "Um" is an article far more often than it is a 1.
-  return clueLeaksWord(clue, number, word && word !== "um" ? [word] : []);
+  // Whole words only: "sei" is not a six. And "um" is an article far more often than it is a 1.
+  return normalizeText(clue).split(" ").some((token) => token === number || (token === word && word !== "um"));
 }

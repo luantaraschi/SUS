@@ -61,7 +61,7 @@ describe("the numbers", () => {
     expect(Math.max(...drawn)).toBeLessThan(0.14);
   });
 
-  test.each(["7", "sete", "Nota 7", "nota sete", "entre 6 e 8", "Um", "acho que uns 9", "10"])("%s is just a number", (clue) => {
+  test.each(["7", "sete", "Nota 7", "nota sete", "entre 6 e 8", "Um", "acho que uns 9", "10", "Acima de 5", "Os 7", "Dou 7"])("%s is just a number", (clue) => {
     expect(isJustANumber(clue)).toBe(true);
   });
 
@@ -75,12 +75,14 @@ describe("the numbers", () => {
     expect(saysNumber("Os sete anões", "3")).toBe(false);
     expect(saysNumber("Um bolo", "1")).toBe(false);
     expect(saysNumber("Boeing 100", "10")).toBe(false);
+    expect(saysNumber("Prato que nem sei fazer", "6")).toBe(false);
+    expect(saysNumber("Dói só de olhar", "2")).toBe(false);
   });
 
   test("both ends of a scale come from one text", () => {
     expect(polesOf("horrível / perfeita")).toEqual({ low: "horrível", high: "perfeita" });
     expect(["horrível", "horrível /", "/ perfeita", "a / b / c", ""].map(polesOf)).toEqual([null, null, null, null, null]);
-    expect(["0", "10", "11", "-1", "7.5", "sete", ""].map(isOnScale)).toEqual([true, true, false, false, false, false, false]);
+    expect(["0", "10", "11", "07", "00", "-1", "7.5", "sete", ""].map(isOnScale)).toEqual([true, true, ...Array(7).fill(false)]);
   });
 });
 
@@ -162,15 +164,30 @@ test("each round draws a scale of the pack and a number of its own", async () =>
   expect([...numbers]).toEqual(["0", "5", "10"]);
 });
 
-test("a bot of the crew points at the number, and one that is the impostor stays within its hint", () => {
-  const at = (number: number) => heightsFor({ kind: "word", text: String(number) }, () => 0);
-  expect(at(10)).not.toEqual(at(0));
-  for (const roll of [0, 0.5, 0.999]) {
-    const said = heightsFor({ kind: "hint", text: "Entre 6 e 10" }, () => roll);
-    expect([at(6), at(7), at(8), at(9), at(10)]).toContainEqual(said);
+/** Every way the two dice of a bot can fall, all alike. */
+function heightsOf(secret: Parameters<typeof heightsFor>[0]) {
+  const rolls = Array.from({ length: 55 }, (_, i) => (i + 0.5) / 55);
+  return rolls.flatMap((first) => rolls.map((second) => {
+    const queue = secret?.kind === "word" ? [second] : [first, second];
+    return heightsFor(secret, () => queue.shift()!)[0]!;
+  }));
+}
+
+test("a bot points near what it knows, and never hands the number over", () => {
+  const numbers = Array.from({ length: 11 }, (_, number) => number);
+  const crew = numbers.map((number) => heightsOf({ kind: "word", text: String(number) }));
+  const share = (number: number, clue: string) => crew[number]!.filter((said) => said === clue).length / crew[number]!.length;
+  expect(crew[0]!.some((clue) => crew[10]!.includes(clue))).toBe(false);
+  for (const clue of new Set(crew.flat())) {
+    const odds = numbers.map((number) => share(number, clue));
+    expect(Math.max(...odds) / odds.reduce((sum, odd) => sum + odd, 0)).toBeLessThanOrEqual(0.41);
   }
-  expect(heightsFor(null, () => 0)).toEqual(at(0));
-  expect(heightsFor(null, () => 0.999)).toEqual(at(10));
+  const within = new Set([6, 7, 8, 9, 10].flatMap((number) => crew[number]!));
+  expect(heightsOf({ kind: "hint", text: "Entre 6 e 10" }).every((clue) => within.has(clue))).toBe(true);
+  expect(new Set(heightsOf(null))).toEqual(new Set(crew.flat()));
+});
+
+test("a bot does not guess the number by accident", () => {
   const wrong = wrongGuesses("scale", { main: "7", alt: null, aliases: [], category: null, scale: SCALE });
   expect(wrong).toHaveLength(10);
   expect(wrong).not.toContain("7");
