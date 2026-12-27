@@ -21,6 +21,8 @@ Modo com fases que já existem não mexe em `machine.ts`. Só mexe em `view.ts` 
 
 Fase jogada uma pessoa por vez nasce de `takingTurns(voltas)`. `turns` diz o que cada vez deixa na mesa: `"clue"` (pista, pode ser vazia) ou `"stroke"` (traço). As duas passam por `match:passTurn`. `callVoteTo` diz para onde vai o pedido de votação, e `callVoteOpen` segura esse pedido até uma condição, como as voltas mínimas do Desenho. Sem `callVoteOpen`, vale a fase toda. O exemplo é `modes/draw.ts`.
 
+Modo sem impostor e sem pontos usa `isKnockout: true`: a rodada tira vidas (`convex/game/lives.ts`), quem fica sem vida vira `juror`, e a partida dura até sobrar uma pessoa. `result.losses` guarda o que cada rodada tirou, e as vidas são recontadas a partir dela a cada rodada. `dealAt` diz em que fase o conteúdo é sorteado, quando não é na entrega dos envelopes. `answerProblem` diz por que uma resposta é recusada, e `redeals: true` numa fase sorteia conteúdo novo ao entrar nela. No cliente, o par é `isKnockout`, em `modes.ts`. O exemplo é `modes/letter.ts`.
+
 Uma fase pode se repetir na mesma rodada. Na votação, só conta a última passagem por ela, mesmo que ninguém tenha votado. Para decidir se já passou, compare o `phaseSeq` dos envios em `table.submissions` com o de `table.round`. A pontuação de voto certo (`allVotes`) olha a última `voting` e a última `runoff`.
 
 ## Cliente
@@ -50,8 +52,8 @@ Arquivo de `convex/game` que a tela também importa usa `"./vizinho"`, sem `.js`
 São listas fechadas em `types.ts` e `validators.ts`. Papel novo também pede o texto do envelope em `src/game/phases/opening/secret.ts` e uma decisão em `view.ts` sobre quem pode saber dele. Motivo de ponto novo pede o texto no resultado.
 
 ## Conteúdo novo
-Há cinco tipos: `word` (`convex/defaultWordPacks.ts`), `question` (`convex/defaultContent.ts`), `drawing` (`convex/defaultDrawingPacks.ts`), `pair` (`convex/defaultPairPacks.ts`) e `scale` (`convex/defaultScalePacks.ts`). Um tipo novo entra em `ContentKind` e `CATALOG`, no `convex/game/content.ts`, em `contentKindValidator`, no `convex/packs.ts`, e em `content`, no `src/game/modes.ts`.
+Há seis tipos: `word` (`convex/defaultWordPacks.ts`), `question` (`convex/defaultContent.ts`), `drawing` (`convex/defaultDrawingPacks.ts`), `pair` (`convex/defaultPairPacks.ts`), `scale` (`convex/defaultScalePacks.ts`) e `theme` (`convex/defaultThemePacks.ts`). Um tipo novo entra em `ContentKind` e `CATALOG`, no `convex/game/content.ts`, em `contentKindValidator`, no `convex/packs.ts`, e em `content`, no `src/game/modes.ts`.
 
 Se qualquer um dos dois lados do item puder ir para a mesa, como em `pair`, `altAliases` guarda os apelidos do segundo e `drawContent` sorteia o lado. Se o segredo não está no pacote, como o número de `scale`, é `drawContent` que o sorteia, e o que a mesa inteira vê vai num campo próprio do conteúdo da rodada.
 
-As pessoas escrevem pacotes de `word`, `question`, `pair` e `scale`. `customKindOf`, no `content.ts`, diz qual deles serve para cada tipo: `drawing` aproveita os de palavras. Reaproveitar assim não mexe em banco nem em tela. Um tipo que as pessoas também escrevem entra em `mode`, na tabela `customPacks` do `schema.ts`, em `customKindValidator`, no `convex/packs.ts`, com os limites e as mensagens de erro dele em `RULES`, no mesmo arquivo, e na tela de pacotes, em `src/features/account`.
+As pessoas escrevem pacotes de `word`, `question`, `pair`, `scale` e `theme`. `customKindOf`, no `content.ts`, diz qual deles serve para cada tipo: `drawing` aproveita os de palavras. Reaproveitar assim não mexe em banco nem em tela. Um tipo que as pessoas também escrevem entra em `mode`, na tabela `customPacks` do `schema.ts`, em `customKindValidator`, no `convex/packs.ts`, com os limites e as mensagens de erro dele em `RULES`, no mesmo arquivo, e na tela de pacotes, em `src/features/account`.

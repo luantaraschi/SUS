@@ -10,12 +10,12 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
 5. **O suspense é de todos.** Vereditos e revelações seguem o relógio do servidor, então a mesa inteira vê junto.
 
 ## Regras
-| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` | De 0 a 10 `scale` |
-|---|---|---|---|---|---|---|
-| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 | 3 |
-| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela | número de 0 a 10; o impostor recebe uma faixa ou nada |
-| O impostor sabe? | sim | sim | só no veredito | sim | só no veredito | sim |
-| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra | as da Palavra |
+| | Palavra `word` | Pergunta `question` | Mestre `master` | Desenho `draw` | Irmãs `sister` | De 0 a 10 `scale` | Lanterna `letter` |
+|---|---|---|---|---|---|---|---|
+| Mínimo | 3 | 3 | 4 (mestre + 3) | 3 | 3 | 3 | 3 |
+| Segredo | palavra; o impostor recebe dica ou nada | pergunta; o impostor recebe outra parecida | igual à Pergunta | tema; o impostor recebe dica ou nada | palavra; o impostor recebe a irmã dela | número de 0 a 10; o impostor recebe uma faixa ou nada | nenhum: letra e tema são de todos |
+| O impostor sabe? | sim | sim | só no veredito | sim | não há impostor | só no veredito | sim |
+| Fases | intro, deal, speaking, discussion, voting, (runoff), verdict, (guess), results | intro, deal, answering, reveal, discussion, voting, (runoff), verdict, results | intro, writing, answering, reveal, discussion, voting, (runoff), verdict, results | intro, deal, drawing, discussion, voting, (runoff), verdict, (guess), results | as da Palavra | as da Palavra | intro, answering, reveal, discussion, voting, (duel, runoff) até 2 vezes, verdict, results |
 
 - **Impostores:** teto por quem pode receber o papel, sem o mestre: até 6 = 1, de 7 a 9 = 2, 10 ou mais = 3. Peso menor para quem foi impostor há pouco, nunca zero. Com 3 ou mais humanos na mesa, bot não é impostor nem conta para o teto.
 - **Mestre:** definido antes do sorteio dos impostores. Até a revelação, cada pessoa vê no debate a pergunta que recebeu, e a plateia não vê nenhuma. `masterId` nulo faz rodízio. Pode escolher o impostor ou sortear.
@@ -34,17 +34,27 @@ Leia junto: [arte.md](arte.md) e `sus/convex/game/types.ts`, que é o contrato e
   - Exemplo escrito: um número solto ("7", "nota sete", "entre 6 e 8") é recusado para qualquer papel, com a mesma frase. Um exemplo que contenha o número do próprio cartão, em algarismo ou por extenso ("os sete anões", para um 7), é recusado só para a tripulação. O impostor não tem o número no cartão, então nunca ouve essa recusa: ela confirmaria o número. "Um" por extenso não conta como 1, porque quase sempre é artigo.
   - Última chance: só vale um número inteiro de 0 a 10, e só o exato rouba a rodada. Errar por um é errar.
   - Bots: não entendem do tema, então dizem a altura ("Passa da metade com folga"), com uma folga de até 2 para cada lado, para que a frase de um bot não entregue o número. O da tripulação mira no número, e o impostor num número qualquer da faixa, ou da régua inteira se não tiver dica.
+- **Lanterna:** ninguém é impostor e ninguém faz ponto. Saem uma letra e um tema (`round.prompt`, públicos), cada pessoa escreve o seu, e o que a mesa votar como pior custa uma vida. São `lives` vidas (1 a 5, padrão 3). Quem fica sem nenhuma vira jurado: não escreve, mas debate e vota. A partida não tem número de rodadas e acaba quando sobra uma pessoa com vida.
+  - Letra: uma fase que recebe resposta (`answering`, `duel`) começa com 4,5 s de roleta, no relógio do servidor, e antes disso nenhuma resposta entra. A letra sai das iniciais dos exemplos do tema, sem repetir enquanto houver outra. Tema escrito pelas pessoas não tem exemplo e usa as 17 letras comuns.
+  - Resposta: de 2 a 40 letras, começando com a letra, sem contar acento nem artigo ("O Pagador" é P). Com artigo estrangeiro ou indefinido valem as duas ("The Beatles" é T ou B). A regra é uma só (`pickProblem`, em `letter.ts`) no servidor e na tela.
+  - Em branco: perde a vida direto, e a votação do pior acontece entre quem escreveu. Se ninguém escreveu, ninguém perde. Se só uma pessoa escreveu, a rodada vai do reveal para o resultado.
+  - Empate: duelo só entre os empatados, com letra e tema novos, e a mesa vota de novo. Em branco no duelo perde sem votação. Depois de dois duelos empatados, a sorte decide (`verdict.how` igual a `lot`). Se ninguém votou na primeira votação, ninguém perde.
+  - Jurados: quem chega com a partida andando também entra como jurado, então nunca alcança quem está desde o começo.
+  - Fim: além de sobrar um, três rodadas seguidas sem ninguém perder vida encerram a partida. A ordem do pódio é a das vidas que restam e, sem vidas, a da rodada em que cada um caiu (`ranking[].outAt`). Quem caiu junto divide o lugar.
+  - Bots: respondem com o exemplo do pacote ou com uma bobagem da mesma letra (`sillyPicks.ts`).
 - **Chamar votação:** em `speaking` e `discussion`, e em `drawing` depois das voltas combinadas. Maioria absoluta dos humanos elegíveis, ou o host na hora. O pedido pode ser retirado.
 - **Voto:** secreto, trocável até o fim. Durante a votação só se sabe quem já votou. Com todos os votos dados, o prazo cai para 3 s. Se alguém sai nesses 3 s, a votação recomeça para todos. Antes disso, só quem tinha votado em quem saiu vota de novo.
-- **Empate:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
+- **Empate** (menos na Lanterna)**:** um segundo turno de 20 s só entre os empatados. Novo empate, o impostor escapa. Ninguém votou, escapa também, com texto próprio.
 - **Última chance** (Palavra, Desenho, Irmãs e De 0 a 10): impostor pego tem 25 s para dizer a palavra, o tema ou o número. A mesa assiste à digitação, ou à agulha andando na régua. Em palavra e tema, comparação sem acento, caixa, artigo e plural, com tolerância de uma letra em palavras de 6 ou mais.
 - **Pontos:** voto em impostor +1 (sempre); impostor pego, +1 para cada tripulante; impostor não pego +3; roubo da palavra +2 ao impostor e a tripulação perde o +1 coletivo; mestre +1 quando ninguém passa de metade dos votos. O placar é a soma dos pontos por rodada, então recomeçar uma rodada não paga duas vezes.
 - **Rodada anulada (`void`):** todos os impostores saíram, a tripulação acabou ou sobrou menos gente que o mínimo. Quem só perdeu a conexão continua valendo, a não ser que restem menos de 2 votantes conectados. Sem pontos.
 - **Fim:** depois da última rodada vem o pódio, com prêmios e revanche. A revanche começa quando a maioria dos humanos conectados pede. Ela zera o placar, mantém mesa e ajustes e soma vitórias da noite. Quem venceu e saiu continua no pódio.
-- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São cinco tipos: `word`, `question`, `drawing`, `pair` e `scale`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar. `pair` guarda duas palavras irmãs, cada uma com os seus apelidos, e a cada rodada o servidor sorteia qual delas vai para a mesa, para que conhecer o pacote não ajude. O par conta como usado pela primeira palavra, seja qual for o lado sorteado. `scale` guarda o tema e as duas pontas, e o número é sorteado a cada rodada, fora do pacote. Nos pacotes escritos pelas pessoas, as pontas vêm num texto só, separadas por uma barra ("horrível / perfeita"), são diferentes entre si e têm até 24 letras cada.
+- **Conteúdo:** sorteado sem repetir dentro da sala, inclusive entre revanches. São seis tipos: `word`, `question`, `drawing`, `pair`, `scale` e `theme`. Os temas têm pacotes oficiais próprios, e os pacotes de palavras escritos pelas pessoas também servem para desenhar. `pair` guarda duas palavras irmãs, cada uma com os seus apelidos, e a cada rodada o servidor sorteia qual delas vai para a mesa, para que conhecer o pacote não ajude. O par conta como usado pela primeira palavra, seja qual for o lado sorteado. `scale` guarda o tema e as duas pontas, e o número é sorteado a cada rodada, fora do pacote. Nos pacotes escritos pelas pessoas, as pontas vêm num texto só, separadas por uma barra ("horrível / perfeita"), são diferentes entre si e têm até 24 letras cada. `theme` guarda o tema e um exemplo para cada letra que ele aceita. É pelos exemplos que se sabe quais letras podem sair, e são eles que os bots respondem.
 
 ## Prazos (ms)
 intro 3600 · writing 150000 (vencido: par oficial) · deal 40000 · answering 90000 · reveal 2600 + 2400 por resposta · runoff 20000 · verdict 1800 + 700 por voto + 2600 de suspense + 4200 de revelação · guess 25000 · results 45000, ou todos prontos.
+
+Na Lanterna: answering 4500 de roleta + 45000 · duel 4500 + 30000 · runoff 30000 · results 25000.
 
 ## API (Convex)
 Toda mutação de jogador recebe `{ code, sessionId, ... }` e resolve a pessoa por um único `requirePlayer`. Erros são `ConvexError<string>` em português, prontos para a tela.

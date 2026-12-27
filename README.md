@@ -46,9 +46,16 @@ has a stretch of five numbers to go on, or nothing, and the table argues over
 whose example is off. A caught impostor steals the round by naming the exact
 number.
 
+**Lanterna (letter).** The odd one out, with no impostor and no points. A reel
+stops on a letter and a theme comes with it: best athlete in the world, with a P.
+Everybody writes an answer, defends it, and the table votes for the worst, which
+costs a life. Ties go to a duel with a new letter. Whoever runs out of lives
+joins the jury and keeps voting until one person is left with the lights on.
+
 ![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
 
-A match has 1 to 10 rounds and ends on a podium with awards and a rematch.
+A match has 1 to 10 rounds, or as many as it takes in Lanterna, and ends on a
+podium with awards and a rematch.
 
 ## Architecture
 
@@ -155,7 +162,7 @@ auth variables listed in [`sus/DEPLOYMENT.md`](sus/DEPLOYMENT.md).
 npm run typecheck
 npm run lint
 npm test                 # engine, view, content and client logic
-npm run e2e -- word 1    # word, question, master, draw, sister or scale, and the number of rounds
+npm run e2e -- word 1    # word, question, master, draw, sister, scale or letter, and the number of rounds
 ```
 
 The engine tests cover whole matches, people leaving at every phase and
@@ -166,7 +173,9 @@ results. In sister mode it fails too if anything sent before the verdict tells
 the impostor apart, or if the sister word reaches the rest of the table. In
 scale mode the secret is a digit, which shows up everywhere, so it checks field
 by field where the number is allowed to be. It also plays the last chance on the
-number picker.
+number picker. In letter mode it plays a duel, a blank sheet and two jurors, and
+fails if anybody receives an answer before the table reads them all.
+
 There is no CI workflow.
 
 ## Known limitations
