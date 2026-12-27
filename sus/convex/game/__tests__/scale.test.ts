@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
 import { heightsFor, wrongGuesses } from "../bots.js";
-import { hintAround, hintText, isJustANumber, isOnScale, polesOf, readHint, saysNumber } from "../scale.js";
+import { drawNumber, hintText, isJustANumber, isOnScale, polesOf, readHint, saysNumber } from "../scale.js";
 import type { RoomSettings } from "../types.js";
 import { Game } from "./harness.helper.js";
 
@@ -36,20 +36,29 @@ async function atTheGuess() {
 }
 
 describe("the numbers", () => {
-  test("the hint always holds the number, always five wide, and never gives away where", () => {
-    for (let number = 0; number <= 10; number += 1) {
-      const places = new Set<number>();
-      for (let roll = 0; roll < 1; roll += 0.05) {
-        const hint = hintAround(number, () => roll);
-        expect(hint.from).toBeGreaterThanOrEqual(0);
-        expect(hint.to).toBeLessThanOrEqual(10);
-        expect(hint.to - hint.from).toBe(4);
-        expect(number >= hint.from && number <= hint.to).toBe(true);
+  test("a hint leaves five numbers, each as likely as the others", () => {
+    const steps = 100;
+    const rolls = Array.from({ length: steps }, (_, i) => (i + 0.5) / steps);
+    const byHint = new Map<string, number[]>();
+    const drawn = Array<number>(11).fill(0);
+    for (const first of rolls) {
+      for (const second of rolls) {
+        const queue = [first, second];
+        const { number, hint } = drawNumber(() => queue.shift()!);
         expect(readHint(hintText(hint))).toEqual(hint);
-        places.add(number - hint.from);
+        drawn[number]! += 1 / steps ** 2;
+        byHint.set(hintText(hint), [...(byHint.get(hintText(hint)) ?? []), number]);
       }
-      if (number >= 4 && number <= 6) expect(places.size).toBe(5);
     }
+    expect([...byHint.keys()]).toEqual([0, 1, 2, 3, 4, 5, 6].map((from) => `Entre ${from} e ${from + 4}`));
+    for (const [text, numbers] of byHint) {
+      const { from } = readHint(text)!;
+      const counts = [0, 1, 2, 3, 4].map((step) => numbers.filter((number) => number === from + step).length);
+      expect(counts).toEqual(Array(5).fill(numbers.length / 5));
+    }
+    // Without a hint, no number is worth betting on either.
+    expect(Math.min(...drawn)).toBeGreaterThan(0.045);
+    expect(Math.max(...drawn)).toBeLessThan(0.14);
   });
 
   test.each(["7", "sete", "Nota 7", "nota sete", "entre 6 e 8", "Um", "acho que uns 9", "10"])("%s is just a number", (clue) => {

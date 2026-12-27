@@ -5,7 +5,7 @@ import { DEFAULT_PAIR_PACKS } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { DEFAULT_SCALE_PACKS } from "../defaultScalePacks.js";
 import { drawUnused } from "./core.js";
-import { drawNumber, hintAround, hintText, joinPoles, polesOf } from "./scale.js";
+import { drawNumber, hintText, joinPoles, polesOf } from "./scale.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
@@ -169,10 +169,10 @@ export async function drawContent(
   const category = room.pack.title;
   if (kind === "scale") {
     const poles = polesOf(item.alt ?? "") ?? { low: "péssimo", high: "perfeito" };
-    const number = drawNumber(Math.random);
+    const { number, hint } = drawNumber(Math.random);
     return {
       main: String(number),
-      alt: hintText(hintAround(number, Math.random)),
+      alt: hintText(hint),
       aliases: [],
       category,
       scale: { topic: item.main, ...poles },

@@ -36,14 +36,16 @@ export const joinPoles = ({ low, high }: Pick<Scale, "low" | "high">) => `${low}
 
 export const isOnScale = (text: string) => /^\d{1,2}$/.test(text) && Number(text) <= TOP;
 
-export const drawNumber = (random: () => number) => Math.floor(random() * (TOP + 1));
+/** Where a hint may start. The two ends come up more often, or a 0 and a 10 would hardly ever be drawn. */
+const STARTS = [0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 6, 6] as const;
 
-/** Five neighbours with the number somewhere among them, so the middle says nothing. */
-export function hintAround(number: number, random: () => number): { from: number; to: number } {
-  const first = Math.max(0, number - HINT_WIDTH + 1);
-  const last = Math.min(TOP - HINT_WIDTH + 1, number);
-  const from = first + Math.floor(random() * (last - first + 1));
-  return { from, to: from + HINT_WIDTH - 1 };
+/**
+ * The stretch comes first and the number out of it, all five alike. The other
+ * way around, "Entre 0 e 4" would nearly always be hiding a 0.
+ */
+export function drawNumber(random: () => number): { number: number; hint: { from: number; to: number } } {
+  const from = STARTS[Math.floor(random() * STARTS.length)]!;
+  return { number: from + Math.floor(random() * HINT_WIDTH), hint: { from, to: from + HINT_WIDTH - 1 } };
 }
 
 export const hintText = ({ from, to }: { from: number; to: number }) => `Entre ${from} e ${to}`;
