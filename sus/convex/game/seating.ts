@@ -2,6 +2,7 @@
 import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
 import type { PlayerDoc, RoomDoc } from "./access.js";
+import { killersFor } from "./city.js";
 import { drawImpostors, impostorCap, impostorPool } from "./core.js";
 import { DEFAULT_LIVES, hasWalkedOut, livesLeft } from "./lives.js";
 import { MODES } from "./modes/index.js";
@@ -34,6 +35,7 @@ export function whyNotReady(room: RoomDoc, people: PlayerDoc[]): string | null {
   if (mode.hasMaster && table.every((person) => person.isBot)) {
     return "O mestre precisa ser uma pessoa de verdade.";
   }
+  if (!mode.content) return null;
   if (room.pack.count < 1) return "O pacote escolhido está vazio.";
   // A knockout lasts as long as it lasts, and old themes come back with other letters.
   const perRound = mode.itemsPerRound?.(room.settings) ?? 1;
@@ -52,6 +54,8 @@ const countHumans = (table: PlayerDoc[]) => table.filter((person) => !person.isB
 /** Highest impostor count for the people who would play now. */
 export function currentImpostorCap(room: RoomDoc, people: PlayerDoc[]): number {
   const table = people.filter(isTablePlayer);
+  const { dealRoles } = MODES[room.modeId];
+  if (dealRoles) return killersFor(table.length);
   // The master is always human, so always in the pool.
   const pool = impostorPool(table, countHumans(table));
   return impostorCap(pool.length - (MODES[room.modeId].hasMaster ? 1 : 0));
@@ -115,14 +119,15 @@ export async function seatRound(
   const deal = room.dealCount + 1;
   const voters = table.filter((person) => person._id !== master?._id);
   const humans = countHumans(table);
+  const candidates = voters.map((person) => ({
+    id: person._id,
+    isBot: person.isBot,
+    dealsSinceLast: person.lastImpostorDeal === undefined ? null : deal - person.lastImpostorDeal,
+  }));
+  const roles = mode.dealRoles?.(candidates, Math.random);
   const impostors = new Set(
-    mode.isKnockout ? [] : drawImpostors(
-      voters.map((person) => ({
-        id: person._id,
-        isBot: person.isBot,
-        dealsSinceLast:
-          person.lastImpostorDeal === undefined ? null : deal - person.lastImpostorDeal,
-      })),
+    roles ? candidates.map(({ id }) => id).filter((id) => roles.get(id) === "impostor") : mode.isKnockout ? [] : drawImpostors(
+      candidates,
       Math.min(room.settings.impostors, impostorCap(impostorPool(voters, humans).length)),
       humans,
       Math.random
@@ -157,7 +162,7 @@ export async function seatRound(
   const roleOf = (person: PlayerDoc): RoleId => {
     if (person._id === master?._id) return "master";
     if (mode.isKnockout && livesOf(person) === 0) return "juror";
-    return impostors.has(person._id) ? "impostor" : "crew";
+    return roles?.get(person._id) ?? (impostors.has(person._id) ? "impostor" : "crew");
   };
   for (const person of table) {
     const role = roleOf(person);

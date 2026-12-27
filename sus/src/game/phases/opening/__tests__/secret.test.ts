@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { MyRoundView } from "../../../../../convex/game/types";
+import type { MyRoundView, PlayerId } from "../../../../../convex/game/types";
 import { susOrder } from "../../../../../convex/game/orders";
 import { sayCard, secretCopy } from "../secret";
 
@@ -10,6 +10,8 @@ const view = (role: MyRoundView["role"], secret: MyRoundView["secret"]): MyRound
   answer: null,
   voteTargetId: null,
   impostorIds: null,
+  hasLeft: false,
+  city: null,
 });
 const read = (my: MyRoundView, mode: Parameters<typeof secretCopy>[1]) => {
   const copy = secretCopy(my, mode, String);
@@ -43,6 +45,29 @@ test("on a ruler the table reads its number, and the SUS the stretch around it",
   expect(sayCard(secretCopy(view("crew", { kind: "word", text: "7" }), "scale", String, scale)!)).toBe(
     "O número é. 7. Comida, de horrível a perfeita. Dê exemplos. O número, nunca.",
   );
+});
+
+test("in the city every card has the same shape, and none is ever green", () => {
+  const city = (role: MyRoundView["role"], patch: Partial<NonNullable<MyRoundView["city"]>> = {}): MyRoundView => ({
+    ...view(role, null),
+    city: { isGhost: false, pickId: null, lastPickId: null, votedNobody: false, partnerIds: [], partnerPicks: [], findings: [], hauntReadyAt: null, ...patch },
+  });
+  const read = (my: MyRoundView) => secretCopy(my, "city", String, null, "me")!;
+  const [ana, bia, caio] = ["Ana", "Bia", "Caio"] as PlayerId[];
+  const cards = (["crew", "impostor", "angel", "detective"] as const).map((role) => read(city(role)));
+  expect(cards.map(({ text }) => text)).toEqual(["Cidadão", "Assassino", "Anjo", "Detetive"]);
+  for (const card of cards) {
+    expect(card.lead).toBe("Seu papel");
+    expect(card.news).toBeTruthy();
+    expect(card.isSus).toBe(false);
+    expect(Object.keys(card).sort()).toEqual(Object.keys(cards[0]).sort());
+  }
+  // What only one of them may read.
+  expect(read(city("impostor", { partnerIds: [bia] })).news).toContain("Bia");
+  expect(read(city("impostor", { partnerIds: [bia], pickId: bia })).news).toContain("Troque a casa");
+  expect(read(city("detective", { findings: [{ night: 1, targetId: caio, isKiller: true }] })).news).toContain("Caio É ASSASSINO");
+  expect(read(city("angel", { lastPickId: ana, pickId: ana })).news).toContain("de novo não vale");
+  expect(read(city("crew", { isGhost: true })).lead).toBe("Você era");
 });
 
 test("side by side on a sofa, the card of the SUS weighs the same as any other", () => {

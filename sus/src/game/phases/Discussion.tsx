@@ -4,6 +4,7 @@ import { Maximize2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSfx } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
+import { CityTalk } from "@/game/city/CityTalk";
 import { useRound } from "@/game/GameProvider";
 import { PromptSign } from "@/game/letter/PromptSign";
 import { QuizBoard } from "@/game/quiz/QuizBoard";
@@ -30,6 +31,7 @@ const BESIDE = "short:min-[36rem]:flex-row short:min-[36rem]:items-start short:m
 
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
+  const { round } = useRound();
   const { drawing, quiz, orders } = useMaterial();
   if (quiz) {
     return (
@@ -44,6 +46,7 @@ export function Discussion() {
     );
   }
   if (orders) return <OrdersTalk orders={orders} />;
+  if (round.city) return <CityTalk />;
   if (!drawing) return <Talk />;
   return (
     <DrawingBoard drawing={drawing} canGrow className="mx-auto h-full max-w-7xl px-3 pb-2 sm:px-6 lg:px-16 short:pr-18">

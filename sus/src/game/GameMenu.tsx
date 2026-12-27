@@ -29,6 +29,8 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   asking: { label: "Usar uma pergunta pronta", consequence: "O tempo de quem está perguntando acaba agora e entra uma pergunta da casa." },
   answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica em branco." },
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
+  night: { label: "Acordar a cidade", consequence: "Amanhece agora, e quem ainda não escolheu fica sem escolha nesta noite." },
+  dawn: { label: "Ir para o debate", consequence: "O jornal fecha e a mesa começa a conversar." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
   voting: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto nesta rodada." },
   duel: { label: "Fechar o duelo", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
@@ -41,6 +43,10 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
 /** The same, where a blank costs a life and there are no points to lose. */
 const KNOCKOUT_SKIP: Partial<typeof SKIP> = {
   answering: { label: "Fechar as respostas", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
+};
+
+const CITY_SKIP: Partial<typeof SKIP> = {
+  verdict: { label: "Pular o suspense", consequence: "A apuração acaba agora e a cidade segue." },
 };
 
 const SKIP_READING = { label: "Pular a leitura", consequence: "As respostas ficam guardadas para o debate, e a rodada segue." };
@@ -57,7 +63,7 @@ type Question = { title: string; description: string; confirmLabel: string; run:
 
 /** Backstage: sound, invite, help and the way out. The host also gets the ropes. */
 export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isHost, me, players, round, room, code } = useGame();
+  const { isHost, me, my, players, round, room, code } = useGame();
   const router = useRouter();
   const invite = useInvite(code);
   const [kicking, setKicking] = useState(false);
@@ -79,7 +85,11 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const others = players.filter((player) => player.id !== me.id);
   const playing = room.status === "playing" && round !== null;
   const { isKnockout = false } = modeInfo(room.modeId);
-  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.quiz && round.phase === "reveal" ? SKIP_READING : SKIP[round.phase])) : null;
+  // Out of the city, the host leaves the choices, and the talk before them, to the living. The server refuses it too.
+  const isForTheLiving = round !== null && (round.gate.kind === "pick" || round.gate.kind === "vote" || round.callVote !== null);
+  const hasLiving = players.some((player) => !player.isBot && round?.participantIds.includes(player.id) && !round.city?.fallen.some((entry) => entry.playerId === player.id) && !(player.id === me.id && my?.hasLeft));
+  const isAway = Boolean(round?.city && (my?.city?.isGhost || my?.hasLeft)) && hasLiving;
+  const skip = round && !(isAway && isForTheLiving) ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.city && CITY_SKIP[round.phase]) || (round.quiz && round.phase === "reveal" ? SKIP_READING : SKIP[round.phase])) : null;
 
   const ask = (next: Question) => {
     playSfx("tap");

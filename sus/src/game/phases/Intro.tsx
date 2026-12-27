@@ -47,7 +47,8 @@ export function Intro() {
     {
       at: SIGN + 160,
       run: () => {
-        if (isLast) say("roundFinal");
+        if (round.city) say("cityIntro");
+        else if (isLast) say("roundFinal");
         // Recorded up to nine, which only the modes with lives go past.
         else if (!round.lives || round.number <= 9) say(`round${Math.min(9, round.number)}` as LineId);
       },
@@ -70,8 +71,8 @@ export function Intro() {
         <Ropes className="h-[calc(26dvh+15rem)] w-44 sm:w-64 short:h-[calc(3dvh+15rem)]" />
         <Sign className="-mt-1 min-w-[min(20rem,84vw)] sm:min-w-[30rem] short:py-6">
           <p className="display display-shadow text-[clamp(3.6rem,17vw,8rem)] text-paper short:text-[min(17vw,4.5rem)]">
-            {isLast ? "Última" : "Rodada"}{" "}
-            <span className="text-tungsten">{isLast ? "rodada" : round.number}</span>
+            {round.city ? "Cidade" : isLast ? "Última" : "Rodada"}{" "}
+            <span className="text-tungsten">{round.city ? (room.settings.rounds > 1 ? round.number : "dorme") : isLast ? "rodada" : round.number}</span>
           </p>
         </Sign>
         <m.div
@@ -95,7 +96,7 @@ export function Intro() {
                 <p className="display text-3xl sm:text-4xl">{round.category}</p>
               ) : null}
               <p className={cn("text-lg font-semibold", !round.category && "sm:text-xl")}>
-                {others ? `Tem ${round.impostorCount} SUS no meio de vocês` : "Tem um SUS no meio de vocês"}
+                {round.city ? sayTown(round.impostorCount) : others ? `Tem ${round.impostorCount} SUS no meio de vocês` : "Tem um SUS no meio de vocês"}
               </p>
             </div>
           )}
@@ -105,6 +106,8 @@ export function Intro() {
     document.body,
   );
 }
+
+const sayTown = (killers: number) => `${killers === 1 ? "Um assassino" : `${killers} assassinos`}, um anjo e um detetive`;
 
 function Ropes({ className }: { className?: string }) {
   return (

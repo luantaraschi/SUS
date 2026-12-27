@@ -3,7 +3,7 @@
  *
  *   npx convex dev      (terminal 1)
  *   npm run dev         (terminal 2)
- *   npm run e2e -- word 1        mode (word, question, master, draw, sister, scale, letter, double, three), rounds
+ *   npm run e2e -- word 1        mode (word, question, master, draw, sister, scale, letter, city, double, three), rounds
  *
  * Besides reaching the podium, it reads what the server sends to the impostor's
  * browser: the secret must never be there before the reveal. In the sister and
@@ -13,18 +13,20 @@
  * The letter mode has no impostor and no number of rounds: with one life each, it
  * plays a duel, a blank sheet and two jurors, and checks that no answer is sent
  * to anybody before the table reads them all.
+ * The city needs more people, so two bots join. What happens there is in city.mjs.
  * In three, two, one there is an order per gesture, and each one may only reach the
  * impostor once its countdown is over.
  * Uses the installed Chrome. BASE_URL and SHOTS (a folder) are optional.
  */
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { actInCity, checkCity } from "./city.mjs";
 
 const [mode = "word", rounds = "1"] = process.argv.slice(2);
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
 const NAMES = ["Ana", "Bia", "Caio", "Duda"];
-const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs", scale: "De 0 a 10", letter: "Lanterna", double: "Sósia", three: "Três, dois, um!" }[mode];
+const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs", scale: "De 0 a 10", letter: "Lanterna", city: "Cidade dorme", double: "Sósia", three: "Três, dois, um!" }[mode];
 /** In these the impostor must not know what the rest of the table was given. */
 const HAS_SECRET = mode === "word" || mode === "draw" || mode === "sister" || mode === "double";
 /** No card says who the impostor is: everybody reads a word, and one of them differs. */
@@ -38,6 +40,8 @@ const REFUSAL = "Não vale escrever o nome do seu cartão.";
 const IS_NUMBER = mode === "scale";
 /** Rounds cost lives, and it lasts until one person has any left. */
 const IS_KNOCKOUT = mode === "letter";
+/** One round is a whole city, with as many nights as it takes. */
+const IS_CITY = mode === "city";
 /** Several secrets a round, each read out to the whole table after its countdown. */
 const HAS_ORDERS = mode === "three";
 /** COUNT.reveal in convex/game/orders.ts, in ms. */
@@ -48,7 +52,7 @@ const CATCHES = IS_UNAWARE || IS_NUMBER;
 const CLUE = IS_NUMBER ? "Pastel de feira" : "Isso tem história";
 /** Leaves the results: to the next round, or to the podium after the last one. */
 const ONWARD = /^Bora pr/;
-const DEADLINE = Date.now() + (60 + (IS_KNOCKOUT ? 420 : Number(rounds) * (ASKS ? 170 : HAS_ORDERS ? 160 : 110))) * 1000;
+const DEADLINE = Date.now() + (60 + (IS_CITY ? 600 : IS_KNOCKOUT ? 420 : Number(rounds) * (ASKS ? 170 : HAS_ORDERS ? 160 : 110))) * 1000;
 
 const problems = [];
 const log = (...args) => console.log(`[${mode}]`, ...args);
@@ -236,6 +240,10 @@ async function act(player) {
     }
   }
   await tap(page, "Já decorei", 150);
+  if (IS_CITY) {
+    await actInCity(player, { everybody, tap, shot, problems });
+    if (!/resultado/i.test(phase)) return;
+  }
   if (HAS_ORDERS && /ordem/i.test(phase)) {
     // The first order was opened above. The others are read just as slowly by everybody.
     if (!player.card && (await tap(page, "abra com um toque"))) {
@@ -528,6 +536,7 @@ try {
   );
   if (mode !== "word") await host.page.getByRole("radio", { name: new RegExp(`^${MODE_LABEL}`) }).click();
   if (IS_KNOCKOUT) for (let left = 3; left > 1; left--) await host.page.getByRole("button", { name: "Diminuir vidas" }).click();
+  else if (IS_CITY) for (let bots = 0; bots < 2; bots++) await host.page.getByRole("button", { name: "Pôr um bot na mesa" }).click();
   else for (let left = 3; left > Number(rounds); left--) await host.page.getByRole("button", { name: "Diminuir rodadas" }).click();
   if (mode === "draw") await host.page.getByRole("button", { name: /^Diminuir voltas/ }).click();
   await shot(host, "lobby");
@@ -545,7 +554,9 @@ try {
       for (const player of players) {
         player.isImpostor = IS_UNAWARE
           ? players.every((other) => other === player || other.word !== player.word)
-          : /SUS/.test(player.card.replace(/\n/g, " "));
+          : IS_CITY
+            ? viewsOf(player).at(-1).my.role === "impostor"
+            : /SUS/.test(player.card.replace(/\n/g, " "));
         if (IS_UNAWARE && !player.card.includes(player.word)) problems.push(`${player.name}'s card does not show their word`);
       }
       log("impostor:", players.filter((player) => player.isImpostor).map((player) => player.name));
@@ -568,6 +579,7 @@ try {
   await shot(guests[0], "podium");
   log("podium reached");
   if (IS_KNOCKOUT) checkKnockout(players);
+  if (IS_CITY) checkCity(players, { viewsOf, valuesOf, log, problems });
   if ((HAS_SECRET || IS_NUMBER || HAS_ORDERS) && !checked) problems.push("the secret was never checked");
   if (/^(word|sister|scale)$/.test(mode)) for (const player of players) if (!player.frames.some((frame) => frame.includes(CLUE))) problems.push(`${player.name} never read the written clue`);
   if (HAS_ORDERS && !players.some((player) => player.movedOn)) problems.push("nobody could move on from an order");

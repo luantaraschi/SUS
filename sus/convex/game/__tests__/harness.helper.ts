@@ -6,7 +6,7 @@ import { api } from "../../_generated/api.js";
 import type { Doc, Id } from "../../_generated/dataModel.js";
 import schema from "../../schema.js";
 import type { Scale } from "../scale.js";
-import type { GameView, ModeId, PhaseId, PlayerId, RoomSettings } from "../types.js";
+import type { GameView, ModeId, PhaseId, PlayerId, RoleId, RoomSettings } from "../types.js";
 
 // Rooted paths: relative ones come out uneven ("../x" next to "../../y") and
 // convex-test cannot match them to module names.
@@ -144,6 +144,23 @@ export class Game {
     });
   }
 
+  /** Says who is what in the city. Whoever is left out is a citizen. */
+  async rigRoles(roles: Record<string, RoleId>) {
+    const round = await this.round();
+    await this.t.run(async (ctx) => {
+      const seats = await ctx.db
+        .query("roundSeats")
+        .withIndex("by_round", (q) => q.eq("roundId", round._id))
+        .collect();
+      for (const seat of seats) {
+        const { name } = (await ctx.db.get("gamePlayers", seat.playerId))!;
+        await ctx.db.patch("roundSeats", seat._id, { role: roles[name] ?? "crew" });
+      }
+      const impostorCount = Object.values(roles).filter((role) => role === "impostor").length;
+      await ctx.db.patch("gameRounds", round._id, { impostorCount });
+    });
+  }
+
   /** Fixes what everybody has to answer from now on. */
   async rigPrompt(theme: string, letter: string) {
     const round = await this.round();
@@ -195,11 +212,16 @@ export class Game {
     await this.t.mutation(api.game.match.answer, { ...this.who(name), text });
   }
 
-  async vote(voter: string, target: string) {
+  /** A null target is "nobody", where the ballot takes it. */
+  async vote(voter: string, target: string | null) {
     await this.t.mutation(api.game.match.vote, {
       ...this.who(voter),
-      targetId: await this.id(target),
+      targetId: target === null ? null : await this.id(target),
     });
+  }
+
+  async pick(name: string, target: string) {
+    await this.t.mutation(api.game.match.pick, { ...this.who(name), targetId: await this.id(target) });
   }
 
   async speaker(): Promise<string> {

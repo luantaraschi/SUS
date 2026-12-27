@@ -1,5 +1,6 @@
 "use client";
 
+import { CityVerdict } from "../city/CityVerdict";
 import { useRound } from "../GameProvider";
 import { VerdictShow } from "./finale/VerdictShow";
 import { WorstShow } from "./finale/WorstShow";
@@ -8,6 +9,6 @@ import { WorstShow } from "./finale/WorstShow";
 export function Verdict() {
   const { round } = useRound();
   if (!round.verdict) return null;
-  const Show = round.lives ? WorstShow : VerdictShow;
+  const Show = round.city ? CityVerdict : round.lives ? WorstShow : VerdictShow;
   return <Show verdict={round.verdict} startedAt={round.phaseStartedAt} />;
 }

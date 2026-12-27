@@ -4,12 +4,18 @@ import * as m from "motion/react-m";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Actor } from "./Actor";
-import { seatsOf, type Standing, type Step } from "./standings";
+import { isChampion, seatsOf, type Standing, type Step } from "./standings";
 
 const HEIGHT: Record<number, string> = {
   1: "h-[var(--rise-1)]",
   2: "h-[var(--rise-2)]",
   3: "h-[var(--rise-3)]",
+};
+
+const TROPHY: Record<number, string> = {
+  1: "bottom-[calc(var(--rise-1)-1.2rem)]",
+  2: "bottom-[calc(var(--rise-2)-1.2rem)]",
+  3: "bottom-[calc(var(--rise-3)-1.2rem)]",
 };
 
 /**
@@ -30,6 +36,7 @@ export function Crates({
 }) {
   // Worst place first: with 1, 2, 3 on stage, the third crate opens the act.
   const turnOf = (place: number) => steps.length - 1 - steps.findIndex((step) => step.place === place);
+  const crates = seatsOf(steps);
   return (
     <div
       className={cn(
@@ -37,20 +44,20 @@ export function Crates({
         "[--rise-1:min(44cqh,17rem)] [--rise-2:min(33cqh,12rem)] [--rise-3:max(4.3rem,min(22cqh,8rem))]",
       )}
     >
-      {seatsOf(steps).map((crate) => (
+      {crates.map((crate) => (
         <Crate
           key={`${crate.place}-${crate.standings[0].player.id}`}
           step={crate}
           note={scoreOf(crate.standings[0])}
           isUp={turnOf(crate.place) < shown}
-          isOver={isOver}
+          isCheering={isOver && isChampion(crate, crates)}
         />
       ))}
     </div>
   );
 }
 
-function Crate({ step, note, isUp, isOver }: { step: Step; note: ReactNode; isUp: boolean; isOver: boolean }) {
+function Crate({ step, note, isUp, isCheering }: { step: Step; note: ReactNode; isUp: boolean; isCheering: boolean }) {
   const { place, standings } = step;
   const isFirst = place === 1;
   const size = standings.length;
@@ -70,16 +77,16 @@ function Crate({ step, note, isUp, isOver }: { step: Step; note: ReactNode; isUp
               <m.div
                 key={player.id}
                 className={cn("-mb-[3%] min-w-0", crowd ? "w-[min(24%,7rem,17cqh)]" : isFirst ? "max-w-[min(17rem,56cqh)] flex-1" : "max-w-[min(13rem,48cqh)] flex-1")}
-                animate={isOver && isFirst ? { y: [0, "-9%", 0, "-5%", 0] } : { y: 0 }}
+                animate={isCheering ? { y: [0, "-9%", 0, "-5%", 0] } : { y: 0 }}
                 transition={{ duration: 1.1, times: [0, 0.25, 0.5, 0.72, 1], ease: "easeInOut", delay: 0.1 }}
               >
-                <Actor player={player} eager pose={isFirst && isOver && !crowd ? "flagra" : "base"} sizes="272px" />
+                <Actor player={player} eager pose={isCheering && !crowd ? "flagra" : "base"} sizes="272px" />
               </m.div>
             ))
           : null}
       </div>
       <CrateFront place={place} standings={standings} note={note} crowd={crowd} />
-      {isFirst && isOver && !crowd ? (
+      {isCheering && !crowd ? (
         <m.img
           src="/art/props/trofeu.webp"
           alt=""
@@ -88,7 +95,7 @@ function Crate({ step, note, isUp, isOver }: { step: Step; note: ReactNode; isUp
           initial={{ y: "-260%", rotate: -50, opacity: 0 }}
           animate={{ y: 0, rotate: 8, opacity: 1 }}
           transition={{ type: "spring", stiffness: 170, damping: 13, delay: 0.25 }}
-          className="absolute -right-[7%] bottom-[calc(var(--rise-1)-1.2rem)] w-[clamp(3.6rem,34%,6.5rem)]"
+          className={cn("absolute -right-[7%] w-[clamp(3.6rem,34%,6.5rem)]", TROPHY[place])}
         />
       ) : null}
     </m.div>

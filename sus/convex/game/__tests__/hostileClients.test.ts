@@ -414,8 +414,6 @@ describe("nobody passes for somebody else", () => {
     ["soft hyphen", "B\u00adia"],
   ])("a twin name with a %s is refused", async (_label, name) => {
     const game = await Game.open(TABLE);
-    await game.start();
-    await toVoting(game);
     await expect(
       game.t.mutation(api.game.lobby.updateMe, {
         ...game.who("Duda"),

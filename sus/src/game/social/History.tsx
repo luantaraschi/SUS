@@ -20,6 +20,7 @@ export type HistoryProps = {
   onDraft: (text: string) => void;
   send: Send;
   setTyping: (on: boolean) => void;
+  isGhostly: boolean;
 };
 
 /** The last few things said and thrown, for whoever looked away. */
@@ -28,7 +29,8 @@ export function History({ open, onOpenChange, events, game, ...line }: HistoryPr
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="A conversa"
+      title={line.isGhostly ? "Conversa do além" : "A conversa"}
+      description={line.isGhostly ? "Os vivos não leem o que você escreve aqui." : undefined}
       footer={<TalkLine {...line} />}
       className="no-scrollbar"
     >
@@ -72,9 +74,9 @@ function Log({ events, game }: { events: readonly StageEvent[]; game: Game }) {
                 {author && !follows ? <Puppet seed={author.avatar.seed} imageUrl={author.avatar.imageUrl} idle={false} sizes="44px" /> : null}
               </span>
             )}
-            <div className={cn("max-w-[78%] rounded-[1rem] px-3.5 py-2 text-ink", mine ? "bg-tungsten" : "bg-paper")}>
+            <div className={cn("max-w-[78%] rounded-[1rem] px-3.5 py-2 text-ink", event.isGhostly ? "bg-[#cfe0e6]" : mine ? "bg-tungsten" : "bg-paper")}>
               {follows ? <span className="sr-only">{game.nameOf(event.playerId)}</span> : (
-                <p className="text-sm font-semibold leading-tight opacity-70">{mine ? "Você" : game.nameOf(event.playerId)}</p>
+                <p className="text-sm font-semibold leading-tight opacity-70">{mine ? "Você" : game.nameOf(event.playerId)}{event.isGhostly ? ", do além" : ""}</p>
               )}
               <p className="text-lg font-medium leading-snug wrap-anywhere">{event.text}</p>
             </div>

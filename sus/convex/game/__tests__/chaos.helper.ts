@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
 import type { Doc } from "../../_generated/dataModel.js";
+import { killersFor, MAX_NIGHTS } from "../city.js";
 import { impostorCap } from "../core.js";
 import { encodeInk } from "../ink.js";
 import { livesLeft } from "../lives.js";
@@ -44,6 +45,8 @@ const NEXT: Record<PhaseId, readonly PhaseId[]> = {
   asking: ["answering", "voting"],
   answering: ["reveal", "voting"],
   reveal: ["discussion", "asking", "voting"],
+  night: [],
+  dawn: [],
   discussion: ["voting"],
   voting: ["runoff", "verdict"],
   duel: [],
@@ -62,6 +65,17 @@ const NEXT_KNOCKOUT: Partial<Record<PhaseId, readonly PhaseId[]>> = {
   duel: ["runoff", "duel", "verdict", "results"],
   runoff: ["duel", "verdict", "results"],
   verdict: ["results"],
+};
+
+const NEXT_CITY: Partial<Record<PhaseId, readonly PhaseId[]>> = {
+  intro: ["deal"],
+  deal: ["night"],
+  night: ["dawn"],
+  dawn: ["discussion", "results"],
+  discussion: ["voting"],
+  voting: ["runoff", "verdict"],
+  runoff: ["verdict"],
+  verdict: ["night", "results"],
 };
 
 function seeded(seed: number) {
@@ -201,8 +215,9 @@ class Referee {
       "jurors are the ones without lives, in knockout modes only"
     );
     demand(!isKnockout || (round.duel?.number ?? 0) <= 2, "a tie does not go on forever");
+    if (round.modeId === "city") this.checkCity(now, round, demand);
     demand(
-      (isKnockout && impostors.length === 0 && round.impostorCount === 0) || (impostors.length >= 1 &&
+      (round.modeId === "city" && impostors.length === round.impostorCount) || (isKnockout && impostors.length === 0 && round.impostorCount === 0) || (impostors.length >= 1 &&
         impostors.length === round.impostorCount &&
         impostors.length <= impostorCap(voters.length)),
       "the impostor count respects the cap",
@@ -212,7 +227,7 @@ class Referee {
       now.seats.length - voters.length === (mode.hasMaster ? 1 : 0),
       "one master, only in master mode"
     );
-    if (!spec.decided) {
+    if (!spec.decided && !mode.canGoOn) {
       const left = voters.filter((seat) => !seat.isOut);
       demand(
         left.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
@@ -243,10 +258,32 @@ class Referee {
     if (round.phaseSeq === before.phaseSeq) demand(phase === before.phase, "a new phase is counted");
     if (round.phaseSeq === before.phaseSeq + 1) {
       demand(
-        (isKnockout ? NEXT_KNOCKOUT : NEXT)[before.phase]?.includes(phase) || (phase === "results" && round.voided),
+        (isKnockout ? NEXT_KNOCKOUT : round.modeId === "city" ? NEXT_CITY : NEXT)[before.phase]?.includes(phase) || (phase === "results" && round.voided),
         "phases follow the script",
         [before.phase, phase]
       );
+    }
+  }
+
+  private checkCity(now: Snapshot, round: Doc<"gameRounds">, demand: Demand) {
+    const count = (role: string) => now.seats.filter((seat) => seat.role === role).length;
+    demand(count("angel") === 1 && count("detective") === 1, "one angel and one detective");
+    demand(count("impostor") === killersFor(now.seats.length), "as many killers as the table asks for");
+    const { city, phase } = round;
+    if (!city) return;
+    const fallen = city.fallen.map((entry) => entry.playerId);
+    demand(new Set(fallen).size === fallen.length, "nobody falls twice", city.fallen);
+    demand(city.night <= MAX_NIGHTS, "the city ends some day", city.night);
+    const before = this.last?.rounds.find((entry) => entry._id === round._id)?.city?.fallen ?? [];
+    demand(before.every((entry) => fallen.includes(entry.playerId)), "nobody comes back to life");
+    const up = now.seats.filter((seat) => !fallen.includes(seat.playerId));
+    const killers = up.filter((seat) => seat.role === "impostor").length;
+    if (["night", "discussion", "voting", "runoff"].includes(phase)) {
+      demand(killers > 0 && killers < up.length - killers, "a city that is decided does not go on", phase);
+    }
+    if (round.phaseSeq === round.lastVisits?.[phase] && ["night", "voting", "runoff"].includes(phase)) {
+      demand(round.eligibleIds.every((id) => !fallen.includes(id)), "ghosts neither choose nor vote");
+      demand(round.candidateIds.every((id) => !fallen.includes(id)), "nobody votes for a ghost");
     }
   }
 
@@ -295,6 +332,17 @@ class Referee {
     }
     // Seats are only at hand for the round still on stage.
     if (now.room.currentRoundId !== round._id) return;
+    if (round.modeId === "city") {
+      const isKiller = (id: string) => now.seats.some((seat) => seat.playerId === id && seat.role === "impostor");
+      demand(
+        result.points
+          .filter((entry) => entry.reason !== "sharpEye")
+          .every((entry) => isKiller(entry.playerId) === (result.outcome === "killersWon")),
+        "only the side that won is paid for winning"
+      );
+      demand((result.caughtIds ?? []).every(isKiller), "whoever was caught was a killer");
+      return;
+    }
     if (MODES[round.modeId].isKnockout) return this.checkLosses(now, result.losses ?? [], result.outcome, demand);
     const present = new Set(
       now.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId as string)
@@ -358,9 +406,30 @@ class Referee {
     demand(chosen.length <= 1, "the table takes one life a round", losses);
   }
 
+  /** On the exact bytes sent: nothing a living person may not know, at any moment of any evening. */
+  private checkCityView(now: Snapshot, view: GameView, demand: Demand) {
+    const { round, my, me } = view;
+    if (!round?.city || round.phase === "results") return;
+    const seat = now.seats.find((entry) => entry.playerId === me!.id && !entry.isOut);
+    // Closing the door does not wake the dead: they come back as the ghosts they were.
+    const hadSeat = now.seats.some((entry) => entry.playerId === me!.id);
+    const isGhost =
+      hadSeat && round.city.fallen.some((entry) => entry.playerId === me!.id && (entry.how !== "left" || seat !== undefined));
+    demand(round.phase !== "night" || round.gate.doneIds.every((id) => id === me!.id), "nobody learns who chose tonight");
+    demand((round.city.beyond !== null) === isGhost, "only a ghost sees through the walls", round.phase);
+    if (isGhost) return;
+    const { role, city, ...rest } = my!;
+    demand(role === (seat?.role ?? "spectator"), "everybody knows what they are");
+    const text = JSON.stringify([round, rest]);
+    demand(!/"(angel|detective|impostor"|attack|protected|seen)/.test(text), "no role reaches the living", round.phase);
+    demand(role === "impostor" || !city?.partnerIds.length, "only killers know a killer");
+    demand(role === "detective" || !city?.findings.length, "only the detective gets an answer");
+  }
+
   private checkViews(now: Snapshot, views: Map<string, GameView>, demand: Demand) {
     for (const [name, view] of views) {
       demand(view.me?.name === name, "everybody in the room sees themself", name);
+      this.checkCityView(now, view, demand);
       const known = new Set<string>(
         [...view.players, ...(view.departed ?? [])].map((player) => player.id)
       );
@@ -452,6 +521,10 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
   const letter = view.round?.prompt?.letter;
   const moves = {
     ready: () => game.t.mutation(play.ready, who),
+    pick: () => game.t.mutation(play.pick, { ...who, targetId: someone }),
+    nobody: () => game.t.mutation(play.vote, { ...who, targetId: null }),
+    haunt: () => game.t.mutation(api.game.haunts.haunt, who),
+    talk: () => game.t.mutation(api.game.social.send, { ...who, kind: "text", text: "oi" }),
     answer: () => game.t.mutation(play.answer, { ...who, text: letter && random() < 0.9 ? `${letter}resposta ${name}` : `resposta ${name}` }),
     vote: () => game.t.mutation(play.vote, { ...who, targetId: someone }),
     pass: () =>
@@ -497,8 +570,10 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     answering: ["answer"],
     duel: ["answer"],
     reveal: ["call"],
-    discussion: ["call"],
-    voting: ["vote"],
+    night: ["pick", "pick", "haunt", "talk"],
+    dawn: ["talk", "haunt"],
+    discussion: view.round?.city ? ["call", "haunt", "talk"] : ["call"],
+    voting: view.round?.city ? ["vote", "vote", "nobody"] : ["vote"],
     runoff: ["vote"],
     guess: ["guess", "draft"],
     results: ["ready", "ready", "ready", "restart"],
@@ -509,12 +584,14 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
   // Out of the hat elsewhere, or the evenings of the other modes would not repeat.
   const quizOnly: Move[] = view.room.modeId === "double" ? [] : ["ask", "swap"];
   const rare: Move[] = ["restart", "lobby", "kick", "skip", "master"];
+  // Out of the hat of the other modes, or adding a move here would reshuffle their evenings.
+  const elsewhere: Move[] = view.round?.city ? [] : ["pick", "nobody", "haunt", "talk"];
   const key =
     roll < 0.86
       ? pick(fitting[now] ?? ["skip"])!
       : roll < 0.9
         ? pick(rare)!
-        : pick((Object.keys(moves) as Move[]).filter((move) => ![...rare, ...quizOnly].includes(move)))!;
+        : pick((Object.keys(moves) as Move[]).filter((move) => ![...rare, ...elsewhere, ...quizOnly].includes(move)))!;
   const times = random() < 0.15 ? 2 : 1;
   for (let tap = 0; tap < times; tap += 1) {
     await moves[key]().catch((error: unknown) => {

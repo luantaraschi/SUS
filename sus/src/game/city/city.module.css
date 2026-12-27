@@ -1,0 +1,83 @@
+/* The cardboard town and the sky over it. Every loop stops under reduced motion, in globals.css. */
+.cord {
+  background: linear-gradient(90deg, #b9935a, #7d5c2f);
+}
+
+/* ---------------------------------------------------------------- house */
+.house {
+  transform-origin: 50% -30%;
+  animation: hang var(--hang, 7s) ease-in-out var(--late, 0s) infinite;
+}
+@keyframes hang {
+  0%,
+  100% {
+    transform: rotate(-0.55deg);
+  }
+  50% {
+    transform: rotate(0.55deg);
+  }
+}
+.wall {
+  filter: hue-rotate(var(--hue, 0deg)) brightness(0.74) saturate(0.92);
+  transition: filter 0.35s ease-out;
+}
+.picked .wall {
+  filter: hue-rotate(var(--hue, 0deg)) brightness(1.06);
+}
+.shut .wall {
+  filter: grayscale(0.7) brightness(0.36);
+}
+/* The lamp behind the glass. The same in every house, chosen or not. */
+.lamp {
+  background: radial-gradient(70% 80% at 50% 62%, #ffd98a, #ffb732 48%, #b8760c);
+}
+.shut .lamp {
+  background: #0d1420;
+}
+.halo {
+  background: radial-gradient(closest-side, rgb(255 214 130 / 0.55), rgb(255 183 50 / 0.2) 58%, transparent);
+}
+
+/* ------------------------------------------------------------------ sky */
+.swing {
+  transform-origin: 50% -140%;
+  animation: hang 9s ease-in-out infinite;
+}
+.star {
+  background: var(--color-paper);
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 96%, 50% 75%, 19% 96%, 30% 60%, 0 38%, 38% 36%);
+  animation: twinkle 3.4s ease-in-out var(--late, 0s) infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+.rays {
+  background: repeating-conic-gradient(from 0deg, rgb(255 190 92 / 0.3) 0 9deg, transparent 9deg 22.5deg);
+  mask-image: radial-gradient(closest-side, #000 30%, transparent);
+  animation: rays 60s linear infinite;
+}
+@keyframes rays {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------------------------------------------------------------- paper */
+.gazette {
+  container-type: inline-size;
+}
+.headline {
+  font-size: clamp(1.3rem, min(var(--fit, 8.4cqw), 5.6dvh), 3.4rem);
+  line-height: 0.98;
+}
+.photo {
+  background: linear-gradient(#c9b48e, #a88f66);
+}
+.photo > * {
+  filter: sepia(0.55) contrast(1.05) saturate(0.7);
+}

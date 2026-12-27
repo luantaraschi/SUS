@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { ORDER_KINDS } from "./orders.js";
-import { MODE_IDS, PHASE_IDS } from "./types.js";
+import { HAUNTS, MODE_IDS, PHASE_IDS } from "./types.js";
 
 // Derived from the contract, so a new mode or phase id never touches schema.ts.
 export const modeIdValidator = v.union(...MODE_IDS.map((id) => v.literal(id)));
@@ -44,7 +44,9 @@ export const roleValidator = v.union(
   v.literal("crew"),
   v.literal("impostor"),
   v.literal("master"),
-  v.literal("juror")
+  v.literal("juror"),
+  v.literal("angel"),
+  v.literal("detective")
 );
 
 export const lossReasonValidator = v.union(
@@ -157,6 +159,8 @@ export const podiumValidator = v.object({
       value: v.number(),
     })
   ),
+  /** Modes where a whole side wins. Left out, first place does. */
+  winnerIds: v.optional(v.array(v.id("gamePlayers"))),
 });
 
 export const roundResultValidator = v.object({
@@ -168,6 +172,8 @@ export const roundResultValidator = v.object({
     v.literal("silent"),
     v.literal("dropped"),
     v.literal("spared"),
+    v.literal("cityWon"),
+    v.literal("killersWon"),
     v.literal("void")
   ),
   impostorIds: v.array(v.id("gamePlayers")),
@@ -182,7 +188,9 @@ export const roundResultValidator = v.object({
         v.literal("teamCatch"),
         v.literal("escape"),
         v.literal("steal"),
-        v.literal("splitTable")
+        v.literal("splitTable"),
+        v.literal("winSide"),
+        v.literal("stillUp")
       ),
       points: v.number(),
     })
@@ -193,6 +201,10 @@ export const roundResultValidator = v.object({
   ),
   /** Who was in the last duel of the round. */
   duelIds: v.optional(v.array(v.id("gamePlayers"))),
+  /** City only: the killers the ballots took out. There may be several, so `accusedId` is null. */
+  caughtIds: v.optional(v.array(v.id("gamePlayers"))),
+  /** City: the innocent ones it sent away. */
+  blamedIds: v.optional(v.array(v.id("gamePlayers"))),
   hasFled: v.optional(v.boolean()),
 });
 
@@ -204,5 +216,58 @@ export const submissionKindValidator = v.union(
   v.literal("gesture"),
   v.literal("vote"),
   v.literal("guess"),
-  v.literal("note")
+  v.literal("note"),
+  v.literal("pick")
 );
+
+const someone = v.union(v.id("gamePlayers"), v.null());
+
+/** Everything the city knows, secrets included. See `CityView` for what leaves the server. */
+export const cityValidator = v.object({
+  night: v.number(),
+  nights: v.array(
+    v.object({
+      night: v.number(),
+      attacks: v.array(ballotValidator),
+      attackedId: someone,
+      protectedId: someone,
+      seenId: someone,
+      seenIsKiller: v.boolean(),
+      lostId: someone,
+      headline: v.string(),
+      rumorId: someone,
+      rumorText: v.string(),
+      leftIds: v.array(v.id("gamePlayers")),
+      /** The paper reached the table. */
+      isTold: v.boolean(),
+    })
+  ),
+  days: v.array(
+    v.object({
+      night: v.number(),
+      ballots: v.array(v.object({ voterId: v.id("gamePlayers"), targetId: someone })),
+      outId: someone,
+      leftIds: v.array(v.id("gamePlayers")),
+      isTold: v.boolean(),
+    })
+  ),
+  fallen: v.array(
+    v.object({
+      playerId: v.id("gamePlayers"),
+      night: v.number(),
+      how: v.union(v.literal("night"), v.literal("vote"), v.literal("left")),
+    })
+  ),
+  haunt: v.union(
+    v.object({
+      id: v.number(),
+      kind: v.union(...HAUNTS.map((kind) => v.literal(kind))),
+      at: v.number(),
+    }),
+    v.null()
+  ),
+  /** The stage rests until then, whoever asks. */
+  hauntReadyAt: v.number(),
+  /** How many nights in a row, up to the last one, nobody chose anything. */
+  idleNights: v.optional(v.number()),
+});

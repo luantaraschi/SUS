@@ -18,9 +18,9 @@ function highlight(match: Match): string {
     return match.finalScore > 0 ? "Chegou ao fim com a luz acesa" : "Apagou antes do fim";
   }
   if (match.wordsStolen > 0) return `De SUS, roubou ${modeInfo(match.mode).secret.the}${times(match.wordsStolen)}`;
-  if (match.timesSurvived > 0) return `De SUS, escapou${times(match.timesSurvived)}`;
-  if (match.correctVotes > 0) return `Acertou ${match.correctVotes === 1 ? "um voto" : `${match.correctVotes} votos`} no SUS`;
-  if (match.timesDetected > 0) return `De SUS, caiu${times(match.timesDetected)}`;
+  if (match.timesSurvived > 0) return `De ${modeInfo(match.mode).secret.villain ?? "SUS"}, escapou${times(match.timesSurvived)}`;
+  if (match.correctVotes > 0) return `Acertou ${match.correctVotes === 1 ? "um voto" : `${match.correctVotes} votos`} no ${modeInfo(match.mode).secret.villain ?? "SUS"}`;
+  if (match.timesDetected > 0) return `De ${modeInfo(match.mode).secret.villain ?? "SUS"}, caiu${times(match.timesDetected)}`;
   return "Passou a noite sem pegar ninguém";
 }
 

@@ -45,7 +45,7 @@ export function useDesk() {
   return {
     canEdit: isHost,
     mode,
-    pack: packIsStale ? null : choice.value.pack,
+    pack: packIsStale || mode.content === null ? null : choice.value.pack,
     settings: { ...settings.value, impostors: Math.min(settings.value.impostors, room.impostorCap) },
     impostorCap: room.impostorCap,
     changeSettings,

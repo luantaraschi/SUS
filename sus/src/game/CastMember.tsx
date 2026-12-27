@@ -2,9 +2,11 @@
 
 import { Bot, Check, WifiOff } from "lucide-react";
 import * as m from "motion/react-m";
+import type { ReactNode } from "react";
 import type { PublicPlayer } from "../../convex/game/types";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
+import css from "./cast.module.css";
 import { Bulbs } from "./lives/Bulbs";
 
 export type CastMemberProps = {
@@ -20,6 +22,10 @@ export type CastMemberProps = {
   /** Runs this round: the name comes on velvet. */
   isMaster?: boolean;
   showName?: boolean;
+  /** Out of the city: see-through, pale and off the ground. */
+  isGhost?: boolean;
+  /** Pinned over the name, e.g. what a ghost can read about somebody. */
+  badge?: ReactNode;
   /** Knockout modes: their bulbs, over the name. They take no height, so the row never grows. */
   lives?: { left: number; total: number; isJuror?: boolean; popping?: boolean };
   className?: string;
@@ -45,6 +51,8 @@ export function CastMember({
   done = false,
   isMaster = false,
   showName = true,
+  isGhost = false,
+  badge,
   lives,
   className,
   sizes,
@@ -61,7 +69,8 @@ export function CastMember({
             "h-full w-full transition-[opacity,filter] duration-500",
             // Not see-through: puppets overlap, and the dark has no holes.
             dim && "brightness-40 saturate-75",
-            away && "opacity-50 grayscale",
+            away && !isGhost && "opacity-50 grayscale",
+            isGhost && css.ghost,
           )}
         >
           <Puppet
@@ -108,6 +117,7 @@ export function CastMember({
           </span>
         </span>
       ) : null}
+      {badge ? <span className="relative z-2 flex h-0 max-w-full items-end">{badge}</span> : null}
       {showName ? (
         <span
           data-name-tag
@@ -117,6 +127,7 @@ export function CastMember({
             // A small face has no room for the name and the bulbs both.
             lives && "@max-[5rem]:-mt-1",
             isMe && "bg-tungsten shadow-[0_0.12rem_0_var(--color-tungsten-deep)]",
+            isGhost && "opacity-70",
             isMaster && "bg-velvet text-paper shadow-[0_0.12rem_0_var(--color-velvet-deep)]",
           )}
         >
@@ -126,7 +137,7 @@ export function CastMember({
         </span>
       ) : null}
       <span className="sr-only">
-        {isMaster ? "mestre" : ""} {done ? "pronto" : ""} {away ? "sem conexão" : ""} {player.isBot ? "bot" : ""}{" "}
+        {isMaster ? "mestre" : ""} {isGhost ? "fantasma" : ""} {done ? "pronto" : ""} {away ? "sem conexão" : ""} {player.isBot ? "bot" : ""}{" "}
         {player.isHost ? "host" : ""} {isMe ? "você" : ""}
       </span>
     </div>

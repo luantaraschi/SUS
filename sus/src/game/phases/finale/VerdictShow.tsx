@@ -3,7 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
-import type { Ballot, MyRoundView, PlayerId, PublicPlayer, VerdictView } from "../../../../convex/game/types";
+import type { CityBallot, MyRoundView, PlayerId, PublicPlayer, VerdictView } from "../../../../convex/game/types";
 import { duck, playSfx, say, setMusic } from "@/director/audio";
 import { serverNow, useBeats, useClockEpoch, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
@@ -328,7 +328,8 @@ export function Vacant() {
   );
 }
 
-type Column = { id: PlayerId; player: PublicPlayer | undefined; name: string; voters: string[] };
+/** `id` is null for the votes that send nobody away, in the city. */
+type Column = { id: PlayerId | null; player: PublicPlayer | undefined; name: string; voters: string[] };
 
 /** Ballots leave the box one by one and pile up under whoever they name. */
 export function Count({
@@ -338,7 +339,7 @@ export function Count({
   accusedId,
   taken,
 }: {
-  ballots: Ballot[];
+  ballots: CityBallot[];
   read: number;
   act: Act;
   accusedId: PlayerId | null;
@@ -354,13 +355,14 @@ export function Count({
   for (const { voterId, targetId } of ballots.slice(0, read)) {
     let column = columns.find((entry) => entry.id === targetId);
     if (!column) {
-      column = { id: targetId, player: someone(game, targetId), name: nameOf(game, targetId), voters: [] };
+      column = { id: targetId, player: someone(game, targetId), name: targetId ? nameOf(game, targetId) : "Ninguém", voters: [] };
       columns.push(column);
     }
     column.voters.push(nameOf(game, voterId));
   }
   const perRow = columns.length > 6 ? Math.ceil(columns.length / 2) : Math.max(3, columns.length);
   const current = ballots[read - 1];
+  const currentName = !current ? "" : current.targetId ? nameOf(game, current.targetId) : "ninguém sair";
   const weight = ballots.length > 1 ? (read - 1) / (ballots.length - 1) : 1;
   // A tie keeps the leaders standing, side by side, on equal piles.
   const isTie = closing && !accusedId && !isEmpty && !taken;
@@ -390,14 +392,14 @@ export function Count({
               style={{ transformPerspective: 700 }}
               className="paper absolute inset-x-0 bottom-0 mx-auto w-[min(21rem,80vw)] px-4 pb-3 pt-2.5 text-center"
             >
-              <p className="truncate text-lg font-semibold leading-tight">{nameOf(game, current.voterId)} votou em</p>
+              <p className="truncate text-lg font-semibold leading-tight">{nameOf(game, current.voterId)} {current.targetId ? "votou em" : "votou para"}</p>
               <p
                 className={cn(
                   "display truncate pb-0.5 text-tomato-deep",
-                  nameOf(game, current.targetId).length > 11 ? "text-4xl" : "text-5xl",
+                  currentName.length > 11 ? "text-4xl" : "text-5xl",
                 )}
               >
-                {nameOf(game, current.targetId)}
+                {currentName}
               </p>
             </m.div>
           ) : null}
@@ -444,7 +446,7 @@ export function Count({
           <AnimatePresence initial={false} mode="popLayout">
             {standing.map((column, index) => (
               <m.li
-                key={column.id}
+                key={column.id ?? "nobody"}
                 layout="position"
                 initial={{ y: "60%", opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
@@ -453,7 +455,7 @@ export function Count({
                 aria-label={`${column.name}: ${plural(column.voters.length, "voto", "votos")}, de ${column.voters.join(", ")}`}
                 className="flex w-[min(7rem,100%/var(--per-row))] flex-col items-center px-1 sm:w-[min(9.5rem,100%/var(--per-row))] lg:w-[min(11rem,100%/var(--per-row))] 2xl:w-[min(14rem,100%/var(--per-row))] short:w-[min(6rem,100%/var(--per-row))]"
               >
-                <Pile column={column} middle={(standing.length - 1) / 2 - index} hideActor={closing && (column.id === accusedId || (taken?.includes(column.id) ?? false))} />
+                <Pile column={column} middle={(standing.length - 1) / 2 - index} hideActor={closing && (column.id === accusedId || (column.id !== null && (taken?.includes(column.id) ?? false)))} />
               </m.li>
             ))}
           </AnimatePresence>
@@ -475,7 +477,7 @@ function Pile({ column, middle, hideActor }: { column: Column; middle: number; h
   return (
     <>
       <div className="w-[min(100%,6.2rem)] sm:w-full">
-        {hideActor ? null : player ? <Actor player={player} sizes="176px" /> : <Vacant />}
+        {hideActor ? null : player ? <Actor player={player} sizes="176px" /> : column.id === null ? <EmptyHouse /> : <Vacant />}
       </div>
       <m.p
         layout="position"
@@ -501,8 +503,18 @@ function Pile({ column, middle, hideActor }: { column: Column; middle: number; h
   );
 }
 
-export function leadersOf(ballots: Ballot[]): PlayerId[] {
-  const counts = new Map<PlayerId, number>();
+/** What stands over the votes for "nobody leaves". */
+function EmptyHouse() {
+  return (
+    <div className="relative aspect-square w-full">
+      {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
+      <img src="/art/city/casa-2.webp" alt="" width={340} height={409} className="absolute bottom-0 left-1/2 h-[92%] w-auto -translate-x-1/2" />
+    </div>
+  );
+}
+
+export function leadersOf<Id extends PlayerId | null>(ballots: readonly { targetId: Id }[]): Id[] {
+  const counts = new Map<Id, number>();
   for (const { targetId } of ballots) counts.set(targetId, (counts.get(targetId) ?? 0) + 1);
   const top = Math.max(0, ...counts.values());
   return [...counts].filter(([, count]) => count === top).map(([id]) => id);

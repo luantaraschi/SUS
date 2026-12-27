@@ -16,7 +16,7 @@ import type { Desk } from "./useDesk";
 type Pack = { ref: PackRef; title: string; count: number };
 
 /** Where the packs somebody wrote come from, when the name of the mode does not say. */
-const NOTES: Partial<Record<ModeInfo["content"], string>> = {
+const NOTES: Partial<Record<NonNullable<ModeInfo["content"]>, string>> = {
   drawing: "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar.",
   pair: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
   double: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
@@ -29,7 +29,7 @@ const keyOf = (ref: PackRef) => (ref.source === "official" ? ref.key : ref.id);
 
 export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: boolean; onOpenChange: (open: boolean) => void }) {
   const kind = desk.mode.content;
-  const options = useQuery(api.packs.getMergedPackOptions, { mode: kind });
+  const options = useQuery(api.packs.getMergedPackOptions, kind ? { mode: kind } : "skip");
   const mine = options?.filter((pack) => pack.ref.source === "custom") ?? [];
   const official = options?.filter((pack) => pack.ref.source === "official") ?? [];
 
@@ -39,7 +39,7 @@ export function PackSheet({ desk, open, onOpenChange }: { desk: Desk; open: bool
       onOpenChange={onOpenChange}
       wide
       title={`De onde sai ${kind === "scale" ? "a régua" : desk.mode.secret.the}?`}
-      description={NOTES[kind] ?? "Nada se repete na sala, nem na revanche."}
+      description={(kind && NOTES[kind]) ?? "Nada se repete na sala, nem na revanche."}
     >
       {options ? (
         <RadioGroup

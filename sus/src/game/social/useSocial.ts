@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import type { PlayerId, StageEvent } from "../../../convex/game/types";
+import type { GameView, PlayerId, StageEvent } from "../../../convex/game/types";
 import { serverNow } from "@/director/clock";
 import { toast } from "@/ui/toast";
 import { errorText, useGame, useGameState } from "../GameProvider";
@@ -26,9 +26,13 @@ export type Send = (kind: Doing["kind"], text: string, targetId?: PlayerId) => P
  */
 type DevDetail = Partial<StageEvent> & { typing?: PlayerId[] };
 
+/** Out of a city that is still going: what this person says only reaches the other ghosts. */
+export const isGhostNow = (my: GameView["my"], round: GameView["round"]) => my?.city?.isGhost === true && round?.phase !== "results";
+
 export function useSocial() {
   const { code, sessionId } = useGameState();
-  const { me } = useGame();
+  const { me, my, round } = useGame();
+  const isGhostly = isGhostNow(my, round);
   const meId = me.id;
   const room = sessionId ? { code, sessionId } : "skip";
   const fromServer = useQuery(api.game.social.recent, room);
@@ -47,17 +51,17 @@ export function useSocial() {
   useEffect(() => clearStage, []);
 
   const record = useCallback((event: Doing) => {
-    setLocal((events) => [...events.slice(-59), { ...event, id: `local-${events.length}-${Date.now()}`, sentAt: serverNow() }]);
+    setLocal((events) => [...events.slice(-59), { ...event, isGhostly: event.isGhostly ?? false, id: `local-${events.length}-${Date.now()}`, sentAt: serverNow() }]);
   }, []);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     const receive = (raw: Event) => {
-      const { typing, playerId, kind = "text", text = "", targetId = null } = (raw as CustomEvent<DevDetail>).detail;
+      const { typing, playerId, kind = "text", text = "", targetId = null, isGhostly = false } = (raw as CustomEvent<DevDetail>).detail;
       if (typing) setLocalTyping(typing);
       if (!playerId) return;
-      record({ playerId, kind, text, targetId });
-      perform({ playerId, kind, text, targetId }, false);
+      record({ playerId, kind, text, targetId, isGhostly });
+      perform({ playerId, kind, text, targetId, isGhostly }, false);
     };
     window.addEventListener("sus:social", receive);
     return () => window.removeEventListener("sus:social", receive);
@@ -70,7 +74,7 @@ export function useSocial() {
       if (now - lastSent.current < GAP_MS) return false;
       lastSent.current = now;
       // The tap is the event: it plays here at once and the echo is skipped.
-      const event: Doing = { kind, text, playerId: meId, targetId: targetId ?? null };
+      const event: Doing = { kind, text, playerId: meId, targetId: targetId ?? null, isGhostly };
       const key = perform(event, true);
       if (!sessionId) {
         record(event);
@@ -87,7 +91,7 @@ export function useSocial() {
         return false;
       }
     },
-    [code, sessionId, meId, intake, record, sendEvent],
+    [code, sessionId, meId, isGhostly, intake, record, sendEvent],
   );
 
   // Typing: say it once, repeat while it goes on, take it back after a pause.

@@ -247,6 +247,25 @@
   }
 }
 
+/* The role, its job and the news of the day share the card of the city. */
+.cityCard {
+  gap: min(0.45rem, 2.4cqh);
+}
+.cityRole {
+  font-size: min(16.5cqw, 27cqh);
+  line-height: 0.95;
+}
+.cityJob {
+  font-size: clamp(0.875rem, min(5.4cqw, 9cqh), 1.5rem);
+}
+.cityNews {
+  padding-block: min(0.45rem, 2.4cqh) 0.2rem;
+  font-size: clamp(0.875rem, min(4.4cqw, 8.2cqh), 1.3rem);
+}
+.cityNewsLong {
+  font-size: clamp(0.75rem, min(3.6cqw, 6.6cqh), 1.1rem);
+}
+
 /* ------------------------------------------------------- sign and ropes */
 .rope {
   width: 0.55rem;

@@ -16,13 +16,16 @@ import { COUNT, FACE_IDS, orderText, susOrder, type OrderItem, type OrderKind } 
 import { hintText, type Scale } from "../../../convex/game/scale";
 import { CAST } from "@/stage/cast";
 import { modeInfo } from "../modes";
+import { buildCity } from "./cityFixture";
 
 /** Made-up tables for /dev/cena, so any screen can be seen without a match. */
 export type SceneOptions = {
   phase: PhaseId | "lobby" | "podium";
   mode: ModeId;
   count: number;
-  role: "crew" | "impostor" | "master" | "juror" | "spectator";
+  role: "crew" | "impostor" | "angel" | "detective" | "master" | "juror" | "spectator";
+  /** City: the viewer is out of it. */
+  ghost: boolean;
   host: boolean;
   outcome: RoundOutcome;
   /** How many impostors sit at the table. */
@@ -127,6 +130,7 @@ const SECRETS: Record<ModeId, Secret> = {
   sister: { category: "Clássicas", main: "Praia", odd: "Piscina", pack: { title: "Clássicas", count: 120 }, clues: SISTER_CLUES, draft: "prai", right: "praia", wrong: "parque aquático" },
   scale: { category: "Clássicas", main: "7", odd: "Entre 4 e 8", pack: { title: "Clássicas", count: 60 }, clues: EXAMPLES, draft: "5", right: "7", wrong: "4" },
   letter: { category: "De tudo um pouco", main: "Melhor esportista do mundo", odd: "", pack: { title: "De tudo um pouco", count: 30 }, draft: "", right: "", wrong: "" },
+  city: { category: null, main: "", odd: "", pack: { title: "", count: 0 }, draft: "", right: "", wrong: "" },
   double: { category: "Jogadores de futebol", ...NAMES_TOLD, pack: { title: "Jogadores de futebol", count: 47 }, draft: "cristia" },
   question: QUESTIONS,
   master: QUESTIONS,
@@ -250,6 +254,8 @@ export function buildScene(options: SceneOptions): GameView {
     ...(worstId && (phase === "results" || options.revealed) ? [{ playerId: worstId, reason: how }] : []),
   ];
   const doneIds = (isKnockout && (phase === "answering" || phase === "duel") ? (phase === "duel" ? duelists : standing) : seated).filter((id, index) => (id === me.id ? options.done : index % 2 === 1));
+  const town = modeInfo(mode).hasCity ? buildCity(options, seated, me.id, options.ghost) : null;
+  const done = town ? doneIds.filter((id) => town.living.includes(id)) : doneIds;
   const targets = inDuel ? duelists : picks.filter((pick) => pick.text).map((pick) => pick.playerId);
   const knockoutBallots: Ballot[] =
     how === "blank" || options.outcome === "silent" || options.outcome === "void" || options.outcome === "spared"
@@ -260,7 +266,7 @@ export function buildScene(options: SceneOptions): GameView {
           return targetId ? [{ voterId, targetId }] : [];
         });
   const firstBallotAt = 1800;
-  const suspenseAt = firstBallotAt + (isKnockout ? knockoutBallots : ballots).length * 700;
+  const suspenseAt = firstBallotAt + (town?.ballots ?? (isKnockout ? knockoutBallots : ballots)).length * 700;
   const length: Partial<Record<PhaseId, number>> = {
     intro: 3600,
     writing: 150_000,
@@ -272,13 +278,15 @@ export function buildScene(options: SceneOptions): GameView {
     asking: 45_000,
     answering: mode === "double" ? 45_000 : 90_000,
     reveal: mode === "double" ? readingMs(seated.length) : 2600 + 2400 * seated.length,
+    night: 30_000,
+    dawn: 15_000,
     discussion: 120_000,
     voting: 60_000,
     duel: 34_500,
     runoff: 20_000,
     verdict: suspenseAt + 6800,
     guess: 25_000,
-    results: isKnockout ? 25_000 : 45_000,
+    results: town ? 90_000 : isKnockout ? 25_000 : 45_000,
   };
 
   const isQuizOpen = phase === "asking" || phase === "answering" || phase === "reveal";
@@ -327,13 +335,15 @@ export function buildScene(options: SceneOptions): GameView {
             })
           : null,
         duel: isKnockout && inDuel ? { number: Math.min(2, Math.max(1, options.duel)), playerIds: duelists } : null,
-        impostorCount: isKnockout ? 0 : impostorIds.length,
+        city: town?.city ?? null,
+        impostorCount: town ? town.killerIds.length : isKnockout ? 0 : impostorIds.length,
         masterId,
         participantIds: participants,
         gate: {
-          kind: phase === "answering" || phase === "duel" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "order" || (phase === "count" && options.revealed) || phase === "results" ? "ready" : "none",
-          eligibleIds: isKnockout && phase === "answering" ? standing : isKnockout && phase === "duel" ? duelists : seated,
-          doneIds,
+          kind: phase === "night" ? "pick" : phase === "answering" || phase === "duel" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "order" || (phase === "count" && options.revealed) || phase === "results" ? "ready" : "none",
+          eligibleIds: isKnockout && phase === "answering" ? standing : isKnockout && phase === "duel" ? duelists : (town?.living ?? seated),
+          doneIds: phase === "night" ? done.filter((id) => id === me.id) : done,
+          doneCount: done.length,
         },
         clues: options.outLoud
           ? seated.map((playerId) => ({ playerId, text: null, lap: 1 }))
@@ -384,23 +394,24 @@ export function buildScene(options: SceneOptions): GameView {
         answers: isKnockout ? (phase === "answering" || phase === "duel" ? [] : picks) : isWord ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
         questionMain: !isWord && !isKnockout && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? (isTold ? secret.main : role === "spectator" ? null : mine) : null,
         callVote: phase === "speaking" || phase === "discussion" || (isQuizOpen && quiz?.turns[0].answers.length) || (phase === "drawing" && options.calling) || phase === "order" || (phase === "count" && options.revealed) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
-        candidateIds: isKnockout ? (phase === "duel" || phase === "runoff" ? duelists : phase === "voting" ? picks.filter((pick) => pick.text).map((pick) => pick.playerId) : []) : phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
+        candidateIds: town && (phase === "voting" || phase === "night") ? town.living : isKnockout ? (phase === "duel" || phase === "runoff" ? duelists : phase === "voting" ? picks.filter((pick) => pick.text).map((pick) => pick.playerId) : []) : phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
-            ? { isRevealed: options.revealed, ballots: isKnockout ? knockoutBallots : ballots, accusedId: isKnockout ? (how === "lot" && !options.revealed ? null : worstId) : accusedId, how: isKnockout && (how !== "lot" || options.revealed) ? how : null, drawIds: isKnockout && how === "lot" ? duelists : [], accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
+            ? { isRevealed: options.revealed, ballots: town ? town.ballots.flatMap(({ voterId, targetId }) => (targetId ? [{ voterId, targetId }] : [])) : isKnockout ? knockoutBallots : ballots, accusedId: town ? town.outId : isKnockout ? (how === "lot" && !options.revealed ? null : worstId) : accusedId, how: isKnockout && (how !== "lot" || options.revealed) ? how : null, drawIds: isKnockout && how === "lot" ? duelists : [], accusedIsImpostor: town === null && caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
         guess: phase === "guess" ? { guesserId: impostorId, draft: options.done ? "" : secret.draft } : null,
         result:
           phase === "results"
             ? {
                 outcome: options.outcome,
-                impostorIds: isKnockout ? [] : impostorIds,
+                impostorIds: town ? town.killerIds : isKnockout ? [] : impostorIds,
+                city: town?.truth ?? null,
                 accusedId: isKnockout ? worstId : accusedId,
                 ballots: isKnockout ? knockoutBallots : ballots,
                 losses,
                 hasFled: isKnockout && options.outcome === "spared" && options.missed,
-                word: isWord && mode !== "three" ? secret.main : null,
-                hint: isWord && mode !== "three" && (options.hint || susIsUnaware) ? secret.odd : null,
+                word: isWord && !town && mode !== "three" ? secret.main : null,
+                hint: isWord && !town && mode !== "three" && (options.hint || susIsUnaware) ? secret.odd : null,
                 questionMain: isWord || isKnockout ? null : secret.main,
                 questionImpostor: isWord || isKnockout ? null : secret.odd,
                 guess:
@@ -410,7 +421,7 @@ export function buildScene(options: SceneOptions): GameView {
                       ? { text: secret.wrong, correct: false }
                       : null,
                 points:
-                  isKnockout || options.outcome === "void"
+                  town ? town.points : isKnockout || options.outcome === "void"
                     ? []
                     : [
                         ...ballots.filter((ballot) => impostorIds.includes(ballot.targetId)).map(({ voterId }) => ({ playerId: voterId, reason: "sharpEye" as const, points: 1 })),
@@ -442,7 +453,7 @@ export function buildScene(options: SceneOptions): GameView {
       modeId: mode,
       settings: {
         maxPlayers: Math.max(10, count),
-        rounds: 3,
+        rounds: town ? 1 : 3,
         impostors: 1,
         hintLevel: options.hint ? "hint" : "none",
         lastChance: true,
@@ -457,7 +468,7 @@ export function buildScene(options: SceneOptions): GameView {
         masterId: null,
       },
       impostorCap: count > 9 ? 3 : count > 6 ? 2 : 1,
-      pack: { ref: { source: "official", key: "classico" }, ...secret.pack },
+      pack: modeInfo(mode).content ? { ref: { source: "official", key: "classico" }, ...secret.pack } : null,
       roundNumber: inRound ? 2 : 0,
       readiness: count >= 3 ? { ready: true, reason: null } : { ready: false, reason: `Faltam ${3 - count} para começar` },
       notice: null,
@@ -469,12 +480,14 @@ export function buildScene(options: SceneOptions): GameView {
       ? {
           role: role === "impostor" && !isTold ? "crew" : role,
           secret:
-            isKnockout || role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint && mode !== "three")
+            town || isKnockout || role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint && mode !== "three")
               ? null
               : { kind: !isWord ? "question" : role === "impostor" && !susIsUnaware ? "hint" : "word", text: mine },
           isReady: options.done,
           answer: options.done ? (isKnockout ? "Pelé" : "Umas três") : null,
-          voteTargetId: options.done && (phase === "voting" || phase === "runoff") ? seated[1] : null,
+          hasLeft: false,
+          city: town?.my ?? null,
+          voteTargetId: options.done && !town?.my?.votedNobody && (phase === "voting" || phase === "runoff") ? seated[1] : null,
           impostorIds: role === "master" ? impostorIds : null,
         }
       : null,
@@ -496,6 +509,7 @@ export function buildScene(options: SceneOptions): GameView {
               { id: "chameleon", playerId: pid(0), value: 2 },
               { id: "magnet", playerId: pid(2), value: 6 },
             ],
+            winnerIds: town && options.outcome !== "void" ? players.filter((_, index) => (index % 3 === 1) === (options.outcome === "killersWon")).map(({ id }) => id) : null,
             rematchIds: [pid(1)],
             rematchNeeded: Math.floor(count / 2) + 1,
           }

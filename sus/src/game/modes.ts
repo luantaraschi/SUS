@@ -40,18 +40,24 @@ export type ModeInfo = {
   /** One line that makes somebody want to play it. */
   pitch: string;
   art: string;
-  /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing" | "pair" | "scale" | "theme" | "double" | "order";
+  /** Which catalogue of packs it draws from. Null when there is nothing to choose. */
+  content: "word" | "question" | "drawing" | "pair" | "scale" | "theme" | "double" | "order" | null;
+  /** What takes the place of the pack in the lobby, for a mode without one. */
+  playbill?: { title: string; note: string };
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, the paper, the answers to several questions, or what each one did. */
   evidence: "clues" | "answers" | "drawing" | "quiz" | "orders";
   /** What the SUS does not know, as the texts call it. */
-  secret: { the: string; one: string; many: string; that: string };
+  secret: { the: string; one: string; many: string; that: string; villain?: string };
   /** What a pack is counted in, when one item holds more than the secret. */
   packUnit?: { one: string; many: string };
   /** No SUS and no points: the worst answer costs a life, and the last one standing wins. */
   isKnockout?: true;
+  /** Nights, days and ghosts: `round.city` is there, and "impostor" is a killer. */
+  hasCity?: true;
+  /** What one round is called, where a round is a whole story. */
+  roundName?: { one: string; many: string };
   /** The SUS plays without knowing, so the reveal is news to them too. */
   susIsUnaware?: true;
   /** Announcer lines to swap where the usual recording talks of something this mode does not have. */
@@ -189,6 +195,21 @@ const BY_ID = {
     cardFoot: "Escreva algo que dê para defender.",
     susFoot: { hinted: "Escreva algo que dê para defender." },
     revealTeaser: "Guarde os argumentos. Já já começa a briga.",
+  },
+  city: {
+    id: "city",
+    name: "Cidade dorme",
+    pitch: "De noite alguém some. De dia a mesa decide quem mais vai embora.",
+    art: "/art/props/modo-cidade.webp",
+    content: null,
+    playbill: { title: "De 5 a 12", note: "Bots contam" },
+    settings: ["rounds", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "clues",
+    secret: { the: "o papel", one: "papel", many: "papéis", that: "esse", villain: "assassino" },
+    hasCity: true,
+    roundName: { one: "cidade", many: "cidades" },
+    cardFoot: "Bico calado até o fim.",
+    susFoot: { hinted: "Bico calado até o fim." },
   },
   double: {
     id: "double",

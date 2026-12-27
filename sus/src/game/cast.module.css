@@ -42,3 +42,31 @@
     margin-bottom: -0.1rem;
   }
 }
+
+/* A ghost reads roles on the ledge as well: down to a dot where names do not fit. */
+@media (max-width: 40rem) and (max-height: 56rem) and (min-height: 30.01rem) {
+  .crowd [data-role-chip] {
+    width: 0.95rem;
+    height: 0.95rem;
+    margin-bottom: 0.15rem;
+    padding: 0;
+    color: transparent;
+  }
+}
+
+/* Out of the city, still on stage: moonlight goes through, and the feet left the ground. */
+.ghost {
+  opacity: 0.5;
+  filter: grayscale(0.75) brightness(1.35) sepia(0.12);
+  mask-image: linear-gradient(#000 62%, transparent 98%);
+  animation: ghost-float 3.6s ease-in-out infinite;
+}
+@keyframes ghost-float {
+  0%,
+  100% {
+    transform: translate3d(-2%, -3%, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate3d(2%, -11%, 0) rotate(2deg);
+  }
+}

@@ -20,12 +20,14 @@ import {
   type LiveTable,
 } from "./machine.js";
 import { decodeInk } from "./ink.js";
+import { hasFallen, mustNotHurry } from "./city.js";
 import { MODES } from "./modes/index.js";
 import { isVoter, seatOf } from "./modes/shared.js";
 import {
   askQuestion,
   castVote,
   drawStroke,
+  pickSomebody,
   record,
   requireEligible,
   sendAnswer,
@@ -262,11 +264,12 @@ export const toggleCallVote = mutation({
     const table = await loadTable(ctx, caller.room);
     const target = table && ballotToCall(table);
     if (!table || !target || isStale(table, args.seenAt)) return null;
-    if (caller.isHost) {
+    if (caller.isHost && !mustNotHurry(table, caller.player._id)) {
       await openBallot(ctx, table, target);
     } else {
       const seat = seatOf(table, caller.player._id);
-      if (!seat || seat.isOut || !isVoter(seat)) fail("Só quem vota pode chamar a votação.");
+      const isOff = !seat || seat.isOut || !isVoter(seat) || hasFallen(table, seat.playerId);
+      if (isOff) fail("Só quem vota pode chamar a votação.");
       const { callVoteIds } = table.round;
       await ctx.db.patch("gameRounds", table.round._id, {
         callVoteIds: callVoteIds.includes(caller.player._id)
@@ -280,12 +283,26 @@ export const toggleCallVote = mutation({
 });
 
 export const vote = mutation({
-  args: { ...callerArgs, targetId: v.id("gamePlayers"), seenAt: phaseSeenAt },
+  /** A null target is "nobody", in the ballots that take it. */
+  args: { ...callerArgs, targetId: v.union(v.id("gamePlayers"), v.null()), seenAt: phaseSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await requireTable(ctx, caller);
     if (isStale(table, args.seenAt)) return null;
     await castVote(ctx, table, caller.player._id, args.targetId);
+    await maybeAdvance(ctx, caller.room._id);
+    return null;
+  },
+});
+
+/** The one thing everybody does at night, whatever they are. */
+export const pick = mutation({
+  args: { ...callerArgs, targetId: v.id("gamePlayers"), seenAt: phaseSeenAt },
+  handler: async (ctx, args): Promise<null> => {
+    const caller = await requirePlayer(ctx, args);
+    const table = await requireTable(ctx, caller);
+    if (isStale(table, args.seenAt)) return null;
+    await pickSomebody(ctx, table, caller.player._id, args.targetId);
     await maybeAdvance(ctx, caller.room._id);
     return null;
   },
@@ -356,15 +373,20 @@ export const hostSkip = mutation({
     seenAt: v.optional(v.number()),
   },
   handler: async (ctx, { seenAt, ...args }): Promise<null> => {
-    const { room } = await requireHost(ctx, args);
+    const { room, player } = await requireHost(ctx, args);
     const table = await loadTable(ctx, room);
     if (!table) return null;
     const { round } = table;
-    const openedAt = round.speaking && specOf(table).turns
+    const spec = specOf(table);
+    const openedAt = round.speaking && spec.turns
       ? round.speaking.turnStartedAt
       : round.phaseStartedAt;
     if (seenAt !== undefined && seenAt !== openedAt) return null;
     if (Date.now() - openedAt < SKIP_DEBOUNCE_MS) return null;
+    // Ending the talk opens the ballot, so it belongs with the choices.
+    const isForTheLiving = spec.gate === "pick" || spec.gate === "vote" || spec.callVoteTo !== undefined;
+    if (isForTheLiving && mustNotHurry(table, player._id)) fail("Agora é com os vivos. Quem está fora da cidade não apressa ninguém.");
+    if (spec.leastMs !== undefined && Date.now() - openedAt < spec.leastMs) fail("A noite mal começou. Espere mais um pouco.");
     await forceAdvance(ctx, table);
     await maybeAdvance(ctx, room._id);
     return null;

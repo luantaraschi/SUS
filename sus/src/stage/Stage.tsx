@@ -24,6 +24,8 @@ export function Stage({ children }: { children: React.ReactNode }) {
         <div className="stage-light stage-light-suspense" />
         <div className="stage-light stage-light-sus" />
         <div className="stage-light stage-light-party" />
+        <div className="stage-light stage-light-night" />
+        <div className="stage-light stage-light-dawn" />
       </div>
 
       <ShakeRoot>{children}</ShakeRoot>

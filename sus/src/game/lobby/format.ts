@@ -43,6 +43,7 @@ export function sayKnockout(people: number, settings: Pick<RoomSettings, "lives"
 /** The match in two short lines, for the ticket on phones. */
 export function summarize(mode: ModeInfo, settings: RoomSettings, masterName: string | null, people: number): [string, string] {
   if (mode.isKnockout) return [plural(settings.lives, "vida cada", "vidas cada"), sayKnockout(people, settings)];
+  if (mode.roundName) return [plural(settings.rounds, mode.roundName.one, mode.roundName.many), `${formatTime(settings.discussionTime)} de debate`];
   const first = `${plural(settings.rounds, "rodada", "rodadas")}, ${settings.impostors} SUS`;
   if (mode.settings.includes("masterId")) {
     return [first, masterName ? `Mestre: ${masterName}` : "Mestre em rodízio"];

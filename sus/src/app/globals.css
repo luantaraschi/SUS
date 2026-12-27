@@ -67,6 +67,8 @@
 @custom-variant sidebyside (@media ((min-width: 64rem) or ((max-height: 30rem) and (min-width: 36rem))));
 /* Phones in landscape, or with the keyboard up. */
 @custom-variant short (@media (max-height: 30rem));
+/* A phone lying down or a small laptop: wide, but with no height to spare. */
+@custom-variant lowdesk (@media ((max-height: 30rem) or ((max-height: 46rem) and (min-width: 64rem))));
 /* Phones in landscape, where there is hardly any height left once the bars of the browser are in. */
 @custom-variant flat (@media (max-height: 27rem) and (min-width: 36rem));
 
@@ -263,11 +265,88 @@
     radial-gradient(48% 80% at 82% 0%, rgb(255 143 122 / 0.42), transparent 70%),
     radial-gradient(90% 50% at 50% 106%, rgb(240 68 46 / 0.4), transparent 72%);
 }
+/* The city that sleeps: moonlight, and the sun behind the houses. */
+.stage-light-night {
+  background:
+    radial-gradient(46% 36% at 74% 12%, rgb(190 214 224 / 0.3), transparent 72%),
+    linear-gradient(rgb(9 17 30 / 0.93), rgb(14 24 38 / 0.8) 55%, rgb(8 11 18 / 0.94));
+}
+.stage-light-dawn {
+  background:
+    radial-gradient(90% 62% at 50% 32%, rgb(255 196 100 / 0.62), rgb(255 143 122 / 0.38) 55%, transparent 88%),
+    linear-gradient(rgb(224 120 82 / 0.4), rgb(214 92 70 / 0.46));
+}
+[data-light="night"] .stage-light-night,
+[data-light="dawn"] .stage-light-dawn,
 [data-light="warm"] .stage-light-warm,
 [data-light="suspense"] .stage-light-suspense,
 [data-light="sus"] .stage-light-sus,
 [data-light="party"] .stage-light-party {
   opacity: 1;
+}
+
+/* Somebody from the other side. Slow enough to be a scare and not a strobe. */
+[data-haunt="flicker"] .stage-blackout {
+  animation: haunt-flicker 1.5s linear;
+}
+@keyframes haunt-flicker {
+  0%,
+  22%,
+  52%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  14% {
+    opacity: 0.82;
+  }
+  36%,
+  44% {
+    opacity: 0.6;
+  }
+}
+[data-haunt="gust"] .curtain-left {
+  animation: haunt-gust-left 2.6s ease-in-out;
+}
+[data-haunt="gust"] .curtain-right {
+  animation: haunt-gust-right 2.6s ease-in-out;
+}
+@keyframes haunt-gust-left {
+  30% {
+    transform: translate3d(-78%, 0, 0) skewX(-5deg);
+  }
+  55% {
+    transform: translate3d(-90%, 0, 0) skewX(4deg);
+  }
+  75% {
+    transform: translate3d(-83%, 0, 0) skewX(-2deg);
+  }
+}
+@keyframes haunt-gust-right {
+  34% {
+    transform: translate3d(78%, 0, 0) skewX(5deg);
+  }
+  58% {
+    transform: translate3d(90%, 0, 0) skewX(-4deg);
+  }
+  78% {
+    transform: translate3d(83%, 0, 0) skewX(2deg);
+  }
+}
+[data-haunt="shiver"] .puppet,
+[data-haunt="laugh"] .puppet {
+  animation: haunt-shiver 0.13s linear infinite alternate;
+}
+[data-haunt="laugh"] .puppet {
+  animation-duration: 0.3s;
+}
+@keyframes haunt-shiver {
+  from {
+    transform: translate3d(-2.5%, 0, 0) rotate(-1.4deg);
+  }
+  to {
+    transform: translate3d(2.5%, 0, 0) rotate(1.4deg);
+  }
 }
 
 /* Blackout sits above the actors, below the curtain. Cuts, not fades. */

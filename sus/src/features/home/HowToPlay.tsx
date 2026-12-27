@@ -7,6 +7,9 @@ import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "re
 import { encodeInk, INK, type Point } from "../../../convex/game/ink";
 import type { PlayerId, Stroke } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
+import cityCss from "@/game/city/city.module.css";
+import { HouseArt } from "@/game/city/Sky";
+import castCss from "@/game/cast.module.css";
 import { Paper, PEN_WIDTH } from "@/game/drawing/Paper";
 import { inkPath, tidyInk } from "@/game/drawing/path";
 import { penOf } from "@/game/drawing/pens";
@@ -23,10 +26,11 @@ import { ThreeTwoOne } from "./ThreeTwoOne";
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
 /** Little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, LastBulb, Doubles, ThreeTwoOne];
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, LastBulb, SleepingTown, Doubles, ThreeTwoOne];
 const TITLES = [
   "Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs", "No modo De 0 a 10",
   "No modo Lanterna",
+  "No modo Cidade dorme",
   "No modo Sósia",
   "No modo Três, dois, um!",
 ];
@@ -809,6 +813,115 @@ function LastBulb() {
           );
         })}
       </ul>
+    </Frame>
+  );
+}
+
+/* 9. At night somebody vanishes, and by day the table votes. -------------- */
+
+const NEIGHBOURS: { id: CastId; name: string; house: number }[] = [
+  { id: "caramelo", name: "Caramelo", house: 0 },
+  { id: "boto", name: "Boto", house: 1 },
+  { id: "abacaxi", name: "Abacaxi", house: 4 },
+];
+
+function SleepingTown() {
+  const [lost, setLost] = useState<(typeof NEIGHBOURS)[number] | null>(null);
+  const [out, setOut] = useState<(typeof NEIGHBOURS)[number] | null>(null);
+  const [scares, setScares] = useState(0);
+  const still = useReducedMotion();
+
+  const touch = (one: (typeof NEIGHBOURS)[number]) => {
+    if (out) {
+      playSfx("nightFall");
+      setLost(null);
+      setOut(null);
+      return;
+    }
+    buzz(20);
+    if (!lost) {
+      playSfx("sunUp");
+      return setLost(one);
+    }
+    if (one === lost) {
+      playSfx("haunt");
+      return setScares(scares + 1);
+    }
+    playSfx("ballotDrop");
+    setOut(one);
+  };
+
+  return (
+    <Frame
+      title="Modo Cidade dorme"
+      line={
+        out
+          ? `${out.name} saiu no voto. Era assassino? Só no final se descobre.`
+          : lost
+            ? scares > 0
+              ? "Fantasma vê tudo, assombra e não conta nada. Agora vote em quem sai."
+              : `${lost.name} sumiu e virou fantasma. Toque nele ou vote em quem sai.`
+            : "De noite, todo mundo marca uma casa. O assassino é você: quem some?"
+      }
+    >
+      <span className="absolute inset-0 bg-[linear-gradient(#0b1022,#1c2a4a)]" />
+      <m.span aria-hidden className="absolute inset-0 bg-[linear-gradient(#b8503c,#e8a765)]" initial={false} animate={{ opacity: lost ? 1 : 0 }} transition={{ duration: 0.6 }} />
+      {(["lua", "sol"] as const).map((light) => (
+        <m.span
+          key={light}
+          aria-hidden
+          className="absolute left-1/2 top-3 w-20 lg:w-28"
+          initial={false}
+          animate={{ y: (light === "sol") === (lost !== null) ? 0 : "-140%", x: "-50%" }}
+          transition={{ type: "spring", stiffness: 120, damping: 17 }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
+          <img src={`/art/city/${light}.webp`} alt="" width={360} height={360} className="block w-full" />
+        </m.span>
+      ))}
+      <m.ul
+        key={scares}
+        className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-2 px-3"
+        initial={false}
+        animate={scares > 0 && !still ? { rotate: [0, -1.6, 1.4, -0.8, 0], y: [0, -7, 0, -3, 0] } : undefined}
+        transition={{ duration: 0.6 }}
+      >
+        {NEIGHBOURS.map((one) => {
+          const isGone = one === lost || one === out;
+          return (
+            <li key={one.id} className="w-1/3 max-w-32 lg:max-w-[min(11rem,20dvh)]">
+              <button
+                type="button"
+                aria-label={out ? "Começar outra noite" : !lost ? `${one.name} some` : one === lost ? `Assombrar com ${one.name}` : `Votar em ${one.name}`}
+                onClick={() => touch(one)}
+                className="relative block w-full transition-transform duration-200 ease-pop active:scale-95"
+              >
+                <span className={cn("block transition-[filter] duration-500", isGone && "brightness-40 grayscale-60")}>
+                  <HouseArt index={one.house} />
+                </span>
+                <span
+                  aria-hidden
+                  className={cn("absolute left-[28.6%] top-[49.2%] h-[31%] w-[42.8%] transition-opacity duration-500", cityCss.lamp, isGone && "opacity-0")}
+                />
+                <m.span
+                  className="absolute bottom-[16%] left-[21%] block w-[58%]"
+                  initial={false}
+                  animate={one === out ? { y: "-20%", x: "130%", opacity: 0 } : one === lost ? { y: "-62%", x: 0, opacity: 1 } : { y: 0, x: 0, opacity: 1 }}
+                  transition={POP}
+                >
+                  <span className={cn("block", one === lost && castCss.ghost)}>
+                    <Puppet seed={one.id} pose={one === lost && scares > 0 ? "flagra" : "base"} eager sizes="110px" />
+                  </span>
+                </m.span>
+                <span className="absolute inset-x-0 bottom-[3%] flex justify-center">
+                  <span className={cn("rounded-paper bg-paper px-2 py-0.5 text-base font-bold leading-tight text-ink", isGone && "bg-paper-deep")}>{one.name}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </m.ul>
+      <Counter />
     </Frame>
   );
 }

@@ -6,6 +6,9 @@ import { useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { MyRoundView, PlayerId, PublicPlayer, RoundView } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
+import { ArchiveButton, recordOf } from "@/game/city/Chronicle";
+import { HauntButton } from "@/game/city/HauntButton";
+import { RoleChip } from "@/game/city/RoleChip";
 import { CastMember } from "@/game/CastMember";
 import { Ledge } from "@/game/CastRow";
 import { useGameMutation, useRound } from "@/game/GameProvider";
@@ -29,6 +32,10 @@ import { chunkRows, useSeats } from "./table/seats";
 import { listNames } from "./table/text";
 import { Urn, type UrnHandle } from "./table/Urn";
 
+/** The city may also send nobody away. That is a seat like the others, with a house on it. */
+const NOBODY = "nobody";
+type Target = PlayerId | typeof NOBODY;
+
 /** Keep in step with convex/game/modes/letter.ts. */
 const MAX_DUELS = 2;
 
@@ -43,7 +50,7 @@ export function Voting() {
   const isTight = round.scale !== null || round.prompt !== null;
 
   const [vote] = useGameMutation(api.game.match.vote);
-  const [picked, setPicked] = useState<PlayerId | null>(null);
+  const [picked, setPicked] = useState<Target | null>(null);
   const [casting, setCasting] = useState<"first" | "change" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [reading, setReading] = useState(false);
@@ -51,17 +58,21 @@ export function Voting() {
   const urn = useRef<UrnHandle>(null);
 
   // The viewer closes the line: seen, never a choice.
-  const candidates = round.candidateIds
+  const people = round.candidateIds
     .flatMap((id) => player(id) ?? [])
     .sort((a, b) => Number(a.id === me.id) - Number(b.id === me.id));
+  const candidates: (PublicPlayer | typeof NOBODY)[] = round.city ? [...people.filter(({ id }) => id !== me.id), NOBODY, ...people.filter(({ id }) => id === me.id)] : people;
   const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined, drawing !== null || orders !== null, round.scale !== null);
-  const saved = my.voteTargetId;
+  const saved: Target | null = my.city?.votedNobody ? NOBODY : my.voteTargetId;
   const isSaved = picked !== null && picked === saved && !casting;
   // My own vote only counts once the paper is in the box.
   const inBox = casting === "first" ? doneIds.filter((id) => id !== me.id).length : doneIds.length;
-  const target = picked && round.candidateIds.includes(picked) ? picked : null;
+  const target = picked && (picked === NOBODY || round.candidateIds.includes(picked)) ? picked : null;
+  // Not in the runoff: the stage rests there.
+  const canHaunt = my.city?.isGhost === true && !isRunoff;
+  const targetName = target === NOBODY ? "ninguém" : nameOf(target);
 
-  function pick(id: PlayerId) {
+  function pick(id: Target) {
     if (casting) return;
     playSfx("spotlight", { gain: 0.6 });
     buzz(8);
@@ -73,7 +84,7 @@ export function Voting() {
     setCasting(saved ? "change" : "first");
     // The paper goes in while the server answers. Refused, it comes back.
     const [ok] = await Promise.all([
-      vote({ targetId: target, seenAt: round.phaseStartedAt }),
+      vote({ targetId: target === NOBODY ? null : target, seenAt: round.phaseStartedAt }),
       urn.current ? ballot.current?.cast(urn.current) : undefined,
     ]);
     setCasting(null);
@@ -93,7 +104,7 @@ export function Voting() {
       {round.prompt ? <PromptSign prompt={round.prompt} slim className="mx-auto max-w-2xl shrink-0 px-3 pt-1 short:hidden" /> : null}
       <div className="flex min-h-0 flex-1 flex-col justify-center short:basis-[58%]">
         {round.prompt ? (
-          <Entries people={candidates} target={target} onPick={pick} canVote={canVote} />
+          <Entries people={people} target={target === NOBODY ? null : target} onPick={pick} canVote={canVote} />
         ) : (
           chunkRows(candidates, rows).map((row, index) => (
             <Row
@@ -125,20 +136,20 @@ export function Voting() {
                 // Refused or changed: a fresh paper, not the one that was folded.
                 key={`${target}-${attempt}`}
                 ref={ballot}
-                snug={round.prompt !== null}
+                snug={round.prompt !== null || round.city !== null}
                 className="h-full transition-transform duration-300 ease-stage starting:translate-y-10 starting:rotate-3 motion-reduce:transition-none"
               >
-                <Choice id={target} />
+                {round.city || target === NOBODY ? <CityChoice id={target} /> : <Choice id={target} />}
               </Ballot>
             ) : (
-              <Idle isRunoff={isRunoff} canVote={canVote} savedName={saved ? nameOf(saved) : null} everyone={missing.length === 0} />
+              <Idle isRunoff={isRunoff} canVote={canVote} savedName={saved === NOBODY ? "ninguém sai" : saved ? nameOf(saved) : null} everyone={missing.length === 0} />
             )}
           </div>
           <Urn
             ref={urn}
             votes={doneIds.filter((id) => id !== me.id).length}
             total={{ done: inBox, all: eligibleIds.length }}
-            className={cn("w-28 sm:w-44 short:w-28", isTight && "short:w-20", round.prompt && "h-[min(100%,7.5rem)] w-auto sm:h-full sm:w-auto short:h-full short:w-auto")}
+            className={cn("w-28 sm:w-44 short:w-28", isTight && "short:w-20", round.city && "short:w-22 short:text-[0.8rem]", round.prompt && "h-[min(100%,7.5rem)] w-auto sm:h-full sm:w-auto short:h-full short:w-auto")}
           />
         </div>
 
@@ -149,20 +160,22 @@ export function Voting() {
               pending={casting !== null}
               disabled={!target || isSaved}
               onClick={() => void confirm()}
-              className="min-h-14 min-w-0 flex-1 text-2xl"
+              className={cn("min-h-14 min-w-0 flex-1 text-2xl", round.city && "short:px-3 short:text-xl")}
             >
               <span className="truncate">
-                {!target ? "Escolha alguém" : isSaved ? "Já é seu voto" : saved && casting !== "first" ? `Trocar para ${nameOf(target)}` : `Votar em ${nameOf(target)}`}
+                {!target ? "Escolha alguém" : isSaved ? "Já é seu voto" : saved && casting !== "first" ? `Trocar para ${targetName}` : `Votar em ${targetName}`}
               </span>
             </Button>
-          ) : (
+          ) : canHaunt ? null : (
             <p aria-live="polite" className="flex min-w-0 flex-1 items-center text-lg font-medium leading-tight">
               {missing.length === 0
                 ? "Todo mundo votou. Fechando a urna."
                 : `${missing.length === 1 ? "Falta" : "Faltam"} ${listNames(missing.map(nameOf))}.`}
             </p>
           )}
-          <ReadAll target={target} open={reading} onOpenChange={setReading} />
+          {canHaunt ? <HauntButton className="min-h-14 min-w-0 flex-1 short:px-3 short:text-xl" /> : null}
+          {round.city ? <ArchiveButton /> : null}
+          <ReadAll target={target === NOBODY ? null : target} open={reading} onOpenChange={setReading} />
         </div>
       </div>
     </div>
@@ -181,7 +194,7 @@ export function Voting() {
   return (
     <div className="mx-auto h-full max-w-[110rem] lg:grid lg:grid-cols-[1.4fr_1fr] lg:gap-6 lg:pr-18 short:block!">
       {booth}
-      <DrawingEasel drawing={drawing} only={target} className="hidden pb-6 lg:grid short:hidden" />
+      <DrawingEasel drawing={drawing} only={target === NOBODY ? null : target} className="hidden pb-6 lg:grid short:hidden" />
     </div>
   );
 }
@@ -194,10 +207,10 @@ function Row({
   onPick,
   canVote,
 }: {
-  people: PublicPlayer[];
+  people: (PublicPlayer | typeof NOBODY)[];
   seat: number;
-  target: PlayerId | null;
-  onPick: (id: PlayerId) => void;
+  target: Target | null;
+  onPick: (id: Target) => void;
   canVote: boolean;
 }) {
   const { round, me } = useRound();
@@ -206,6 +219,8 @@ function Row({
     <div className="relative">
       <ul className="flex justify-center">
         {people.map((person) => {
+          if (person === NOBODY) return <NobodySeat key={NOBODY} seat={seat} target={target} onPick={onPick} canVote={canVote} />;
+          const role = round.city?.beyond?.roles.find((entry) => entry.playerId === person.id)?.role;
           const isMe = person.id === me.id;
           const isLit = person.id === target;
           const hasVoted = round.gate.doneIds.includes(person.id);
@@ -233,6 +248,7 @@ function Row({
                   pose={isLit ? "flagra" : "base"}
                   dim={target ? !isLit : isMe}
                   done={hasVoted}
+                  badge={role ? <RoleChip role={role} isTight={seat < 96} className="mb-3" /> : null}
                   sizes={`${Math.min(seat, 84)}px`}
                 />
               </div>
@@ -250,6 +266,44 @@ function Row({
         })}
       </ul>
       <Ledge className="-mt-0.5 h-4 sm:h-6" />
+    </div>
+  );
+}
+
+/** An empty house among the puppets: "nobody leaves today". */
+function NobodySeat({ seat, target, onPick, canVote }: { seat: number; target: Target | null; onPick: (id: Target) => void; canVote: boolean }) {
+  const isLit = target === NOBODY;
+  return (
+    <li style={{ width: seat }} className={cn("group relative", isLit && "z-2")}>
+      <div className={cn("relative flex flex-col items-center origin-bottom transition-transform duration-350 ease-pop group-has-[button:active]:scale-94 motion-reduce:transition-none", isLit && "scale-112")}>
+        <span className="relative block aspect-square w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
+          <img src="/art/city/casa-2.webp" alt="" width={340} height={409} className={cn("absolute bottom-0 left-1/2 h-[92%] w-auto -translate-x-1/2 transition-[filter] duration-500", target && !isLit && "brightness-40 saturate-75")} />
+        </span>
+        <span
+          data-name-tag
+          className={cn(
+            "relative z-1 -mt-3 max-w-full rotate-1 truncate rounded-[0.25rem] bg-paper px-1.5 py-0.5 text-sm font-bold leading-tight text-ink shadow-[0_0.12rem_0_var(--color-paper-deep)]",
+            isLit && "bg-tungsten shadow-[0_0.12rem_0_var(--color-tungsten-deep)]",
+          )}
+        >
+          Ninguém
+        </span>
+      </div>
+      <button type="button" aria-pressed={isLit} aria-label={canVote ? "Votar para ninguém sair hoje" : "Ninguém sai hoje"} onClick={() => onPick(NOBODY)} className="absolute inset-0 rounded-felt" />
+    </li>
+  );
+}
+
+/** The same ballot in the city, where the evidence is what the papers said. */
+function CityChoice({ id }: { id: Target }) {
+  const { nameOf, round } = useRound();
+  return (
+    <div className="flex h-full flex-col text-left">
+      <p className="display shrink-0 truncate pb-0.5 text-3xl text-velvet sm:text-5xl short:text-2xl">{id === NOBODY ? "Ninguém sai" : nameOf(id)}</p>
+      <p className="mt-1 min-h-0 overflow-hidden text-base font-medium leading-tight wrap-anywhere line-clamp-5 sm:mt-2 sm:text-xl short:line-clamp-6 short:mt-0 short:text-sm short:leading-tight">
+        {id === NOBODY ? "Todo mundo fica, inclusive quem não devia." : recordOf(round.city!, id, nameOf)}
+      </p>
     </div>
   );
 }
@@ -316,11 +370,14 @@ function Idle({
   const { round, my, me } = useRound();
   const isTight = round.scale !== null || round.prompt !== null;
   const worst = round.prompt ? sayWorst(round, my.role, me.id) : null;
-  const title = savedName ? `Seu voto: ${savedName}` : worst && canVote ? worst.title : isRunoff ? "Deu empate" : canVote ? "Quem é o SUS?" : "A mesa decide";
+  const day = round.city ? sayDay(canVote, isRunoff, my.city?.isGhost ?? false) : null;
+  const title = savedName ? `Seu voto: ${savedName}` : day ? day.title : worst && canVote ? worst.title : isRunoff ? "Deu empate" : canVote ? "Quem é o SUS?" : "A mesa decide";
   const detail = savedName
     ? everyone
       ? "Tá na urna. Agora é torcer."
       : "Tá na urna. Para trocar, toque em outra pessoa."
+    : day
+      ? day.detail
     : !canVote
       ? "Você só assiste. Toque num boneco para reler."
       : worst
@@ -329,11 +386,18 @@ function Idle({
         ? "Última chance de decidir. Se empatar de novo, o SUS escapa."
         : "Toque em quem você quer pôr na luz.";
   return (
-    <div className={cn("flex h-full flex-col justify-center gap-2", worst && "max-sm:gap-1", isTight && "short:gap-0.5")}>
-      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl", worst && "text-[clamp(1.4rem,7.2vw,2.25rem)] short:line-clamp-2 short:whitespace-normal short:text-xl short:leading-none")}>{title}</p>
-      <p className={cn("text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight", isTight && "short:text-sm short:leading-tight")}>{detail}</p>
+    <div className={cn("flex h-full flex-col justify-center gap-2", day && "short:gap-1", worst && "max-sm:gap-1", isTight && "short:gap-0.5")}>
+      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl", day && "short:line-clamp-3 short:text-xl", worst && "text-[clamp(1.4rem,7.2vw,2.25rem)] short:line-clamp-2 short:whitespace-normal short:text-xl short:leading-none")}>{title}</p>
+      <p className={cn("text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight", (isTight || day) && "short:text-sm short:leading-tight")}>{detail}</p>
     </div>
   );
+}
+
+/** The city asks who leaves. What they were is not said, now or right after. */
+function sayDay(canVote: boolean, isRunoff: boolean, isGhost: boolean) {
+  const title = isRunoff ? "Deu empate" : "Quem vai embora?";
+  if (!canVote) return { title, detail: isGhost ? "Fantasma não vota. Só torce, e em silêncio." : "Você só assiste. A cidade decide." };
+  return { title, detail: isRunoff ? "Última chance. Se empatar de novo, ninguém sai." : "Toque em alguém. Na dúvida, toque na casa." };
 }
 
 /** The same question, asked of an answer: nobody here is the SUS. */

@@ -43,7 +43,16 @@ export async function podiumOf(
   return {
     ranking: rankPlayers(table, scoresOf(results)),
     awards: computeAwards(table, results),
+    ...(MODES[room.modeId].winsBySide ? { winnerIds: sideWinners(table, results) } : {}),
   };
+}
+
+/** The whole side that won, the fallen included. Over several rounds, whoever was on it most often. */
+function sideWinners(table: PlayerDoc["_id"][], results: RoundResult[]): PlayerDoc["_id"][] {
+  const won = (playerId: PlayerDoc["_id"]) =>
+    results.filter(({ points }) => points.some((entry) => entry.playerId === playerId && entry.reason === "winSide")).length;
+  const most = Math.max(0, ...table.map(won));
+  return most === 0 ? [] : table.filter((playerId) => won(playerId) === most);
 }
 
 async function knockoutPodium(
@@ -67,7 +76,8 @@ async function knockoutPodium(
 }
 
 /** Sharing first place is a win on points. With lives to spare all around, nobody has won yet. */
-function winnersOf(room: RoomDoc, { ranking }: Podium) {
+function winnersOf(room: RoomDoc, { ranking, winnerIds }: Podium) {
+  if (winnerIds) return winnerIds;
   const first = ranking.filter((entry) => entry.place === 1 && entry.score > 0);
   return MODES[room.modeId].isKnockout && first.length > 1 ? [] : first.map((entry) => entry.playerId);
 }

@@ -6,7 +6,10 @@ import { useState, type ReactNode } from "react";
 import { PHASE_CUES } from "@/director/cues";
 import { useDirector } from "@/director/useDirector";
 import { cn } from "@/lib/cn";
+import type { PlayerId } from "../../convex/game/types";
 import { CastRow } from "./CastRow";
+import { Haunting } from "./city/Haunting";
+import { RoleChip } from "./city/RoleChip";
 import { GameContext, useGameState, useRound, type GameState } from "./GameProvider";
 import { modeInfo, talkOf } from "./modes";
 import { PHASES } from "./registry";
@@ -33,6 +36,12 @@ export function Match() {
   const troupe = players.filter((player) => round.participantIds.includes(player.id) && !borrowed.includes(player.id));
 
   const livesOf = useLives();
+  const { city } = round;
+  const isGhost = (id: PlayerId) => city !== null && round.phase !== "results" && city.fallen.some((entry) => entry.playerId === id);
+  const badgeOf = (id: PlayerId) => {
+    const role = city?.beyond?.roles.find((entry) => entry.playerId === id)?.role;
+    return role ? <RoleChip role={role} className="mb-3" /> : null;
+  };
 
   return (
     <LayoutGroup>
@@ -66,7 +75,7 @@ export function Match() {
             isLit={round.lives !== null}
             meId={me.id}
             doneIds={round.gate.kind === "none" ? [] : round.gate.doneIds}
-            propsFor={(player) => ({ isMaster: player.id === round.masterId, lives: livesOf(player.id) })}
+            propsFor={(player) => ({ isMaster: player.id === round.masterId, lives: livesOf(player.id), isGhost: isGhost(player.id), badge: badgeOf(player.id) })}
           />
         ) : (
           <span />
@@ -76,6 +85,7 @@ export function Match() {
         Rodada {round.number}. {title}.
       </p>
       <SocialLayer />
+      {city ? <Haunting haunt={city.haunt} /> : null}
     </LayoutGroup>
   );
 }

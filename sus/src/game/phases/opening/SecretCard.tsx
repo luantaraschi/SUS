@@ -16,6 +16,7 @@ function wordScale(text: string) {
  * screen readers: whoever shows it also fills a live region.
  */
 export function SecretCard({ copy, className }: { copy: SecretCopy; className?: string }) {
+  if (copy.news !== undefined) return <CityCard copy={copy} news={copy.news} className={className} />;
   if (copy.ruler) return <RulerCard copy={copy} ruler={copy.ruler} className={className} />;
   const isLong = copy.text.length > 90;
   // Two lines of big letters already fill the card of a phone lying down.
@@ -41,6 +42,18 @@ export function SecretCard({ copy, className }: { copy: SecretCopy; className?: 
       <span className={cn("shrink-0 text-balance font-medium leading-tight", styles.foot, isFull && styles.footLong)}>
         {copy.foot}
       </span>
+    </div>
+  );
+}
+
+/** Who you are in the city, what that does at night, and what you know. Same four lines for every role. */
+function CityCard({ copy, news, className }: { copy: SecretCopy; news: string; className?: string }) {
+  return (
+    <div aria-hidden className={cn("paper", styles.card, styles.cityCard, className)}>
+      <span className={cn("max-w-full shrink-0 truncate rounded-[0.2rem] bg-paper-deep/60 px-2.5 py-0.5 font-bold leading-tight", styles.lead)}>{copy.lead}</span>
+      <p className={cn("display shrink-0", styles.cityRole)}>{copy.text}</p>
+      <span className={cn("shrink-0 text-balance font-semibold leading-tight", styles.cityJob)}>{copy.foot}</span>
+      <span className={cn("mt-auto w-full border-t-2 border-dashed border-paper-deep text-balance font-medium leading-tight", styles.cityNews, news.length > 110 && styles.cityNewsLong)}>{news}</span>
     </div>
   );
 }

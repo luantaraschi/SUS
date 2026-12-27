@@ -5,15 +5,17 @@ import type { RoomSettings } from "../../../convex/game/types";
 import { modeInfo, MODES } from "../modes";
 import { AWARDS } from "../phases/finale/standings";
 
-test.each(MODES)("$id tells the screens the same as its rules", ({ id, content, susIsUnaware = false, isKnockout = false, settings }) => {
+test.each(MODES)("$id tells the screens the same as its rules", ({ id, content, susIsUnaware = false, isKnockout = false, hasCity = false, settings }) => {
   const rules = RULES[id];
   expect(content).toBe(rules.content);
   expect(susIsUnaware).toBe(rules.impostorIsUnaware);
   expect(isKnockout).toBe(rules.isKnockout ?? false);
+  expect(hasCity).toBe("night" in rules.phases);
   // Lives in place of rounds, and nobody to call an impostor.
   expect(settings.includes("lives")).toBe(isKnockout);
   expect(settings.includes("rounds")).toBe(!isKnockout);
-  expect(settings.includes("impostors")).toBe(!isKnockout);
+  // How many killers a city has comes from its size.
+  expect(settings.includes("impostors")).toBe(!isKnockout && !hasCity);
   expect(settings.includes("lastChance")).toBe("guess" in rules.phases);
   expect(settings.includes("masterId")).toBe(rules.hasMaster);
   expect(settings.includes("gestures")).toBe(rules.itemsPerRound !== undefined);

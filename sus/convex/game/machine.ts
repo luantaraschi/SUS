@@ -14,6 +14,7 @@ import { internal } from "../_generated/api.js";
 import type { Doc, Id } from "../_generated/dataModel.js";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server.js";
 import type { PlayerDoc, RoomDoc } from "./access.js";
+import { hasFallen, wasTaken } from "./city.js";
 import { openQuestion } from "./asking.js";
 import { drawContent, snapshotPack } from "./content.js";
 import { majorityOf } from "./core.js";
@@ -82,10 +83,12 @@ export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable
         playerId: seat.playerId,
         role: seat.role,
         secret: seat.secret,
-        isOut: seat.isOut || !person,
+        // A ghost who left and came back is still that ghost. The living who left stay out.
+        isOut: !person || (seat.isOut && (person.leftAt !== undefined || !wasTaken(round, seat.playerId))),
         isBot: person?.isBot ?? false,
         isOnline: person?.isOnline ?? false,
         lives: seat.lives ?? 0,
+        hauntReadyAt: seat.hauntReadyAt ?? 0,
       };
     }),
   };
@@ -132,6 +135,17 @@ async function scheduleBots(ctx: MutationCtx, table: LiveTable, spec: PhaseSpec)
   }
 }
 
+/**
+ * Now and then the stage shakes by itself, once there are ghosts around. Without
+ * it, any scare at all would be somebody dead saying something.
+ */
+async function maybeHaunt(ctx: MutationCtx, round: Doc<"gameRounds">): Promise<void> {
+  if (!round.city?.fallen.length || Math.random() < 0.5) return;
+  await ctx.scheduler.runAfter(Math.round(4000 + Math.random() * 18_000), internal.game.haunts.strike, {
+    roundId: round._id,
+  });
+}
+
 // --------------------------------------------------------------------- phases
 
 async function dealSecrets(
@@ -140,6 +154,7 @@ async function dealSecrets(
   redeals = false
 ): Promise<Doc<"gameRounds">> {
   const mode = MODES[table.round.modeId];
+  if (!mode.content) return table.round;
   let content = redeals ? null : table.round.content;
   if (!content) {
     content = await drawContent(ctx, table.room, mode.content);
@@ -209,13 +224,14 @@ export async function enterPhase(
     });
   }
   await scheduleBots(ctx, after, spec);
+  if (spec.isHaunted) await maybeHaunt(ctx, entered);
 }
 
 async function leavePhase(ctx: MutationCtx, table: LiveTable): Promise<void> {
   const { next, tell } = specOf(table);
-  const phase = next(table);
-  // Skipped before its time: what the table played for is still read out.
+  // Skipped before its time: what the table was waiting for still happened, and is read out.
   const left = tell ? { ...table, round: { ...table.round, ...tell(table.round) } } : table;
+  const phase = next(left);
   if (phase === "end") await endRound(ctx, left);
   else await enterPhase(ctx, left, phase);
 }
@@ -354,7 +370,8 @@ async function endRound(ctx: MutationCtx, table: LiveTable): Promise<void> {
 }
 
 export async function startMatch(ctx: MutationCtx, room: RoomDoc): Promise<void> {
-  if (!(await snapshotPack(ctx, room, MODES[room.modeId].content))) {
+  const kind = MODES[room.modeId].content;
+  if (kind && !(await snapshotPack(ctx, room, kind))) {
     fail("O pacote escolhido não existe mais. Escolha outro.");
   }
   await dropFinishedMatches(ctx, room);
@@ -410,7 +427,7 @@ export function ballotToCall(table: Table): PhaseId | null {
 /** Humans who may ask for the ballot, and how many of them it takes. */
 export function callVoteProgress(table: Table) {
   const voters = table.seats
-    .filter((seat) => isVoter(seat) && !seat.isBot && !isAbsent(seat))
+    .filter((seat) => isVoter(seat) && !seat.isBot && !isAbsent(seat) && !hasFallen(table, seat.playerId))
     .map((seat) => seat.playerId);
   return {
     byIds: table.round.callVoteIds.filter((id) => voters.includes(id)),
@@ -429,9 +446,9 @@ function gateEntries(table: Table) {
   );
 }
 
-/** A vote for somebody who left is no vote: the voter chooses again. */
+/** A vote for somebody who left is no vote: the voter chooses again. What was chosen in the dark stays. */
 const isVoid = (table: Table, entry: Doc<"submissions">) =>
-  entry.targetId !== undefined && !isHere(table, entry.targetId);
+  entry.kind === "vote" && entry.targetId !== undefined && !isHere(table, entry.targetId);
 
 /**
  * Who answered the gate. `sent` is what everybody may see; `counted` leaves out
@@ -473,6 +490,7 @@ function isGateComplete(table: Table): boolean {
  */
 function canStillPlay(table: Table): boolean {
   const mode = MODES[table.round.modeId];
+  if (mode.canGoOn) return mode.canGoOn(table);
   const voters = table.seats.filter((seat) => isVoter(seat) && !seat.isOut);
   const present = voters.filter((seat) => !isAbsent(seat)).length;
   // The final is for two, with or without a jury, and a drop there costs a life.
@@ -512,15 +530,16 @@ async function advanceOnce(ctx: MutationCtx, table: LiveTable): Promise<boolean>
     return false;
   }
   if (spec.graceMs !== undefined) {
-    await shortenClock(ctx, table.round, spec.graceMs);
+    await shortenClock(ctx, table.round, spec);
     return false;
   }
   await leavePhase(ctx, table);
   return true;
 }
 
-async function shortenClock(ctx: MutationCtx, round: Doc<"gameRounds">, graceMs: number) {
-  const endsAt = Date.now() + graceMs;
+async function shortenClock(ctx: MutationCtx, round: Doc<"gameRounds">, spec: PhaseSpec) {
+  const now = Date.now();
+  const endsAt = Math.max(now + (spec.graceMs ?? 0), round.phaseStartedAt + (spec.leastMs ?? 0));
   if (round.phaseEndsAt !== null && round.phaseEndsAt <= endsAt) {
     // Already in its last seconds, but still closing: see `reopenBallot`.
     if (!round.isClosing) await ctx.db.patch("gameRounds", round._id, { isClosing: true });
@@ -528,7 +547,7 @@ async function shortenClock(ctx: MutationCtx, round: Doc<"gameRounds">, graceMs:
   }
   await cancelJob(ctx, round.jobId);
   const step = round.step + 1;
-  const jobId = await scheduleDeadline(ctx, { ...round, step }, graceMs);
+  const jobId = await scheduleDeadline(ctx, { ...round, step }, endsAt - now);
   await ctx.db.patch("gameRounds", round._id, {
     step,
     jobId,
