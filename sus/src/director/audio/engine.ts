@@ -336,6 +336,14 @@ function stopLine(): void {
   applyDuck(0.4);
 }
 
+/** Fetches a line that belongs to one round only, ahead of the moment it is said. */
+export function prepareLine(id: LineId): void {
+  if (typeof window === "undefined") return;
+  quietly(() => {
+    if (liveDesk() && getAudioPrefs().voice > 0) void load(lineUrl(id));
+  });
+}
+
 export function say(id: LineId): void {
   if (typeof window === "undefined") return;
   quietly(() => {

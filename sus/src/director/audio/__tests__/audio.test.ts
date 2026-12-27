@@ -379,7 +379,9 @@ describe("failures", () => {
 
 describe("files", () => {
   const root = path.resolve(__dirname, "../../../../public");
-  const lines = Object.values(GROUPS).flatMap((group) => group.lines) as LineId[];
+  const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => `letter${letter}` as LineId);
+  const grouped = Object.values(GROUPS).flatMap((group) => group.lines);
+  const lines = [...grouped, ...letters];
   const wanted = [
     ...(Object.keys(SFX) as SfxId[]).flatMap(sfxUrls),
     ...(Object.keys(MUSIC) as MusicId[]).map(musicUrl),
@@ -392,6 +394,10 @@ describe("files", () => {
       readdirSync(path.join(root, "audio", dir)).map((file) => `/audio/${dir}/${file}`),
     );
     expect(onDisk.filter((url) => !wanted.includes(url))).toEqual([]);
+  });
+
+  it("leaves the letters out of every group: a round only needs one", () => {
+    expect(grouped.filter((id) => letters.includes(id))).toEqual([]);
   });
 
   it("stays under 6 MB", () => {
