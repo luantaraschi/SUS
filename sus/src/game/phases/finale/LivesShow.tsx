@@ -62,7 +62,7 @@ export function LivesShow({ result, startedAt }: { result: ResultView; startedAt
     {
       at: 200,
       // An empty box was already announced by the verdict.
-      run: () => result.outcome === "spared" && wroteNothing && say("spared"),
+      run: () => result.outcome === "spared" && wroteNothing && !result.hasFled && say("spared"),
     },
     {
       at: settledAt,
@@ -208,6 +208,7 @@ function headlines(input: {
       : result.isLastRound
         ? "Três rodadas sem ninguém perder vida.\nO show acaba aqui."
         : null;
+    if (result.hasFled) return { title: "Fugiu da raia!", note: note ?? "Quem ia perder a vida saiu da mesa.\nNinguém mais paga por isso." };
     if (wroteNothing) return { title: "Deu branco geral!", note: note ?? "Ninguém escreveu, ninguém perde vida." };
     return { title: "Ninguém apagou!", note: note ?? "Sem votos, sem pior.\nTodo mundo segue como estava." };
   }

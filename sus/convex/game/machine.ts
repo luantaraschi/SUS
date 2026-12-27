@@ -457,13 +457,14 @@ function isGateComplete(table: Table): boolean {
 function canStillPlay(table: Table): boolean {
   const mode = MODES[table.round.modeId];
   const voters = table.seats.filter((seat) => isVoter(seat) && !seat.isOut);
-  const hasSides = mode.isKnockout
-    ? contenders(table).length >= 2
-    : voters.some((seat) => seat.role === "impostor") && voters.some((seat) => seat.role === "crew");
+  const present = voters.filter((seat) => !isAbsent(seat)).length;
+  // The final is for two, with or without a jury, and a drop there costs a life.
+  if (mode.isKnockout) return contenders(table).length >= 2 && present >= 1;
   return (
-    hasSides &&
+    voters.some((seat) => seat.role === "impostor") &&
+    voters.some((seat) => seat.role === "crew") &&
     voters.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
-    voters.filter((seat) => !isAbsent(seat)).length >= 2
+    present >= 2
   );
 }
 

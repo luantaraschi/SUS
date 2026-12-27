@@ -20,7 +20,7 @@ const NOTES: Partial<Record<ModeInfo["content"], string>> = {
   drawing: "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar.",
   pair: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
   scale: "Nenhuma régua se repete na sala. Aqui entram os seus pacotes do tipo Escalas.",
-  theme: "Nenhum tema se repete na sala, e a letra sai na hora. Aqui entram os seus pacotes do tipo Temas.",
+  theme: "A letra sai na hora, e um tema só volta, com outra letra, quando o pacote acaba. Aqui entram os seus pacotes do tipo Temas.",
 };
 
 const keyOf = (ref: PackRef) => (ref.source === "official" ? ref.key : ref.id);

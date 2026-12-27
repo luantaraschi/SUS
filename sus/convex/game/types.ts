@@ -169,11 +169,13 @@ export type VerdictView = {
   isRevealed?: boolean;
   /** Shuffled by the server, decisive votes last. Reveal them in this order. */
   ballots: Ballot[];
-  /** null when nobody was accused (tie or silence). */
+  /** null when nobody was accused (tie or silence), and until the reveal of a draw. */
   accusedId: PlayerId | null;
   accusedIsImpostor: boolean;
   /** Knockout modes: what pointed at `accusedId`. */
   how: LossReason | null;
+  /** Who the lot is being drawn between. Empty when there is no draw. */
+  drawIds: PlayerId[];
   /** Client timeline, in ms after phaseStartedAt. */
   timeline: { firstBallotAt: number; ballotEvery: number; suspenseAt: number; revealAt: number };
 };
@@ -197,6 +199,8 @@ export type ResultView = {
   points: PointEntry[];
   /** Knockout modes: who lost a life this round. */
   losses: LifeLoss[];
+  /** Nobody lost a life because whoever was about to left the room. */
+  hasFled: boolean;
   isLastRound: boolean;
 };
 

@@ -64,7 +64,7 @@ export function LetterSheet({ prompt, layoutId }: { prompt: Prompt; layoutId: st
   const [refused, setRefused] = useState<string | null>(null);
   const state = stateOf(text, letter);
   // Doubled, a lone wrong letter is told about the letter and not about being short.
-  const problem = state === "off" ? pickProblem(text + text, letter) : refused === text ? pickProblem(text, letter) : null;
+  const problem = state === "off" ? pickProblem(text.length < 3 ? text + text : text, letter) : refused === text ? pickProblem(text, letter) : null;
   const isLastLife = round.lives?.some((life) => life.playerId === me.id && life.left === 1);
 
   useEffect(() => {

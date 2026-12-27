@@ -285,7 +285,7 @@ export function buildScene(options: SceneOptions): GameView {
         candidateIds: isKnockout ? (phase === "duel" || phase === "runoff" ? duelists : phase === "voting" ? picks.filter((pick) => pick.text).map((pick) => pick.playerId) : []) : phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
-            ? { isRevealed: options.revealed, ballots: isKnockout ? knockoutBallots : ballots, accusedId: isKnockout ? worstId : accusedId, how: isKnockout ? how : null, accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
+            ? { isRevealed: options.revealed, ballots: isKnockout ? knockoutBallots : ballots, accusedId: isKnockout ? (how === "lot" && !options.revealed ? null : worstId) : accusedId, how: isKnockout && (how !== "lot" || options.revealed) ? how : null, drawIds: isKnockout && how === "lot" ? duelists : [], accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
         guess: phase === "guess" ? { guesserId: impostorId, draft: options.done ? "" : secret.draft } : null,
         result:
@@ -296,6 +296,7 @@ export function buildScene(options: SceneOptions): GameView {
                 accusedId: isKnockout ? worstId : accusedId,
                 ballots: isKnockout ? knockoutBallots : ballots,
                 losses,
+                hasFled: isKnockout && options.outcome === "spared" && options.missed,
                 word: isWord ? secret.main : null,
                 hint: isWord && (options.hint || susIsUnaware) ? secret.odd : null,
                 questionMain: isWord || isKnockout ? null : secret.main,

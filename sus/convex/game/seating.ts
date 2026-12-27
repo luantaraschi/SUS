@@ -3,7 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
 import type { PlayerDoc, RoomDoc } from "./access.js";
 import { drawImpostors, impostorCap, impostorPool } from "./core.js";
-import { DEFAULT_LIVES, livesLeft } from "./lives.js";
+import { DEFAULT_LIVES, hasWalkedOut, livesLeft } from "./lives.js";
 import { MODES } from "./modes/index.js";
 import { isAvailable, isTablePlayer, nextToSit, peopleIn, promoteSpectators } from "./roster.js";
 import type { RoleId } from "./types.js";
@@ -78,7 +78,7 @@ async function carriedLives(ctx: MutationCtx, room: RoomDoc, number: number) {
       })),
       losses,
     }),
-    calmRounds: losses.length > 0 ? 0 : (last.calmRounds ?? 0) + 1,
+    calmRounds: losses.length > 0 || hasWalkedOut(seats) ? 0 : (last.calmRounds ?? 0) + 1,
   };
 }
 
@@ -95,10 +95,15 @@ export async function seatRound(
   const livesOf = (person: PlayerDoc) =>
     carried ? (carried.left.get(person._id) ?? 0) : (room.settings.lives ?? DEFAULT_LIVES);
   // Dropping must not save anybody's lives: whoever still has some stays in.
+  // And whoever has no signal at the start would be a juror for the whole match.
   const isIn = (person: PlayerDoc) =>
-    isAvailable(person) || (carried !== null && livesOf(person) > 0);
+    isAvailable(person) || (mode.isKnockout && isTablePlayer(person) && livesOf(person) > 0);
   const table = people.filter(isIn);
-  if (people.filter(isAvailable).length < mode.minPlayers) return null;
+  // Once it is running, a knockout only needs two people with something to lose.
+  const isShort = carried
+    ? table.filter((person) => livesOf(person) > 0).length < 2
+    : people.filter(isAvailable).length < mode.minPlayers;
+  if (isShort) return null;
 
   const master =
     table.find((person) => person._id === options.keepMasterId) ?? pickMaster(room, table);

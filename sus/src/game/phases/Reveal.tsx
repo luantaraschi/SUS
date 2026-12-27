@@ -38,8 +38,10 @@ export function Reveal() {
   const current = lines[index];
   const told = lines.slice(0, Math.max(0, index));
   // The blank already cost a life on the server. On stage the bulb goes when the paper turns.
+  // Unless nobody who wrote is still here: then a blank costs nothing.
   const lives = current && livesOf(current.id);
-  const isBurnt = isOpen && lives !== undefined && current.said.length === 0;
+  const costsLife = (id: string) => round.lives?.some((entry) => entry.playerId === id && entry.lost !== null) ?? false;
+  const isBurnt = isOpen && current.said.length === 0 && costsLife(current.id);
   // Wide screens put the read answers in the two wings, all of them in sight.
   const { width, height } = useScreen();
   const isWide = width >= 1024;
@@ -54,7 +56,7 @@ export function Reveal() {
       at: FIRST_AT + at * EVERY + FLIP_AFTER,
       run: () => {
         if (line.said.length > 0) return playSfx("answerFlip");
-        if (!round.lives) return playSfx("laugh");
+        if (!costsLife(line.id)) return playSfx("laugh");
         playSfx("bulbPop");
         stage.shake();
         buzz([20, 30, 60]);
@@ -110,7 +112,7 @@ export function Reveal() {
                         pose={isOpen && current.said.length === 0 ? "flagra" : "base"}
                         talking={isOpen && current.said.length > 0}
                         dim={isBurnt}
-                        lives={lives && { ...lives, left: isBurnt || current.said.length > 0 ? lives.left : lives.left + 1, popping: isBurnt }}
+                        lives={lives && { ...lives, left: lives.left + (costsLife(current.id) && !isBurnt ? 1 : 0), popping: isBurnt }}
                         sizes="300px"
                         className="-mb-1"
                       />

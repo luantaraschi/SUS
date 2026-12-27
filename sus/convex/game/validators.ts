@@ -82,6 +82,7 @@ export const verdictValidator = v.object({
   accusedId: v.union(v.id("gamePlayers"), v.null()),
   accusedIsImpostor: v.boolean(),
   how: v.optional(lossReasonValidator),
+  drawIds: v.optional(v.array(v.id("gamePlayers"))),
   timeline: v.object({
     firstBallotAt: v.number(),
     ballotEvery: v.number(),
@@ -154,6 +155,7 @@ export const roundResultValidator = v.object({
   ),
   /** Who was in the last duel of the round. */
   duelIds: v.optional(v.array(v.id("gamePlayers"))),
+  hasFled: v.optional(v.boolean()),
 });
 
 export const submissionKindValidator = v.union(

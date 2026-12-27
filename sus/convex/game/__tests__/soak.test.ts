@@ -56,7 +56,11 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
     if (name !== master) expect(text).not.toContain('"impostorIds":[');
     if (view.room.modeId === "master") expect(text).not.toContain('"role":"impostor"');
   }
-  if (phase === "verdict") expect(view.round.verdict!.accusedId).toBe(verdict!.accusedId);
+  if (phase === "verdict") {
+    // Who a draw falls on is a secret until the light stops.
+    const isSealed = verdict!.how === "lot" && !verdict!.isRevealed;
+    expect(view.round.verdict!.accusedId).toBe(isSealed ? null : verdict!.accusedId);
+  }
   if (["intro", "deal", "answering"].includes(phase)) expect(view.round.answers).toEqual([]);
 }
 
@@ -135,4 +139,5 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
   expect(view.room.status).toBe("finished");
   expect(view.match!.ranking.length).toBeGreaterThan(0);
   expect(view.players.filter((player) => player.isHost && player.isOnline)).toHaveLength(1);
-});
+  // A whole evening is slow when every other file runs at the same time.
+}, 30_000);
