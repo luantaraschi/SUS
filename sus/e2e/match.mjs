@@ -69,8 +69,8 @@ async function openPlayer(name, index) {
   const player = { name, page, frames: [], arrivals: [], secret: null, isImpostor: false, acted: new Set(), picks: new Map() };
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   page.on("console", (message) => {
-    // The one refusal this script asks for.
-    if (player.isTestingRefusal && message.text().includes(REFUSAL)) return void (player.wasRefused = true);
+    // The one refusal this script asks for. In production the console does not say why: only the screen does.
+    if (player.isTestingRefusal && message.text().includes("game/match:ask")) return;
     if (message.type() === "error") problems.push(`${name} console: ${message.text().slice(0, 240)}`);
   });
   page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => {
@@ -210,9 +210,9 @@ async function askTable(player) {
   player.isTestingRefusal = true;
   await box.fill(`Quem é ${word}?`);
   await tap(page, /^Perguntar$/, 1500);
-  await page.waitForTimeout(800);
+  const wasTold = await page.getByText(REFUSAL).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
   if (viewsOf(player).at(-1).round.phase !== "asking") problems.push("a question with the name on the card went through");
-  if (!player.wasRefused) problems.push("nobody was told why the question with the name was refused");
+  if (!wasTold) problems.push("nobody was told why the question with the name was refused");
   player.isTestingRefusal = false;
   await box.fill(QUESTION);
   await tap(page, /^Perguntar$/, 1500);
@@ -412,7 +412,7 @@ const COUNTERS = new RegExp(
     "result",
     "room\\.(settings\\.\\w+|impostorCap|roundNumber|pack\\.count|notice\\.(id|at))",
     "(me|players)\\.(score|wins|joinedAt)",
-    "round\\.(number|phaseSeq|phaseStartedAt|phaseEndsAt|impostorCount|callVote\\.needed|clues\\.lap)",
+    "round\\.(number|phaseSeq|phaseStartedAt|phaseEndsAt|impostorCount|gate\\.doneCount|callVote\\.needed|clues\\.lap)",
     "round\\.(speaking|verdict\\.timeline)\\.\\w+",
   ].join("|")})$`,
 );
