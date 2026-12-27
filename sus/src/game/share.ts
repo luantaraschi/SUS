@@ -2,7 +2,7 @@ import type { Award, PublicPlayer } from "../../convex/game/types";
 import { castImage, resolveCast } from "@/stage/cast";
 import type { ModeInfo } from "./modes";
 import { plural } from "./phases/finale/people";
-import { AWARDS, scoreText, seatsOf, speechOf, stepsOf, type Standing, type Step } from "./phases/finale/standings";
+import { AWARDS, isChampion, scoreText, seatsOf, speechOf, stepsOf, type Standing, type Step } from "./phases/finale/standings";
 
 /**
  * The podium as a 4:5 picture, painted on this device and only on request.
@@ -103,16 +103,16 @@ export async function paintPoster({
   const { display, body } = families();
   const big = (size: number) => `900 ${size}px ${display}`;
   const text = (size: number, weight = 600) => `${weight} ${size}px ${body}`;
-  const steps = stepsOf(standings);
+  const crates = seatsOf(stepsOf(standings));
   const speech = speechOf(standings, isKnockout);
-  const onStage = steps.flatMap((step) => step.standings.slice(0, 4));
+  const onStage = crates.flatMap((crate) => crate.standings.slice(0, 4).map(({ player }) => ({ player, isCheering: isChampion(crate, crates) })));
 
   const [set, ledge, logo, trophy, puppets] = await Promise.all([
     load("/art/stage/palco-retrato.webp"),
     load("/art/stage/bancada.webp"),
     load("/art/brand/logo.webp"),
     load("/art/props/trofeu.webp"),
-    Promise.all(onStage.map(({ player, place }) => loadPuppet(player, place === 1 ? "flagra" : "base"))),
+    Promise.all(onStage.map(({ player, isCheering }) => loadPuppet(player, isCheering ? "flagra" : "base"))),
     document.fonts.load(big(40)),
     document.fonts.load(text(30)),
   ]);
@@ -146,13 +146,12 @@ export async function paintPoster({
 
   function paintSteps() {
     if (!ctx) return;
-    const seats = seatsOf(steps);
     const heads = (step: Step) => Math.min(4, step.standings.length) + (step.place === 1 ? 0.35 : 0);
-    const total = seats.reduce((sum, step) => sum + heads(step), 0);
+    const total = crates.reduce((sum, step) => sum + heads(step), 0);
     const unit = Math.min(290, 880 / total);
-    let x = (WIDTH - unit * total - 10 * (seats.length - 1)) / 2;
+    let x = (WIDTH - unit * total - 10 * (crates.length - 1)) / 2;
 
-    for (const step of seats) {
+    for (const step of crates) {
       const width = unit * heads(step);
       const rise = RISE[step.place];
       const top = FLOOR - rise;
@@ -215,7 +214,7 @@ export async function paintPoster({
         ctx.font = big(isFirst ? 142 : 82);
         ctx.fillText(String(step.place), x + width / 2, FLOOR - (isFirst ? 26 : 16));
       }
-      if (isFirst && cast.length < 4) ctx.drawImage(trophy, x + width - 82, top - 112, 132, 132);
+      if (isChampion(step, crates) && step.standings.length < 4) ctx.drawImage(trophy, x + width - 82, top - 112, 132, 132);
       x += width + 10;
     }
   }

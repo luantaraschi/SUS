@@ -509,7 +509,7 @@ export function buildScene(options: SceneOptions): GameView {
               { id: "chameleon", playerId: pid(0), value: 2 },
               { id: "magnet", playerId: pid(2), value: 6 },
             ],
-            winnerIds: town && options.outcome !== "void" ? players.filter((_, index) => index % 3 !== 1).map(({ id }) => id) : null,
+            winnerIds: town && options.outcome !== "void" ? players.filter((_, index) => (index % 3 === 1) === (options.outcome === "killersWon")).map(({ id }) => id) : null,
             rematchIds: [pid(1)],
             rematchNeeded: Math.floor(count / 2) + 1,
           }

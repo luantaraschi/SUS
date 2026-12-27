@@ -40,6 +40,15 @@ export function seatsOf(steps: Step[]): Step[] {
   return [...sides.filter((_, index) => index % 2 === 0).reverse(), ...middle, ...sides.filter((_, index) => index % 2 === 1)];
 }
 
+const hasWon = ({ place, standings }: Step) => standings.every(({ isWinner }) => isWinner ?? place === 1);
+
+/**
+ * Who jumps and gets the trophy: first place, or the best placed crate of the
+ * side that won when whoever scored the most is not on it.
+ */
+export const isChampion = (crate: Step, crates: Step[]): boolean =>
+  hasWon(crate) && !crates.some((other) => other.place < crate.place && hasWon(other));
+
 function headline(winners: Standing[], meId?: string): string {
   if (winners.length === 0) return "Fim de show";
   if (winners[0].score === 0) return "Zero a zero!";

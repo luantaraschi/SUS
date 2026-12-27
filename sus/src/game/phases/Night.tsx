@@ -40,11 +40,7 @@ export function Night() {
               const fallen = fallenOf(owner.id);
               const callers = beyond?.picks.filter((pick) => pick.targetId === owner.id) ?? [];
               const role = beyond?.roles.find((entry) => entry.playerId === owner.id)?.role;
-              // Between the role and the name. A small house has no height for a column: they fan out across it.
-              const isSmall = seat < 84;
-              const count = Math.min(callers.length, 4);
-              const [space, face] = isSmall ? [seat, 24] : [seat / HOUSE_RATIO - 56, 28];
-              const step = seat < 96 && count > 1 ? Math.min(2, (space - face) / (count - 1) - face) : 2;
+              const { isFan, face, step } = layCallers(Math.min(callers.length, MOST_CALLERS), seat);
               return (
                 <House
                   key={owner.id}
@@ -58,12 +54,12 @@ export function Night() {
                   badge={role ? <RoleChip role={role} isTight={seat < 96} /> : null}
                   callers={
                     callers.length > 0 ? (
-                      <span className={cn("absolute -right-1 z-1 flex", isSmall ? "top-[calc(2%+1.05rem)]" : "top-[18%] flex-col")}>
-                        {callers.slice(0, 4).map(({ voterId }, at) => {
+                      <span className={cn("absolute -right-1 z-1 flex", isFan ? (seat < 96 ? "top-[calc(2%+1.05rem)]" : "top-[calc(2%+1.4rem)]") : "top-[18%] flex-col")}>
+                        {callers.slice(0, MOST_CALLERS).map(({ voterId }, at) => {
                           const voter = player(voterId);
                           const isKiller = beyond?.roles.find((entry) => entry.playerId === voterId)?.role === "impostor";
                           return voter ? (
-                            <span key={voterId} style={at > 0 ? { [isSmall ? "marginLeft" : "marginTop"]: step } : undefined} className={cn("block size-7 shrink-0 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)] sm:size-9", isKiller ? "bg-tomato" : "bg-paper", isSmall && "size-6 sm:size-6")}>
+                            <span key={voterId} style={{ width: face, height: face, ...(at > 0 ? { [isFan ? "marginLeft" : "marginTop"]: step } : {}) }} className={cn("block shrink-0 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)]", isKiller ? "bg-tomato" : "bg-paper")}>
                               <Puppet seed={voter.avatar.seed} imageUrl={voter.avatar.imageUrl} idle={false} sizes="36px" />
                               <span className="sr-only">{voter.name} marcou esta casa</span>
                             </span>
@@ -82,6 +78,20 @@ export function Night() {
       <Strip target={isAwake ? target : null} isAwake={isAwake} isBeside={isShort} />
     </div>
   );
+}
+
+const MOST_CALLERS = 4;
+
+/**
+ * The faces on a door, in px, between the role and the name. A column down the
+ * side of a big house. A small one has no height for it: they fan out across.
+ */
+function layCallers(count: number, seat: number) {
+  const isFan = seat < 120;
+  const face = isFan ? 24 : seat < 170 ? 28 : 36;
+  const wall = (seat * 0.92) / HOUSE_RATIO;
+  const space = isFan ? seat : wall * 0.79 - 28;
+  return { isFan, face, step: count > 1 ? Math.min(2, (space - face) / (count - 1) - face) : 2 };
 }
 
 /** Tapping again before the server answered only changes what is sent next. */
