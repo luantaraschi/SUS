@@ -30,16 +30,18 @@ export type Table = {
 };
 
 export type RoundPatch = Partial<
-  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "quiz" | "verdict" | "guessDraft" | "result">
+  Pick<Doc<"gameRounds">, "candidateIds" | "content" | "speaking" | "quiz" | "verdict" | "guessDraft" | "result">
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
-export type BotAct = "clue" | "stroke" | "ask" | "answer" | "vote" | "guess";
+export type BotAct = "clue" | "stroke" | "ask" | "answer" | "vote" | "guess" | "gesture";
 
 export type PhaseSpec = {
   /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
   duration: (table: Table) => number | null;
   gate: GateView["kind"];
+  /** When the gate starts to count. Left out, from the start of the phase. */
+  gateOpen?: (table: Table) => boolean;
   /** Who the phase waits for. Frozen on entry. */
   eligible: (table: Table) => PlayerId[];
   next: (table: Table) => PhaseId | "end";
@@ -65,8 +67,17 @@ export type PhaseSpec = {
    * the view keeps it, so no browser knows before the table does.
    */
   revealAt?: (table: Table) => number;
+  /** What to write then. Left out, that the verdict is out. Leaving earlier writes it too. */
+  tell?: (round: Table["round"]) => RoundPatch;
+  /** Entering hands the secrets out again, from the content as `enter` left it. */
+  deals?: boolean;
   /** Same delay for every role, so a bot's timing says nothing. */
-  bots?: { act: BotAct; delay: (table: Table) => [min: number, max: number] };
+  bots?: {
+    act: BotAct;
+    delay: (table: Table) => [min: number, max: number];
+    /** Left out, whoever the phase waits for. */
+    who?: (table: Table) => PlayerId[];
+  };
 };
 
 export type ModeDefinition = {
@@ -75,6 +86,8 @@ export type ModeDefinition = {
   minPlayers: number;
   hasMaster: boolean;
   firstPhase: PhaseId;
+  /** How much of a pack one round takes. Left out, one item. */
+  itemsPerRound?: (settings: Doc<"gameRooms">["settings"]) => number;
   /** Entering this phase draws the content (if nobody wrote it) and hands out secrets. */
   dealAt: PhaseId;
   phases: Partial<Record<PhaseId, PhaseSpec>>;

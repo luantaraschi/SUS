@@ -21,6 +21,7 @@ const NOTES: Partial<Record<ModeInfo["content"], string>> = {
   pair: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
   double: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
   scale: "Nenhuma régua se repete na sala. Aqui entram os seus pacotes do tipo Escalas.",
+  order: "Nenhuma ordem se repete na sala. Aqui entram os seus pacotes do tipo Ordens.",
 };
 
 const keyOf = (ref: PackRef) => (ref.source === "official" ? ref.key : ref.id);

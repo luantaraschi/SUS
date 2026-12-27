@@ -16,14 +16,16 @@ import { sayScale } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, type CastId } from "@/stage";
 import { Button, IconButton, Sheet } from "@/ui";
+import { ThreeTwoOne } from "./ThreeTwoOne";
 
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
 /** Little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, Doubles];
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, Doubles, ThreeTwoOne];
 const TITLES = [
   "Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs", "No modo De 0 a 10",
   "No modo Sósia",
+  "No modo Três, dois, um!",
 ];
 
 export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -107,7 +109,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
 }
 
 /** Stage above, one sentence below. The sentence answers what was just done. */
-function Frame({ title, children, line }: { title: string; children: ReactNode; line: ReactNode }) {
+export function Frame({ title, children, line }: { title: string; children: ReactNode; line: ReactNode }) {
   return (
     <>
       <div className="relative min-h-0 flex-1 overflow-hidden bg-ink bg-[url(/art/stage/palco-paisagem.webp)] bg-cover bg-[50%_88%]">
@@ -124,7 +126,7 @@ function Frame({ title, children, line }: { title: string; children: ReactNode; 
 }
 
 /** Hides where the puppets end, and holds whatever is on the counter. */
-function Counter({ children }: { children?: ReactNode }) {
+export function Counter({ children }: { children?: ReactNode }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-velvet-deep bg-[url(/art/stage/bancada.webp)] bg-[length:auto_100%] bg-center bg-repeat-x">
       {children}
@@ -849,7 +851,7 @@ function Tag({ children, className }: { children: ReactNode; className: string }
 }
 
 /** Acid light from below. Only once the scene has said who it is. */
-function GreenGlow() {
+export function GreenGlow() {
   return (
     <m.span
       aria-hidden

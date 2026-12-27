@@ -12,6 +12,7 @@ import { capitalize, modeInfo, type ModeInfo } from "../../modes";
 import { Actor, Strings, SusGlow } from "./Actor";
 import { CutLetters } from "./CutLetters";
 import { Exhibit, exhibitTimes } from "./Exhibit";
+import { OrdersRecap } from "./OrdersRecap";
 import { listNames, nameOf, someone } from "./people";
 import { ReadyBar } from "./ReadyBar";
 import { EXAMPLES_MS, ScaleReveal } from "./ScaleReveal";
@@ -66,7 +67,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
   // With a guess on the ruler, the needle is what answers it.
   const sweepAt = guess ? 0 : secretAt;
   const landAt = sweepAt + GUESS_MS;
-  const boardAt = exhibit ? exhibit.markAt + 2800 : scale ? landAt + 5200 : secretAt + (isQuestion ? 5600 : hasSister ? 5000 : 2900);
+  const boardAt = exhibit ? exhibit.markAt + 2800 : scale ? landAt + 5200 : secretAt + (isQuestion ? 5600 : hasSister ? 5000 : round.orders ? 4600 : 2900);
   const climbAt = boardAt + 900;
   const step = useTimeline(startedAt, [answerAt, secretAt, boardAt, climbAt + topScore * 190 + 450]);
   // Nobody is asked to move on before the payoff.
@@ -197,6 +198,8 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
               drawing && EXHIBITION,
               // The cord of examples slides inside its column instead of stretching it.
               scale && "min-w-0 lg:gap-2",
+              // Five long orders are taller than a laptop: they scroll along with the board.
+              round.orders && round.orders.told.length > 3 && "lg:static lg:max-h-none",
             )}
           >
             <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} hasExhibit={drawing !== null} hasRuler={scale !== null} sister={sister} />
@@ -315,8 +318,9 @@ function Unmasking({
   const many = ids.length > 1;
   const verdict = `${listNames(names)} ${many ? "eram os SUS" : "era o SUS"}`;
   const title = guess && !isAnswered ? "Acertou?" : guess && outcome === "caught" ? "Errou! Deu mesa" : outcome === "stolen" ? `Roubou ${modeInfo(game.room.modeId).secret.the}!` : TITLES[outcome];
-  // Two questions, an answer and an author have to fit below on a laptop.
-  const isDense = result.questionMain !== null;
+  // Two questions, an answer and an author, or a list of orders, have to fit below on a laptop.
+  const hasOrders = game.round.orders !== null;
+  const isDense = result.questionMain !== null || hasOrders;
   const isSmug = outcome !== "caught" && outcome !== "void";
 
   return (
@@ -343,6 +347,7 @@ function Unmasking({
               (hasRuler ? RULED : sister === null ? CROWD : TWINS)[Math.min(3, ids.length || 1) as 1 | 2 | 3],
               sister !== null && (longestIn(`${result.word} ${sister}`) > SIDE_BY_SIDE ? STACKED : ids.length === 1 && STAGGERED),
               isDense && "lg:[--size:min(17rem,24dvh)]",
+              hasOrders && "max-sm:[@media(max-height:44rem)]:[--size:15dvh] lg:[@media(max-height:46rem)]:[--size:18dvh]",
               "short:[--size:19dvh]",
               hasExhibit && SHARED[Math.min(3, ids.length || 1) as 1 | 2 | 3],
             )}
@@ -459,6 +464,7 @@ function Secret({
     );
   }
 
+  if (game.round.orders) return <OrdersRecap orders={game.round.orders} isShown={hasSecret} />;
   if (questionMain === null) return null;
   const isLong = Math.max(questionMain.length, questionImpostor?.length ?? 0) > 84;
   const replies = result.impostorIds.flatMap((id) => {

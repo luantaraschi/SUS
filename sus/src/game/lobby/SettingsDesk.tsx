@@ -98,6 +98,9 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
     questions: (
       <Stepper label="Perguntas" hint={compact ? undefined : "Por rodada"} value={settings.questions} min={1} max={LIMITS.maxQuestions} onChange={(questions) => changeSettings({ questions })} />
     ),
+    gestures: (
+      <Stepper label="Gestos" value={settings.gestures} min={1} max={LIMITS.maxGestures} onChange={(gestures) => changeSettings({ gestures })} />
+    ),
     turnTime: <TimeStepper label={desk.mode.turnLabel ?? ""} options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
     discussionTime: (
       <TimeStepper label="Debate" options={TIME_OPTIONS.discussionTime} value={settings.discussionTime} onChange={(discussionTime) => changeSettings({ discussionTime })} />
@@ -212,6 +215,7 @@ function Programme({ desk, people }: Props) {
     laps: ["Voltas", String(settings.laps)],
     drawLaps: ["Voltas até o voto", String(settings.drawLaps)],
     questions: ["Perguntas", `${settings.questions} por rodada`],
+    gestures: ["Gestos", String(settings.gestures)],
     turnTime: [desk.mode.turnLabel ?? "", formatTime(settings.turnTime)],
     discussionTime: ["Debate", formatTime(settings.discussionTime)],
     votingTime: ["Votação", formatTime(settings.votingTime)],

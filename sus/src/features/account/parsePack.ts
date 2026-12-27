@@ -1,9 +1,10 @@
 import { LIMITS, PACK_LIMITS as SAVED } from "../../../convex/game/types";
 import { joinPoles, POLE_LENGTH, polesOf } from "../../../convex/game/scale";
+import { ORDER_LENGTH, isOrderKind, type OrderKind } from "../../../convex/game/orders";
 import { areAlike, clueLeaksWord, normalizeText } from "../../../convex/game/text";
 
-export const PACK_KINDS = ["word", "question", "pair", "scale"] as const;
-/** A word with a hint, two questions, two sister words, or a topic with what a 0 and a 10 are. */
+export const PACK_KINDS = ["word", "question", "pair", "scale", "order"] as const;
+/** A word with a hint, two questions, two sister words, a topic with what a 0 and a 10 are, or an order with its kind. */
 export type PackKind = (typeof PACK_KINDS)[number];
 export type PackItem = { content: string; hint: string };
 export type PackLine = PackItem & {
@@ -97,11 +98,37 @@ function splitScale(raw: string): PackItem & { isCrowded: boolean } {
   return { content, hint: low && high ? joinPoles({ low, high }) : low || high, isCrowded };
 }
 
+/** "Aponte: quem chega atrasado", or the whole order the way it is read out. What is left goes after the lead. */
+const ORDER_FORMS: Record<OrderKind, RegExp> = {
+  point: /^(?:apont\p{L}*|point)\b\s*:?\s*(?:(?:para|pra)\b\s*)?/iu,
+  face: /^(?:(?:fa\u00e7a|fazer|faz)\s+)?(?:uma\s+)?(?:caretas?|cara|face)\b\s*:?\s*(?:(?:cara\s+)?de\b\s*)?/iu,
+  fingers: /^(?:mostr\p{L}*(?:\s+(?:nos|com\s+os|em)\s+dedos)?|dedos?|fingers)\b\s*:?\s*/iu,
+};
+const kindOf = (text: string) => (Object.keys(ORDER_FORMS) as OrderKind[]).find((kind) => ORDER_FORMS[kind].test(text));
+
+function splitOrder(raw: string): PackItem {
+  const text = tidy(raw.replace(LOOSE_END, ""));
+  // Two columns, in either order: "quem chega atrasado | apontar".
+  const [left, right] = splitAt(text, STRONG) ?? ["", ""];
+  for (const [label, rest] of [[right, left], [left, right]]) {
+    const kind = label && kindOf(label);
+    if (kind && !label.replace(ORDER_FORMS[kind], "")) return { content: rest, hint: kind };
+  }
+  const bare = text.replace(NUMBERED, "");
+  const line = kindOf(bare) ? bare : text;
+  const kind = kindOf(line);
+  if (!kind) return { content: line, hint: "" };
+  // "Aponte pro mais alto" is "para o mais alto".
+  const rest = line.replace(ORDER_FORMS[kind], "").replace(/^pro(s?)\s+/i, kind === "point" ? "o$1 " : "$&");
+  return { content: rest, hint: kind };
+}
+
 /** `isCrowded`: more than two asked for a place in the pair, or on the ruler. */
 function splitLine(raw: string, kind: PackKind): PackItem & { isCrowded?: boolean } {
   const text = raw.replace(BULLET, "");
   if (kind === "pair") return splitSisters(text);
   if (kind === "scale") return splitScale(text);
+  if (kind === "order") return splitOrder(text);
   const pair =
     splitAt(text, STRONG) ??
     (kind === "question" ? (AFTER_QUESTION.exec(text)?.slice(1) as [string, string] | undefined) : undefined) ??
@@ -137,12 +164,20 @@ const TEXTS: Record<PackKind, { noContent: string; noHint?: string; crowded?: st
     content: "O tema",
     hint: "A ponta",
   },
+  order: {
+    noContent: "Faltou o resto da ordem.",
+    noHint: "É de apontar, de careta ou de dedos? Comece a linha com Aponte, Careta ou Dedos.",
+    same: "",
+    content: "A ordem",
+    hint: "",
+  },
 };
 const MAX: Record<PackKind, { content: number; hint: number }> = {
   word: { content: PACK_LIMITS.word, hint: PACK_LIMITS.hint },
   question: { content: PACK_LIMITS.question, hint: PACK_LIMITS.question },
   pair: { content: PACK_LIMITS.word, hint: PACK_LIMITS.word },
   scale: { content: PACK_LIMITS.word, hint: POLE_LENGTH },
+  order: { content: ORDER_LENGTH, hint: ORDER_LENGTH },
 };
 
 /** Two that the table could not tell apart are of no use as two. */
@@ -154,6 +189,7 @@ const IS_SAME: Record<PackKind, (content: string, hint: string) => boolean> = {
     const poles = polesOf(hint);
     return poles !== null && normalizeText(poles.low) === normalizeText(poles.high);
   },
+  order: () => false,
 };
 
 /** The second half of a line, in the pieces that have a limit each. */
@@ -178,7 +214,8 @@ function problemOf({ content, hint, isCrowded }: ReturnType<typeof splitLine>, k
   );
   if (long) return long;
   if (IS_SAME[kind](content, hint)) return texts.same;
-  const key = normalizeText(content);
+  // The same words make one order to point and another to pull a face.
+  const key = normalizeText(kind === "order" ? `${hint} ${content}` : content);
   const other = normalizeText(hint);
   // Either sister may go to the table, so the same two swapped are the same pair.
   if (kind === "pair" && (seen.has(`${other}/${key}`) || seen.has(`${key}/${other}`))) return "Par repetido. Já apareceu mais acima.";
@@ -205,13 +242,14 @@ export function parsePack(text: string, kind: PackKind): PackLine[] {
 }
 
 /** How a person would type it. */
-const FRIENDLY: Record<PackKind, string> = { word: ": ", question: " ", pair: " / ", scale: ": " };
+const FRIENDLY: Record<PackKind, string> = { word: ": ", question: " ", pair: " / ", scale: ": ", order: ": " };
+const ORDER_LABELS: Record<OrderKind, string> = { point: "Aponte", face: "Careta", fingers: "Dedos" };
 
 /** Back to text for editing. Falls back to "|" when the friendly form would read differently. */
 export function formatPack(items: readonly PackItem[], kind: PackKind): string {
   return items
     .map(({ content, hint }) => {
-      const friendly = hint ? `${content}${FRIENDLY[kind]}${hint}` : content;
+      const friendly = kind === "order" && isOrderKind(hint) ? `${ORDER_LABELS[hint]}${FRIENDLY.order}${content}` : hint ? `${content}${FRIENDLY[kind]}${hint}` : content;
       const read = splitLine(friendly, kind);
       return read.content === content && read.hint === hint && !read.isCrowded ? friendly : `${content} | ${hint}`;
     })

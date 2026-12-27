@@ -1,16 +1,18 @@
 import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
 import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
+import { DEFAULT_ORDER_PACKS } from "../defaultOrderPacks.js";
 import { DEFAULT_DOUBLE_PACKS } from "../defaultDoublePacks.js";
 import { DEFAULT_PAIR_PACKS, type PairPackDefinition } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { DEFAULT_SCALE_PACKS } from "../defaultScalePacks.js";
 import { drawUnused } from "./core.js";
+import { DEFAULT_GESTURES, drawOrders, isOrderKind, type OrderItem } from "./orders.js";
 import { drawNumber, hintText, joinPoles, polesOf } from "./scale.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale" | "double";
+export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale" | "double" | "order";
 
 /** What a pack people wrote must hold to serve a kind: any word can be drawn, any pair has a double. */
 export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] => {
@@ -25,6 +27,8 @@ export type ContentItem = {
   aliases: readonly string[];
   /** And for `alt`, in the kinds where either may be the one the table gets. */
   altAliases?: readonly string[];
+  /** Gestures that suit an order. Only the bots care. */
+  fits?: readonly string[];
 };
 export type ContentPack = { key: string; title: string; icon: string; items: ContentItem[] };
 
@@ -66,6 +70,13 @@ const CATALOG: Record<ContentKind, ContentPack[]> = {
     title: pack.title,
     icon: pack.icon,
     items: pack.items.map(({ topic, ...poles }) => ({ main: topic, alt: joinPoles(poles), aliases: [] })),
+  })),
+  // `alt` is the kind of gesture, which is what the impostor gets.
+  order: DEFAULT_ORDER_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map(({ kind, text, fits }) => ({ main: text, alt: kind, aliases: [], fits })),
   })),
   question: DEFAULT_QUESTION_PACKS.map((pack) => ({
     key: pack.key,
@@ -163,6 +174,7 @@ export async function drawContent(
     const snapshot = await snapshotOf(ctx, room._id);
     items = snapshot?.items.map((item) => ({ ...item, aliases: [] })) ?? [];
   }
+  if (kind === "order") return await drawRoundOfOrders(ctx, room, items);
   const keyOf = (item: ContentItem) => normalizeText(item.main);
   const item =
     drawUnused(items, keyOf, room.usedItems, Math.random) ??
@@ -196,4 +208,21 @@ export async function drawContent(
       : { main: item.main, alt: item.alt, aliases: own, altAliases: odd, category };
   }
   return { main: item.main, alt: item.alt, aliases: [...item.aliases], category };
+}
+
+const ordersIn = (items: readonly ContentItem[]): OrderItem[] =>
+  items.flatMap(({ main, alt, fits }) => (alt && isOrderKind(alt) ? [{ kind: alt, text: main, fits }] : []));
+
+/** Every order of the round comes out at once. They are handed out one by one. */
+async function drawRoundOfOrders(ctx: MutationCtx, room: Doc<"gameRooms">, items: readonly ContentItem[]) {
+  const count = room.settings.gestures ?? DEFAULT_GESTURES;
+  const own = ordersIn(items);
+  const pack = own.length > 0 ? own : ordersIn(defaultPack("order").items);
+  const { orders, keys } = drawOrders(pack, count, room.usedItems, Math.random);
+  await ctx.db.patch("gameRooms", room._id, {
+    usedItems: [...room.usedItems.filter((key) => !keys.includes(key)), ...keys].slice(-USED_ITEMS_LIMIT),
+  });
+  const list = orders.map(({ kind, text, fits }) => ({ kind, text, ...(fits && { fits: [...fits] }) }));
+  // The secrets are in the list, so there is no single one to keep here.
+  return { main: "", alt: null, aliases: [], category: room.pack.title, orders: { list, at: -1, told: 0 } };
 }

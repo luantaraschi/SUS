@@ -282,9 +282,10 @@ describe("acting out of turn", () => {
     sister: ["intro", "deal", "speaking", "discussion", "voting"],
     scale: ["intro", "deal", "speaking", "discussion", "voting"],
     double: ["intro", "deal", "asking", "answering", "reveal", "discussion", "voting"],
+    three: ["intro", "order", "count", "discussion", "voting"],
   } as const;
 
-  test.each(["word", "question", "master", "draw", "sister", "scale", "double"] as const)("%s: every move in the wrong phase", async (modeId) => {
+  test.each(["word", "question", "master", "draw", "sister", "scale", "double", "three"] as const)("%s: every move in the wrong phase", async (modeId) => {
     const game = await Game.open(FIVE, { modeId, settings: { drawLaps: 1, turnTime: 20 } });
     await game.start();
     const target = await game.id("Caio");

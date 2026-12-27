@@ -208,11 +208,11 @@ export default defineSchema({
   customPacks: defineTable({
     authorId: v.id("users"),
     title: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale")),
+    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("order")),
     items: v.array(
       v.object({
-        content: v.string(), // word, question or topic of a scale
-        hint: v.string(),    // hint, impostorQuestion, sister word or both ends of the scale
+        content: v.string(), // word, question, topic of a scale or order
+        hint: v.string(),    // hint, impostorQuestion, sister word, both ends of the scale or kind of gesture
       })
     ),
     createdAt: v.number(),

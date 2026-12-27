@@ -38,7 +38,13 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
   const over = phase === "results";
   const questionIsOut = ["discussion", "voting", "runoff", "verdict", "results"].includes(phase);
 
-  if (content && !over && view.my?.role !== "master") {
+  if (content?.orders && !over) {
+    const { list, told } = content.orders;
+    const mayRead = view.my?.role === "crew" && phase !== "intro" ? list[content.orders.at] : undefined;
+    const untold = list.slice(told).filter((order) => order !== mayRead);
+    for (const order of untold) expect(text).not.toContain(JSON.stringify(order.text).slice(1, -1));
+    expect(text).not.toContain('"fits"');
+  } else if (content && !over && view.my?.role !== "master") {
     const isWord = view.room.modeId !== "question" && view.room.modeId !== "master";
     const mayKnowMain =
       (view.me && !impostors.includes(name) && view.my?.role !== "spectator") ||
@@ -73,7 +79,7 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
   const game = await Game.open(names, {
     modeId,
     bots: seed % 3,
-    settings: { rounds: 3, impostors: 2, laps: 2, drawLaps: 1, turnTime: seed % 2 ? 20 : 0, discussionTime: 30 },
+    settings: { rounds: 3, impostors: 2, laps: 2, drawLaps: 1, gestures: 2, turnTime: seed % 2 ? 20 : 0, discussionTime: 30 },
   });
   await game.start();
   const startedAt = Date.now();

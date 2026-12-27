@@ -33,7 +33,9 @@ const SEEDS = Number(process.env.CHAOS ?? 3);
 const IDLE_LIMIT_MS = 6 * 60 * 60 * 1000;
 
 const NEXT: Record<PhaseId, readonly PhaseId[]> = {
-  intro: ["deal", "writing"],
+  intro: ["deal", "writing", "order"],
+  order: ["count", "voting"],
+  count: ["order", "discussion", "voting"],
   writing: ["answering"],
   deal: ["speaking", "drawing", "answering", "asking"],
   speaking: ["discussion", "voting"],
@@ -334,6 +336,7 @@ class Referee {
             ...round.clues.map((clue) => clue.playerId),
             ...round.answers.map((answer) => answer.playerId),
             ...(round.quiz?.turns ?? []).flatMap((turn) => [turn.askerId, ...turn.answers.map((answer) => answer.playerId)]),
+            ...(round.orders?.gestures.flatMap(({ playerId, targetId }) => [playerId, targetId ?? playerId]) ?? []),
             ...(round.speaking?.order ?? []),
             ...(round.result?.impostorIds ?? []),
             ...(round.result?.points.map((entry) => entry.playerId) ?? []),
@@ -448,6 +451,8 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     finished: ["rematch", "rematch", "rematch", "lobby"],
     writing: ["note", "write", "write"],
     deal: ["ready"],
+    order: ["ready", "ready", "ready", "call"],
+    count: ["ready", "ready", "ready", "call"],
     speaking: ["pass", "pass", "pass", "call"],
     drawing: ["pass", "pass", "sketch", "call"],
     asking: ["ask", "ask", "swap", "call"],
@@ -494,6 +499,7 @@ async function runChaos(modeId: ModeId, seed: number): Promise<Record<string, st
       laps: 1 + (seed % 2),
       drawLaps: 1 + (seed % 2),
       questions: 1 + (seed % 3),
+      gestures: 1 + (seed % 5),
       turnTime: seed % 3 ? 20 : 0,
       discussionTime: 30,
       votingTime: 20,

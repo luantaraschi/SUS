@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { ORDER_KINDS } from "./orders.js";
 import { MODE_IDS, PHASE_IDS } from "./types.js";
 
 // Derived from the contract, so a new mode or phase id never touches schema.ts.
@@ -22,6 +23,8 @@ export const settingsValidator = v.object({
   drawLaps: v.optional(v.number()),
   /** Nor before the double mode. */
   questions: v.optional(v.number()),
+  /** Nor this one, before the three mode. */
+  gestures: v.optional(v.number()),
   turnTime: v.number(),
   discussionTime: v.number(),
   votingTime: v.number(),
@@ -54,6 +57,22 @@ export const roundContentValidator = v.object({
   altAliases: v.optional(v.array(v.string())),
   category: v.union(v.string(), v.null()),
   scale: v.optional(v.object({ topic: v.string(), low: v.string(), high: v.string() })),
+  orders: v.optional(
+    v.object({
+      list: v.array(
+        v.object({
+          kind: v.union(...ORDER_KINDS.map((kind) => v.literal(kind))),
+          text: v.string(),
+          /** What suits it, for the bots. Never leaves the server. */
+          fits: v.optional(v.array(v.string())),
+        })
+      ),
+      /** The one at hand; -1 before the first. */
+      at: v.number(),
+      /** How many were read out to everybody. */
+      told: v.number(),
+    })
+  ),
 });
 
 export const ballotValidator = v.object({
@@ -152,6 +171,7 @@ export const submissionKindValidator = v.union(
   v.literal("answer"),
   v.literal("clue"),
   v.literal("stroke"),
+  v.literal("gesture"),
   v.literal("vote"),
   v.literal("guess"),
   v.literal("note")

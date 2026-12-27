@@ -41,11 +41,11 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing" | "pair" | "scale" | "double";
+  content: "word" | "question" | "drawing" | "pair" | "scale" | "double" | "order";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
-  /** What the table argues over: clues said in turns, written answers, the paper, or the answers to several questions. */
-  evidence: "clues" | "answers" | "drawing" | "quiz";
+  /** What the table argues over: clues said in turns, written answers, the paper, the answers to several questions, or what each one did. */
+  evidence: "clues" | "answers" | "drawing" | "quiz" | "orders";
   /** What the SUS does not know, as the texts call it. */
   secret: { the: string; one: string; many: string; that: string };
   /** What a pack is counted in, when one item holds more than the secret. */
@@ -64,6 +64,10 @@ export type ModeInfo = {
   cardFoot: string;
   /** Foot of the SUS card, with something written on it and with nothing at all. */
   susFoot: { hinted: string; blind?: string };
+  /** The secret is a whole sentence, read shoulder to shoulder: the SUS gets no colour of their own. */
+  isSentence?: true;
+  /** What the table needs besides a phone each, said to the host next to the button that starts it. */
+  needs?: string;
   /** Shown before the answers are read out, by modes that have that phase. */
   revealTeaser?: string;
 };
@@ -184,6 +188,20 @@ const BY_ID = {
     cardLead: "Saiu para você",
     cardFoot: "Alguém recebeu o sósia. Vai que é você.",
     susFoot: { hinted: "A mesa recebeu o sósia deste." },
+  },
+  three: {
+    id: "three",
+    name: "Três, dois, um!",
+    pitch: "No já, todo mundo faz o mesmo gesto. O SUS nem sabe qual e improvisa na hora.",
+    art: "/art/props/modo-tres.webp",
+    content: "order",
+    settings: ["rounds", "impostors", "gestures", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "orders",
+    secret: { the: "a ordem", one: "ordem", many: "ordens", that: "essa" },
+    isSentence: true,
+    needs: "Joguem se vendo: na mesma sala ou em vídeo.",
+    cardFoot: "Guarde a cara para o já.",
+    susFoot: { hinted: "No já, vá com convicção." },
   },
 } satisfies Record<ModeId, ModeInfo>;
 
