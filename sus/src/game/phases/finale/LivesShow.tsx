@@ -103,6 +103,7 @@ export function LivesShow({ result, startedAt }: { result: ResultView; startedAt
     only,
     nameFor: (id) => (id === game.me.id ? "Você" : nameOf(game, id)),
     fallen: fallen.map((loser) => (loser.playerId === game.me.id ? "você" : nameOf(game, loser.playerId))),
+    gone: losers.filter((loser) => loser.left === null).map((loser) => nameOf(game, loser.playerId)),
     standing: lives.filter((entry) => entry.left > 0).length,
     wroteNothing,
   });
