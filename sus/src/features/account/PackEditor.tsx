@@ -59,7 +59,7 @@ const COPY: Record<PackKind, Copy> = {
     one: "par",
     many: "pares",
     atLeast: "um par",
-    modes: "Serve no modo Irmãs.",
+    modes: "Serve nos modos Irmãs e Sósia.",
     hint: "Um par de palavras por linha, com uma barra no meio. O sorteio decide qual das duas vai para a mesa.",
     placeholder: "Praia / Piscina\nSogra / Cunhada\nBoteco / Padaria",
     empty: "Escreva ou cole a lista. Cada linha vira duas irmãs: uma vai para a mesa, a outra para o impostor.",
