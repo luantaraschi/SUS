@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel.js";
 import { internalMutation } from "../_generated/server.js";
+import { botPick, botVote } from "./city.js";
 import { pickOne } from "./core.js";
 import { officialPacks } from "./content.js";
 import { currentSpeaker, loadTable, maybeAdvance, type LiveTable } from "./machine.js";
@@ -9,7 +10,7 @@ import { doodle } from "./ink.js";
 import { lettersOf } from "./letter.js";
 import type { Seat } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
-import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
+import { castVote, drawStroke, pickSomebody, sendAnswer, speak, tryGuess } from "./moves.js";
 import { readHint, TOP } from "./scale.js";
 import { SILLY_PICKS } from "./sillyPicks.js";
 import { clueLeaksWord } from "./text.js";
@@ -75,7 +76,7 @@ export function wrongGuesses(modeId: ModeId, content: Content | null): string[] 
   if (content?.scale) {
     return Array.from({ length: TOP + 1 }, (_, number) => String(number)).filter((number) => number !== content.main);
   }
-  const packs = officialPacks(MODES[modeId].content);
+  const packs = officialPacks(MODES[modeId].content ?? "word");
   const pack = packs.find((entry) => entry.title === content?.category) ?? packs[0]!;
   return pack.items.map(({ main }) => main).filter((word) => word !== content?.main && word !== content?.alt);
 }
@@ -139,7 +140,8 @@ export const act = internalMutation({
       v.literal("stroke"),
       v.literal("answer"),
       v.literal("vote"),
-      v.literal("guess")
+      v.literal("guess"),
+      v.literal("pick")
     ),
   },
   handler: async (ctx, args): Promise<null> => {
@@ -165,6 +167,12 @@ export const act = internalMutation({
       await sendAnswer(ctx, table, seat.playerId, answerFor(table));
     } else if (args.act === "guess") {
       await tryGuess(ctx, table, seat.playerId, guessFor(table));
+    } else if (args.act === "pick") {
+      if (!round.eligibleIds.includes(seat.playerId)) return null;
+      await pickSomebody(ctx, table, seat.playerId, botPick(table, seat, Math.random));
+    } else if (round.city) {
+      if (!round.eligibleIds.includes(seat.playerId)) return null;
+      await castVote(ctx, table, seat.playerId, botVote(table, seat, Math.random));
     } else {
       const options = round.candidateIds.filter(
         (id) => id !== seat.playerId && !seatOf(table, id)?.isOut

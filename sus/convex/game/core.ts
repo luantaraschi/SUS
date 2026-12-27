@@ -181,6 +181,8 @@ export type FinishedRound<Id extends string> = {
   outcome: RoundOutcome;
   impostorIds: readonly Id[];
   accusedId: Id | null;
+  /** Where a round votes several people out: the impostors among them. */
+  caughtIds?: readonly Id[];
   ballots: readonly Vote<Id>[];
   points: readonly Points<Id>[];
 };
@@ -244,7 +246,7 @@ export function statsOf<Id extends string>(
     stats.votesReceived += votes;
     if (round.impostorIds.includes(playerId)) {
       stats.wasImpostor += 1;
-      if (round.accusedId === playerId) stats.timesDetected += 1;
+      if (round.accusedId === playerId || round.caughtIds?.includes(playerId)) stats.timesDetected += 1;
       else stats.timesSurvived += 1;
       if (votes === 0) stats.untouched += 1;
     } else if (round.accusedId === playerId) {
@@ -252,7 +254,7 @@ export function statsOf<Id extends string>(
     }
     for (const entry of round.points) {
       if (entry.playerId !== playerId) continue;
-      if (entry.reason === "sharpEye") stats.correctVotes += 1;
+      if (entry.reason === "sharpEye") stats.correctVotes += entry.points;
       if (entry.reason === "steal") stats.wordsStolen += 1;
     }
   }

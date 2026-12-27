@@ -1,6 +1,6 @@
 import type { Doc } from "../../_generated/dataModel.js";
 import type { ContentKind } from "../content.js";
-import type { Points, Random, ScoreInput } from "../core.js";
+import type { ImpostorCandidate, Points, Random, ScoreInput } from "../core.js";
 import type {
   GateView,
   ModeId,
@@ -21,6 +21,8 @@ export type Seat = {
   isOnline: boolean;
   /** Knockout modes: lives in hand when the round started. None for jurors. */
   lives: number;
+  /** Ghosts: when they may ask for another scare. */
+  hauntReadyAt: number;
 };
 
 /** Everything the pure rules may look at, loaded once per step. */
@@ -32,11 +34,11 @@ export type Table = {
 };
 
 export type RoundPatch = Partial<
-  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result" | "duel">
+  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result" | "duel" | "city">
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
-export type BotAct = "clue" | "stroke" | "answer" | "vote" | "guess";
+export type BotAct = "clue" | "stroke" | "answer" | "vote" | "guess" | "pick";
 
 export type PhaseSpec = {
   /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
@@ -50,6 +52,14 @@ export type PhaseSpec = {
   isComplete?: (table: Table) => boolean;
   /** A complete gate shortens the clock to this instead of moving on at once. */
   graceMs?: number;
+  /** With `graceMs`: never ends before this much of the phase, however fast everybody was. */
+  leastMs?: number;
+  /** The ballot takes "nobody" for an answer. */
+  canAbstain?: true;
+  /** The table cannot talk, whatever each one is. */
+  isHushed?: true;
+  /** Ghosts may shake the stage, and now and then it shakes by itself. */
+  isHaunted?: true;
   /** With fewer of the candidates still here, there is nothing left to wait for. */
   minCandidates?: number;
   /** Entering draws new content, whatever the round had. */
@@ -67,17 +77,26 @@ export type PhaseSpec = {
    * the view keeps it, so no browser knows before the table does.
    */
   revealAt?: (table: Table) => number;
+  /** What to write then. Left out, that the verdict is out. Leaving earlier writes it too. */
+  tell?: (round: Table["round"]) => RoundPatch;
   /** Same delay for every role, so a bot's timing says nothing. */
   bots?: { act: BotAct; delay: (table: Table) => [min: number, max: number] };
 };
 
 export type ModeDefinition = {
   id: ModeId;
-  content: ContentKind;
+  /** Null when the mode draws nothing from a pack. The room then shows none. */
+  content: ContentKind | null;
   minPlayers: number;
+  /** Rounds a room starts with, where one round is already a whole evening. */
+  defaultRounds?: number;
   hasMaster: boolean;
   /** No impostor and no number of rounds: people lose lives until one is left. See `lives.ts`. */
   isKnockout?: boolean;
+  /** Who gets which role, in modes with more of them than impostor and crew. */
+  dealRoles?: (people: ImpostorCandidate<PlayerId>[], random: Random) => Map<PlayerId, RoleId>;
+  /** Replaces the rule about how many people, and of which side, a round needs to go on. */
+  canGoOn?: (table: Table) => boolean;
   firstPhase: PhaseId;
   /** Entering this phase draws the content (if nobody wrote it) and hands out secrets. */
   dealAt: PhaseId;

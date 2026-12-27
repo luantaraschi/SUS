@@ -44,6 +44,10 @@ const DEFAULT_SETTINGS: RoomSettings = {
   masterId: null,
 };
 
+const roundsFor = (modeId: ModeId) => MODES[modeId].defaultRounds ?? DEFAULT_SETTINGS.rounds;
+/** A table smaller than this could never start the city. The older modes only say that people are missing. */
+const leastSeats = (modeId: ModeId) => (MODES[modeId].dealRoles ? MODES[modeId].minPlayers : LIMITS.minPlayers);
+
 const BOT_NAMES = [
   "Nina", "Otto", "Luma", "Kiko", "Moca", "Tião", "Zuri", "Bibi", "Nonô", "Pipa", "Iara", "Rex",
 ];
@@ -133,8 +137,8 @@ export const create = mutation({
       status: "lobby",
       hostId: null,
       modeId,
-      settings: DEFAULT_SETTINGS,
-      pack: describeOfficial(defaultPack(MODES[modeId].content)),
+      settings: { ...DEFAULT_SETTINGS, rounds: roundsFor(modeId) },
+      pack: describeOfficial(defaultPack(MODES[modeId].content ?? "word")),
       matchNumber: 0,
       roundNumber: 0,
       currentRoundId: null,
@@ -324,10 +328,17 @@ export const setMode = mutation({
     const { room } = await requireHost(ctx, args);
     requireLobby(room);
     const kind = MODES[args.modeId].content;
-    const keepsPack = MODES[room.modeId].content === kind;
+    const keepsPack = !kind || MODES[room.modeId].content === kind;
+    // Three of one mode are a whole night of another.
+    const keepsRounds = roundsFor(room.modeId) === roundsFor(args.modeId);
     await ctx.db.patch("gameRooms", room._id, {
       modeId: args.modeId,
       ...(keepsPack ? {} : { pack: describeOfficial(defaultPack(kind)) }),
+      settings: {
+        ...room.settings,
+        rounds: keepsRounds ? room.settings.rounds : roundsFor(args.modeId),
+        maxPlayers: Math.max(room.settings.maxPlayers, leastSeats(args.modeId)),
+      },
     });
     return null;
   },
@@ -362,7 +373,7 @@ export const updateSettings = mutation({
       const seated = (await peopleIn(ctx, room._id)).filter(isTablePlayer).length;
       next.maxPlayers = clampInt(
         patch.maxPlayers,
-        Math.max(LIMITS.minPlayers, seated),
+        Math.max(leastSeats(room.modeId), seated),
         LIMITS.maxPlayers
       );
     }
@@ -402,6 +413,7 @@ export const setPack = mutation({
     const { room } = await requireHost(ctx, args);
     requireLobby(room);
     const kind = MODES[room.modeId].content;
+    if (!kind) fail("Este modo não usa pacote.");
     if (ref.source === "official") {
       const pack = findOfficialPack(kind, ref.key);
       if (!pack) fail("Esse pacote não existe neste modo.");

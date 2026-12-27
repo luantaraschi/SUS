@@ -1,5 +1,6 @@
 /** Phase building blocks. A mode is a selection of these plus its own rules. */
 import type { Id } from "../../_generated/dataModel.js";
+import { hasFallen } from "../city.js";
 import {
   baseScore,
   orderBallots,
@@ -21,7 +22,8 @@ export const isVoter = (seat: Seat) => seat.role !== "master";
 const none = () => [];
 export const idsOf = (seats: Seat[]) => seats.map((seat) => seat.playerId);
 const seated = (table: Table) => table.seats.filter((seat) => !seat.isOut);
-export const voters = (table: Table) => seated(table).filter(isVoter);
+export const voters = (table: Table) =>
+  seated(table).filter((seat) => isVoter(seat) && !hasFallen(table, seat.playerId));
 
 export function impostorIds(table: Table): PlayerId[] {
   return idsOf(table.seats.filter((seat) => seat.role === "impostor"));

@@ -52,7 +52,7 @@ describe("the theme", () => {
   test("comes from the drawing packs, and a pack of words also serves", async () => {
     const game = await Game.open(TABLE, { modeId: "draw" });
     const options = await game.t.query(api.packs.getMergedPackOptions, { mode: "drawing" });
-    expect(options.map((pack) => pack.title)).toContain((await game.view("Ana")).room.pack.title);
+    expect(options.map((pack) => pack.title)).toContain((await game.view("Ana")).room.pack!.title);
   });
 });
 

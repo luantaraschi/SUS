@@ -57,16 +57,41 @@ export async function castVote(
   ctx: MutationCtx,
   table: LiveTable,
   voterId: PlayerId,
-  targetId: PlayerId
+  targetId: PlayerId | null
 ): Promise<void> {
-  if (specOf(table).gate !== "vote") fail("Agora não é hora de votar.");
+  const spec = specOf(table);
+  if (spec.gate !== "vote") fail("Agora não é hora de votar.");
   requireEligible(table, voterId);
+  if (targetId === null) {
+    if (!spec.canAbstain) fail("Escolha alguém para votar.");
+    await record(ctx, table, voterId, "vote", { targetId: undefined });
+    return;
+  }
   if (voterId === targetId) fail("Não vale votar em você mesmo.");
   const target = seatOf(table, targetId);
   if (!target || target.isOut || !table.round.candidateIds.includes(targetId)) {
     fail("Essa pessoa não pode receber votos agora.");
   }
   await record(ctx, table, voterId, "vote", { targetId });
+}
+
+/**
+ * Any choice is taken, whoever makes it. Refusing the ones that are worth
+ * nothing to a role would tell which role it is: see `isWorth`, in `city.ts`.
+ */
+export async function pickSomebody(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  targetId: PlayerId
+): Promise<void> {
+  if (specOf(table).gate !== "pick") fail("Agora não é hora de escolher.");
+  requireEligible(table, playerId);
+  const target = seatOf(table, targetId);
+  if (!target || target.isOut || !table.round.candidateIds.includes(targetId)) {
+    fail("Essa pessoa não está mais na cidade.");
+  }
+  await record(ctx, table, playerId, "pick", { targetId });
 }
 
 export async function sendAnswer(

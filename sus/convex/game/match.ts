@@ -19,10 +19,12 @@ import {
   type LiveTable,
 } from "./machine.js";
 import { decodeInk } from "./ink.js";
+import { hasFallen } from "./city.js";
 import { isVoter, seatOf } from "./modes/shared.js";
 import {
   castVote,
   drawStroke,
+  pickSomebody,
   record,
   requireEligible,
   sendAnswer,
@@ -231,7 +233,8 @@ export const toggleCallVote = mutation({
       await openBallot(ctx, table, target);
     } else {
       const seat = seatOf(table, caller.player._id);
-      if (!seat || seat.isOut || !isVoter(seat)) fail("Só quem vota pode chamar a votação.");
+      const isOff = !seat || seat.isOut || !isVoter(seat) || hasFallen(table, seat.playerId);
+      if (isOff) fail("Só quem vota pode chamar a votação.");
       const { callVoteIds } = table.round;
       await ctx.db.patch("gameRounds", table.round._id, {
         callVoteIds: callVoteIds.includes(caller.player._id)
@@ -245,12 +248,26 @@ export const toggleCallVote = mutation({
 });
 
 export const vote = mutation({
-  args: { ...callerArgs, targetId: v.id("gamePlayers"), seenAt: phaseSeenAt },
+  /** A null target is "nobody", in the ballots that take it. */
+  args: { ...callerArgs, targetId: v.union(v.id("gamePlayers"), v.null()), seenAt: phaseSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await requireTable(ctx, caller);
     if (isStale(table, args.seenAt)) return null;
     await castVote(ctx, table, caller.player._id, args.targetId);
+    await maybeAdvance(ctx, caller.room._id);
+    return null;
+  },
+});
+
+/** The one thing everybody does at night, whatever they are. */
+export const pick = mutation({
+  args: { ...callerArgs, targetId: v.id("gamePlayers"), seenAt: phaseSeenAt },
+  handler: async (ctx, args): Promise<null> => {
+    const caller = await requirePlayer(ctx, args);
+    const table = await requireTable(ctx, caller);
+    if (isStale(table, args.seenAt)) return null;
+    await pickSomebody(ctx, table, caller.player._id, args.targetId);
     await maybeAdvance(ctx, caller.room._id);
     return null;
   },

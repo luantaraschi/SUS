@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { authTables } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import {
+  cityValidator,
   modeIdValidator,
   packRefValidator,
   phaseIdValidator,
@@ -101,6 +102,8 @@ export default defineSchema({
     duel: v.optional(v.object({ number: v.number(), playerIds: v.array(v.id("gamePlayers")) })),
     /** Knockout modes: rounds in a row, before this one, that took no life. */
     calmRounds: v.optional(v.number()),
+    /** Only in the mode with a city, from the first night on. */
+    city: v.optional(cityValidator),
     speaking: v.union(speakingValidator, v.null()),
     verdict: v.union(verdictValidator, v.null()),
     guessDraft: v.string(),
@@ -120,6 +123,8 @@ export default defineSchema({
     impostorDealBefore: v.optional(v.number()),
     /** Knockout modes: lives in hand when the round started. */
     lives: v.optional(v.number()),
+    /** Ghosts: when this one may ask for another scare. */
+    hauntReadyAt: v.optional(v.number()),
   })
     .index("by_round", ["roundId"])
     .index("by_room", ["roomId"]),
@@ -171,8 +176,11 @@ export default defineSchema({
     text: v.string(),
     targetId: v.union(v.id("gamePlayers"), v.null()),
     sentAt: v.number(),
+    /** Said among ghosts. Absent in what the whole room reads. */
+    isGhostly: v.optional(v.boolean()),
   })
-    .index("by_room", ["roomId"])
+    // Apart, so that neither the reads nor the limit of one talk ever feel the other.
+    .index("by_room", ["roomId", "isGhostly"])
     .index("by_player", ["playerId"]),
 
   typing: defineTable({

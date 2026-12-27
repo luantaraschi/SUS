@@ -5,6 +5,7 @@
 import type { Doc } from "../_generated/dataModel.js";
 import type { QueryCtx } from "../_generated/server.js";
 import { findPlayer, findRoom, type PlayerDoc, type RoomDoc } from "./access.js";
+import { cityResult, cityView, myCityView } from "./cityView.js";
 import { scoresOf } from "./core.js";
 import { findOfficialPack } from "./content.js";
 import { podiumOf, resultsOf, roundsOfMatch, type RoundResult } from "./finish.js";
@@ -68,9 +69,10 @@ function publicPlayer(
 }
 
 function packOf(room: RoomDoc): RoomView["pack"] {
+  const kind = MODES[room.modeId].content;
+  if (!kind) return null;
   const { ref } = room.pack;
-  const official =
-    ref.source === "official" ? findOfficialPack(MODES[room.modeId].content, ref.key) : null;
+  const official = ref.source === "official" ? findOfficialPack(kind, ref.key) : null;
   return {
     ref,
     title: official?.title ?? room.pack.title,
@@ -198,6 +200,7 @@ function resultView(table: LiveTable, result: RoundResult): RoundView["result"] 
     points: result.points,
     losses: result.losses ?? [],
     isLastRound: isLastRound(table),
+    city: cityResult(table),
   };
 }
 
@@ -244,6 +247,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
     prompt: promptView(table),
     lives: livesView(table),
     duel: round.duel ? { number: round.duel.number, playerIds: round.duel.playerIds } : null,
+    city: cityView(table, meId),
     impostorCount: round.impostorCount,
     masterId: round.masterId,
     participantIds: table.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId),
@@ -310,6 +314,7 @@ function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
       answer: null,
       voteTargetId: null,
       impostorIds: null,
+      city: null,
     };
   }
   const mine = table.submissions.filter((entry) => entry.playerId === meId);
@@ -331,6 +336,7 @@ function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
       seat.role === "master"
         ? table.seats.filter((other) => other.role === "impostor").map((other) => other.playerId)
         : null,
+    city: myCityView(table, meId),
   };
 }
 
