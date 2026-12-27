@@ -105,7 +105,7 @@ function Talk() {
               )}
             >
               {round.scale ? (
-                <ScaleSign scale={round.scale} slim={!hasWords} className={hasWords ? undefined : "mx-auto max-w-xl"} />
+                <ScaleSign scale={round.scale} slim={!hasWords} className={hasWords ? undefined : "mx-auto max-w-xl [@media(max-height:39rem)]:[--ruler-h:2.2rem]"} />
               ) : (
                 <div ref={slip} className="felt felt-velvet origin-bottom px-9 py-3 short:py-2 text-center [--radius-felt:0.7rem] sm:px-10 sm:py-6">
                   <h2
@@ -210,8 +210,18 @@ function OutLoud() {
   const { talk } = useMaterial();
   const prompts = promptsFor(talk);
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center [@media(max-height:46rem)]:py-4 short:py-3">
-      <p className={cn("display display-shadow max-w-2xl text-5xl sm:text-7xl short:text-4xl", round.scale && "[@media(max-height:44rem)]:text-4xl sm:[@media(max-height:52rem)]:text-5xl")}>{prompts[round.number % prompts.length]}</p>
+    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center [@media(max-height:46rem)]:py-4 [@media(max-height:42rem)]:gap-1 [@media(max-height:42rem)]:py-2">
+      <p
+        className={cn(
+          "display display-shadow max-w-2xl text-5xl short:text-4xl",
+          // As tall as the window allows, or it pushes the sign under the top bar.
+          round.scale
+            ? "max-sm:[@media(max-height:44rem)]:text-[clamp(1.75rem,14dvh-3.3rem,2.25rem)] sm:not-short:text-[clamp(2rem,15dvh-4.3rem,4.5rem)]"
+            : "sm:not-short:text-[clamp(2.25rem,16dvh-4.2rem,4.5rem)]",
+        )}
+      >
+        {prompts[round.number % prompts.length]}
+      </p>
       <p className="text-lg text-sand">{talk.outLoud}</p>
     </div>
   );

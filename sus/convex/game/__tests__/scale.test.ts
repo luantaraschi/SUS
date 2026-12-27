@@ -61,11 +61,11 @@ describe("the numbers", () => {
     expect(Math.max(...drawn)).toBeLessThan(0.14);
   });
 
-  test.each(["7", "sete", "Nota 7", "nota sete", "entre 6 e 8", "Um", "acho que uns 9", "10", "Acima de 5", "Os 7", "Dou 7"])("%s is just a number", (clue) => {
+  test.each(["7", "sete", "Nota 7", "nota sete", "entre 6 e 8", "Um", "acho que uns 9", "10", "Acima de 5", "Os 7", "Dou 7", "Maior que 5", "Pra mim é 7", "7 com certeza", "Nota um", "Eu diria um"])("%s is just a number", (clue) => {
     expect(isJustANumber(clue)).toBe(true);
   });
 
-  test.each(["Toy Story 3", "Um bolo", "Os sete anões", "Miojo cru", "Fusca 78", "", "?"])("%s is an example", (clue) => {
+  test.each(["Toy Story 3", "Um bolo", "Os sete anões", "Miojo cru", "Fusca 78", "Mais ou menos", "Uma nota", "24 por 7", "", "?"])("%s is an example", (clue) => {
     expect(isJustANumber(clue)).toBe(false);
   });
 

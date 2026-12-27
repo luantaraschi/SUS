@@ -19,9 +19,10 @@ const NUMBER_WORDS = [
 ] as const;
 /** What people put around a number and still say nothing but the number. */
 const FILLERS = new Set([
-  "a", "abaixo", "acho", "acima", "ate", "da", "daria", "de", "diria", "do", "dou", "e", "eh", "entre", "eu", "mais",
-  "menos", "meio", "nota", "numero", "o", "os", "ou", "para", "perto", "por", "pra", "que", "quase", "seria", "tipo",
-  "um", "uma", "umas", "uns", "vale",
+  "a", "abaixo", "acho", "acima", "ate", "certeza", "com", "da", "daria", "de", "diria", "do", "dou", "e", "eh", "entre",
+  "eu", "fica", "la", "maior", "mais", "menor", "menos", "meio", "mim", "no", "nota", "numero", "o", "os", "ou", "para",
+  "passa", "pelo", "perto", "ponto", "pontos", "pra", "que", "quase", "seria", "so", "tipo", "um", "uma", "umas", "uns",
+  "vale",
 ]);
 
 /** Packs keep both ends in one text: "horrível / perfeita". Null when one is missing. */
@@ -58,9 +59,11 @@ export function readHint(text: string): { from: number; to: number } | null {
 
 /** "7", "nota sete", "entre 6 e 8": nothing in there but numbers. "Toy Story 3" is an example. */
 export function isJustANumber(clue: string): boolean {
-  const tokens = normalizeText(clue).split(" ").filter((token) => !FILLERS.has(token));
+  const words = normalizeText(clue).split(" ");
+  const tokens = words.filter((token) => !FILLERS.has(token));
   const isNumber = (token: string) => /^\d+$/.test(token) || (NUMBER_WORDS as readonly string[]).includes(token);
-  return normalizeText(clue) === "um" || (tokens.length > 0 && tokens.every(isNumber));
+  // "Nota um": with nothing else to count, the article is the number.
+  return tokens.length > 0 ? tokens.every(isNumber) : words.includes("um");
 }
 
 /** The number itself inside an example: "os sete anões", for a 7. */
