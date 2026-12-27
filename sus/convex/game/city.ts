@@ -24,8 +24,13 @@ type Day = City["days"][number];
 
 /** An ordinary city takes four or five. Only a table that fell asleep for real gets here. */
 export const MAX_NIGHTS = 12;
-/** With fewer citizens awake, the rumour would point at whoever started it. */
-const RUMOR_CITIZENS = 3;
+/** So many in a row without a single choice, and nobody is playing any more. */
+export const IDLE_NIGHTS = 3;
+/**
+ * Marks it takes to make a rumour. Never how many citizens are left: a paper
+ * that stops printing it would tell what the last one to go was.
+ */
+const RUMOR_MARKS = 2;
 /** How much likelier a person is to get a role than a bot. Not certain, or no citizen would be human. */
 const HUMAN_WEIGHT = 4;
 
@@ -37,6 +42,15 @@ export const cityOf = (round: Pick<Doc<"gameRounds">, "city">): City => round.ci
 export const hasFallen = (table: Pick<Table, "round">, playerId: PlayerId): boolean =>
   table.round.city?.fallen.some((entry) => entry.playerId === playerId) ?? false;
 
+/** Taken, voted out, or gone out of the room by themselves. Always false in the other modes. */
+export const isOutOfCity = (table: Table, playerId: PlayerId): boolean =>
+  table.round.city !== undefined &&
+  table.seats.some((seat) => seat.playerId === playerId && (seat.isOut || hasFallen(table, playerId)));
+
+/** Whom the city itself sent away. They are ghosts for good, even if they close the door and come back. */
+export const wasTaken = (round: Pick<Doc<"gameRounds">, "city">, playerId: PlayerId): boolean =>
+  round.city?.fallen.some((entry) => entry.playerId === playerId && entry.how !== "left") ?? false;
+
 /** Still in the city and still in the match. Dropping the connection kills nobody. */
 export const living = (table: Table): Seat[] =>
   table.seats.filter((seat) => !seat.isOut && !hasFallen(table, seat.playerId));
@@ -44,8 +58,8 @@ export const living = (table: Table): Seat[] =>
 // ---------------------------------------------------------------------- roles
 
 export function killersFor(people: number): number {
-  if (people >= 11) return 3;
-  return people >= 7 ? 2 : 1;
+  if (people >= 12) return 3;
+  return people >= 8 ? 2 : 1;
 }
 
 /**
@@ -95,9 +109,9 @@ export function picksOf(table: Table): Ballot[] {
   });
 }
 
-/** Whom the angel covered on the night before the one being played. */
-const coveredBefore = (city: City): PlayerId | null =>
-  city.nights.find((night) => night.night === city.night - 1)?.protectedId ?? null;
+/** Whom the angel covered on the night before `night`, by default the one being played. */
+export const coveredBefore = (city: City, night = city.night): PlayerId | null =>
+  city.nights.find((entry) => entry.night === night - 1)?.protectedId ?? null;
 
 /**
  * What a choice is worth. Every choice is accepted, whoever makes it: a refusal
@@ -137,10 +151,11 @@ function resolveNight(table: Table, random: Random): Night {
   const seenId = choicesOf("detective")[0]?.targetId ?? null;
   const lostId = attackedId === protectedId ? null : attackedId;
 
-  const citizens = up.filter((seat) => seat.role === "crew").length;
-  const marked = citizens >= RUMOR_CITIZENS ? tallyVotes(choicesOf("crew")).leaders : [];
+  const marks = choicesOf("crew");
+  const { leaders: marked } = tallyVotes(marks);
+  const isHeard = marks.filter((mark) => mark.targetId === marked[0]).length >= RUMOR_MARKS;
   // The morning already has the news about whoever is missing.
-  const rumorId = marked.length === 1 && marked[0] !== lostId ? marked[0]! : null;
+  const rumorId = isHeard && marked.length === 1 && marked[0] !== lostId ? marked[0]! : null;
   const printed = city.nights.flatMap((night) => [night.headline, night.rumorText]);
   return {
     night: city.night,
@@ -165,8 +180,26 @@ export const fallAsleep = (round: Doc<"gameRounds">): City => {
 
 export function wakeUp(table: Table, random: Random): City {
   const city = cityOf(table.round);
-  return { ...city, nights: [...city.nights, resolveNight(table, random)] };
+  const visit = table.round.lastVisits?.night;
+  // Whatever the choice was worth: this only asks whether anybody is there.
+  const isIdle = !table.submissions.some((entry) => entry.kind === "pick" && entry.phaseSeq === visit);
+  return {
+    ...city,
+    nights: [...city.nights, resolveNight(table, random)],
+    idleNights: isIdle ? (city.idleNights ?? 0) + 1 : 0,
+  };
 }
+
+/** Nobody touched a house for nights: the city ends without a winner instead of playing alone. */
+export const isAsleepForGood = (table: Table): boolean => (cityOf(table.round).idleNights ?? 0) >= IDLE_NIGHTS;
+
+/**
+ * Before the first night nobody has done anything yet, so killers who all walk
+ * out leave no city to play, and nothing to win. From then on they are missed
+ * only when the table is told: see `winnerOf`.
+ */
+export const hasKillersToStart = (table: Table): boolean =>
+  table.round.city !== undefined || table.seats.some((seat) => seat.role === "impostor" && !seat.isOut);
 
 /** The last entry is told, and whoever it names is out. Doing it twice changes nothing. */
 function tellLast<T extends Night | Day>(
@@ -271,6 +304,12 @@ export function caughtIn(table: Table): PlayerId[] {
   return cityOf(table.round).days.flatMap((day) =>
     day.isTold && day.outId && killers.has(day.outId) ? [day.outId] : []
   );
+}
+
+/** The innocent ones the vote sent away. */
+export function blamedIn(table: Table): PlayerId[] {
+  const caught = new Set(caughtIn(table));
+  return cityOf(table.round).days.flatMap((day) => (day.isTold && day.outId && !caught.has(day.outId) ? [day.outId] : []));
 }
 
 export function cityPoints(table: Table): Points<PlayerId>[] {

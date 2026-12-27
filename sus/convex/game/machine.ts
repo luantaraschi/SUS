@@ -14,7 +14,7 @@ import { internal } from "../_generated/api.js";
 import type { Doc, Id } from "../_generated/dataModel.js";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server.js";
 import type { PlayerDoc, RoomDoc } from "./access.js";
-import { hasFallen } from "./city.js";
+import { hasFallen, wasTaken } from "./city.js";
 import { drawContent, snapshotPack } from "./content.js";
 import { majorityOf } from "./core.js";
 import { fail } from "./errors.js";
@@ -78,7 +78,8 @@ export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable
         playerId: seat.playerId,
         role: seat.role,
         secret: seat.secret,
-        isOut: seat.isOut || !person,
+        // A ghost who left and came back is still that ghost. The living who left stay out.
+        isOut: !person || (seat.isOut && (person.leftAt !== undefined || !wasTaken(round, seat.playerId))),
         isBot: person?.isBot ?? false,
         isOnline: person?.isOnline ?? false,
         lives: seat.lives ?? 0,

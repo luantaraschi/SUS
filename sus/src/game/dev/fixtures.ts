@@ -203,6 +203,8 @@ export function buildScene(options: SceneOptions): GameView {
     ...(worstId && (phase === "results" || options.revealed) ? [{ playerId: worstId, reason: how }] : []),
   ];
   const doneIds = (isKnockout && (phase === "answering" || phase === "duel") ? (phase === "duel" ? duelists : standing) : seated).filter((id, index) => (id === me.id ? options.done : index % 2 === 1));
+  const town = modeInfo(mode).hasCity ? buildCity(options, seated, me.id, options.ghost) : null;
+  const done = town ? doneIds.filter((id) => town.living.includes(id)) : doneIds;
   const targets = inDuel ? duelists : picks.filter((pick) => pick.text).map((pick) => pick.playerId);
   const knockoutBallots: Ballot[] =
     how === "blank" || options.outcome === "silent" || options.outcome === "void" || options.outcome === "spared"
@@ -212,7 +214,6 @@ export function buildScene(options: SceneOptions): GameView {
           const targetId = wanted === voterId ? targets.find((id) => id !== voterId) : wanted;
           return targetId ? [{ voterId, targetId }] : [];
         });
-  const town = modeInfo(mode).hasCity ? buildCity(options, seated, me.id, options.ghost) : null;
   const firstBallotAt = 1800;
   const suspenseAt = firstBallotAt + (town?.ballots ?? (isKnockout ? knockoutBallots : ballots)).length * 700;
   const length: Partial<Record<PhaseId, number>> = {
@@ -260,7 +261,8 @@ export function buildScene(options: SceneOptions): GameView {
         gate: {
           kind: phase === "night" ? "pick" : phase === "answering" || phase === "duel" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "results" ? "ready" : "none",
           eligibleIds: isKnockout && phase === "answering" ? standing : isKnockout && phase === "duel" ? duelists : (town?.living ?? seated),
-          doneIds: town ? doneIds.filter((id) => town.living.includes(id)) : doneIds,
+          doneIds: phase === "night" ? done.filter((id) => id === me.id) : done,
+          doneCount: done.length,
         },
         clues: options.outLoud
           ? seated.map((playerId) => ({ playerId, text: null, lap: 1 }))
@@ -378,6 +380,7 @@ export function buildScene(options: SceneOptions): GameView {
               : { kind: !isWord ? "question" : role === "impostor" && !susIsUnaware ? "hint" : "word", text: mine },
           isReady: options.done,
           answer: options.done ? (isKnockout ? "Pelé" : "Umas três") : null,
+          hasLeft: false,
           city: town?.my ?? null,
           voteTargetId: options.done && !town?.my?.votedNobody && (phase === "voting" || phase === "runoff") ? seated[1] : null,
           impostorIds: role === "master" ? impostorIds : null,
@@ -401,6 +404,7 @@ export function buildScene(options: SceneOptions): GameView {
               { id: "chameleon", playerId: pid(0), value: 2 },
               { id: "magnet", playerId: pid(2), value: 6 },
             ],
+            winnerIds: town && options.outcome !== "void" ? players.filter((_, index) => index % 3 !== 1).map(({ id }) => id) : null,
             rematchIds: [pid(1)],
             rematchNeeded: Math.floor(count / 2) + 1,
           }

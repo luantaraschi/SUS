@@ -217,7 +217,7 @@ export type MyCityView = {
   isGhost: boolean;
   /** Tonight's choice, whatever it is worth for this role. */
   pickId: PlayerId | null;
-  /** The choice of the night before. */
+  /** Angel: who was really covered last night, and so cannot be tonight. */
   lastPickId: PlayerId | null;
   /** Said "nobody leaves today" in the ballot that is open. */
   votedNobody: boolean;
@@ -290,8 +290,11 @@ export type GateView = {
   /**
    * When somebody leaves during a ballot, whoever voted for them has to vote
    * again. Only that voter is told, by missing from their own `doneIds`.
+   * At night ("pick") it holds the reader and nobody else.
    */
   doneIds: PlayerId[];
+  /** How many are done. At night it is all anybody learns. */
+  doneCount: number;
 };
 
 export type RoundView = {
@@ -360,6 +363,8 @@ export type MyRoundView = {
   voteTargetId: PlayerId | null;
   /** Master only. */
   impostorIds: PlayerId[] | null;
+  /** Had a seat this round, left the room and came back: watches until the next one. */
+  hasLeft: boolean;
   /** Null for the audience, and in the modes without a city. */
   city: MyCityView | null;
 };
@@ -386,6 +391,8 @@ export type MatchSummary = {
     outAt?: number;
   }[];
   awards: Award[];
+  /** Modes where a whole side wins: everybody on it. Null where first place wins. */
+  winnerIds: PlayerId[] | null;
   rematchIds: PlayerId[];
   rematchNeeded: number;
 };

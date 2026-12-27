@@ -1,7 +1,7 @@
 /** The city that sleeps: what each night does, and what nobody alive may ever learn from the server. */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../../_generated/api.js";
-import { dealCity, killersFor, MAX_NIGHTS } from "../city.js";
+import { dealCity, IDLE_NIGHTS, killersFor, MAX_NIGHTS } from "../city.js";
 import { CALM_LINES, LOST_LINES, NIGHT, RUMOR_LINES } from "../gazette.js";
 import type { GameView, PhaseId, RoleId } from "../types.js";
 import { Game } from "./harness.helper.js";
@@ -54,9 +54,9 @@ const NIGHT_ONE = { Ana: "Edu", Bia: "Caio", Caio: "Edu", Duda: "Edu", Edu: "Gil
 describe("the living", () => {
   /** What is legitimately theirs taken out, so what is left must be the same for everybody. */
   function shape({ round, my, me }: GameView) {
-    const { doneIds, ...gate } = round!.gate;
     return {
-      round: { ...round, gate: { ...gate, done: doneIds.length } },
+      // Of the choices of the night, each one gets their own mark and how many there are.
+      round: { ...round, gate: round!.phase === "night" ? { ...round!.gate, doneIds: null } : round!.gate },
       my: {
         ...my,
         role: null,
@@ -205,6 +205,11 @@ describe("ghosts", () => {
   const hear = async (game: Game, name: string) =>
     (await game.t.query(api.game.social.recent, game.who(name))).map((event) => event.text);
 
+  const comeBack = async (game: Game, name: string) => {
+    await game.t.mutation(api.game.lobby.leave, game.who(name));
+    await game.join(name);
+  };
+
   test("see every role and every choice live, even after the connection drops", async () => {
     const game = await haunted();
     await game.waitFor("night");
@@ -232,12 +237,51 @@ describe("ghosts", () => {
     expect(my!.role).toBe("crew");
   });
 
-  test("whoever leaves for good and returns is audience, and sees no role", async () => {
+  test("a ghost who leaves and comes back is still a ghost, and the living still cannot hear them", async () => {
     const game = await haunted();
-    await game.t.mutation(api.game.lobby.leave, game.who("Edu"));
-    await game.join("Edu");
+    await game.waitFor("discussion");
+    await comeBack(game, "Edu");
     const { round, my } = await game.view("Edu");
-    expect([round!.city!.beyond, my!.role, my!.city]).toEqual([null, "spectator", null]);
+    expect([round!.city!.beyond!.roles.length, my!.role, my!.city!.isGhost]).toEqual([7, "crew", true]);
+    await say(game, "Edu", "foi Caio");
+    await game.t.mutation(api.game.social.setTyping, { ...game.who("Edu"), typing: true });
+    for (const name of ["Gil", "Caio", "Hugo"]) {
+      expect(await hear(game, name)).toEqual([]);
+      expect(await game.t.query(api.game.social.typing, game.who(name))).toEqual([]);
+    }
+    expect(await hear(game, "Edu")).toEqual(["foi Caio"]);
+    await game.t.mutation(api.game.haunts.haunt, game.who("Edu"));
+  });
+
+  test("whoever leaves alive and comes back only watches, in silence, until the results", async () => {
+    const words = new Set<string>();
+    for (const leaver of ["Caio", "Ana", "Fabi"]) {
+      const game = await haunted();
+      await game.waitFor("discussion");
+      await comeBack(game, leaver);
+      const target = await game.id("Gil");
+      const tries = async () => {
+        for (const [kind, text] of [["text", "fui eu"], ["emoji", "heart"], ["throw", "tomato"]] as const) {
+          const attempt = game.t.mutation(api.game.social.send, { ...game.who(leaver), kind, text, targetId: target });
+          words.add(await attempt.then(() => "sent", (error: Error) => error.message));
+        }
+        await game.t.mutation(api.game.social.setTyping, { ...game.who(leaver), typing: true });
+        expect(await game.t.query(api.game.social.typing, game.who("Gil"))).toEqual([]);
+        expect(await hear(game, "Gil")).toEqual([]);
+        const { round, my } = await game.view(leaver);
+        expect([round!.city!.beyond, my!.role, my!.city, my!.hasLeft]).toEqual([null, "spectator", null, true]);
+      };
+      await tries();
+      // The papers told that they left. That does not make a ghost of them.
+      await game.waitFor("night");
+      await tries();
+      await game.waitFor("results", 60 * 60_000);
+      await say(game, leaver, "agora sim");
+      expect(await hear(game, "Gil")).toEqual(["agora sim"]);
+    }
+    // The same answer whatever they were, or it would say what they were.
+    expect(words.size).toBe(1);
+    expect([...words][0]).toContain("saiu");
   });
 
   test("the audience sees no role at all until the end", async () => {
@@ -292,6 +336,29 @@ describe("ghosts", () => {
     await game.waitFor("night");
     await expect(game.pick("Edu", "Caio")).rejects.toThrow();
     await expect(game.pick("Gil", "Edu")).rejects.toThrow();
+  });
+
+  test("a host who is gone neither opens the ballot nor hurries the living", async () => {
+    const roles: Record<string, RoleId> = { Bia: "angel", Edu: "detective", Caio: "impostor", Duda: "impostor" };
+    const game = await asleep(TABLE, roles);
+    await sleep(game, { Caio: "Ana", Duda: "Ana" });
+    expect((await game.view("Ana")).me!.isHost).toBe(true);
+    await game.waitFor("discussion");
+    await expect(game.call("Ana")).rejects.toThrow("Só quem vota");
+    await expect(game.skip("Ana")).rejects.toThrow("vivos");
+    await game.waitFor("voting");
+    await expect(game.skip("Ana")).rejects.toThrow("vivos");
+    await game.vote("Bia", "Gil");
+    await game.vote("Gil", "Bia");
+    await game.waitFor("runoff");
+    await expect(game.skip("Ana")).rejects.toThrow("vivos");
+    await game.waitFor("verdict");
+    // Nobody is choosing anything here: any host may.
+    await game.skip("Ana");
+    expect(await game.phase()).toBe("night");
+    await game.wait(NIGHT.least);
+    await expect(game.skip("Ana")).rejects.toThrow("vivos");
+    expect(await game.phase()).toBe("night");
   });
 
   test("scare the stage later, without saying who, and not all the time", async () => {
@@ -363,19 +430,81 @@ describe("the night", () => {
     expect(await fallen(game)).toEqual(["Edu"]);
   });
 
+  test("the host cannot wake the city before the minimum", async () => {
+    const game = await asleep();
+    await expect(game.skip("Ana")).rejects.toThrow("mal começou");
+    expect(await game.phase()).toBe("night");
+    await game.wait(NIGHT.least);
+    await game.skip("Ana");
+    expect(await game.phase()).toBe("dawn");
+  });
+
+  test("how many chose is public, and who did is not", async () => {
+    const game = await asleep(TABLE, ROLES, "Hugo");
+    await game.pick("Caio", "Edu");
+    await game.pick("Gil", "Ana");
+    const gateOf = async (name: string) => (await game.view(name)).round!.gate;
+    for (const name of ["Ana", "Bia", "Duda", "Hugo"]) expect(await gateOf(name)).toMatchObject({ doneIds: [], doneCount: 2 });
+    for (const name of ["Caio", "Gil"]) {
+      expect(await gateOf(name)).toMatchObject({ doneIds: [await game.id(name)], doneCount: 2 });
+    }
+    // By day the table sees who already voted, like in every other mode.
+    await game.waitFor("voting");
+    await game.vote("Gil", "Caio");
+    expect(await gateOf("Ana")).toMatchObject({ doneIds: [await game.id("Gil")], doneCount: 1 });
+  });
+
+  test("the angel's card names whom the last night really covered, and nobody else's card says a thing", async () => {
+    const game = await asleep();
+    const last = async (name: string) => {
+      const id = (await game.view(name)).my!.city!.lastPickId;
+      return id && (await namesIn(game, [id]))[0];
+    };
+    expect(await last("Ana")).toBeNull();
+    await sleep(game, { Ana: "Gil", Bia: "Caio", Fabi: "Caio" });
+    expect([await last("Ana"), await last("Bia"), await last("Fabi")]).toEqual(["Gil", null, null]);
+    await game.waitFor("night");
+    expect(await last("Ana")).toBe("Gil");
+    // Again the same one: it is worth nothing, so tomorrow it is allowed.
+    await sleep(game, { Ana: "Gil", Caio: "Gil", Duda: "Gil" });
+    expect(await fallen(game)).toEqual(["Gil"]);
+    expect(await last("Ana")).toBeNull();
+    await sleep(game, { Ana: "Fabi" });
+    expect(await last("Ana")).toBe("Fabi");
+    // A night asleep covers nobody.
+    await sleep(game, { Fabi: "Edu" });
+    expect(await last("Ana")).toBeNull();
+  });
+
+  const rumors = async (game: Game) =>
+    await namesIn(game, (await game.view("Bia")).round!.city!.papers.flatMap(({ rumor }) => (rumor ? [rumor.playerId] : [])));
+
   test("the rumour only comes from citizens, with a single leader and no number", async () => {
     const game = await asleep();
     await sleep(game, { ...NIGHT_ONE, Ana: "Fabi", Bia: "Fabi" });
     const { papers } = (await game.view("Bia")).round!.city!;
-    expect(await namesIn(game, [papers[0]!.rumor!.playerId])).toEqual(["Gil"]);
+    expect(await rumors(game)).toEqual(["Gil"]);
     expect(RUMOR_LINES).toContain(papers[0]!.rumor!.text);
-    // Two citizens left: it would point at whoever wrote it.
-    expect(await fallen(game)).toEqual(["Edu"]);
-    await sleep(game, { Fabi: "Gil", Gil: "Fabi" });
-    expect((await game.view("Bia")).round!.city!.papers[1]!.rumor).toBeNull();
     const tied = await asleep();
     await sleep(tied, { Edu: "Gil", Fabi: "Ana" });
-    expect((await tied.view("Bia")).round!.city!.papers[0]!.rumor).toBeNull();
+    expect(await rumors(tied)).toEqual([]);
+  });
+
+  test("two marks make a rumour, one does not, however many citizens there are", async () => {
+    const alone = await asleep();
+    await sleep(alone, { Edu: "Caio" });
+    expect(await rumors(alone)).toEqual([]);
+    // Two citizens left: the paper goes on as before, or its silence would tell what the lost one was.
+    const game = await asleep();
+    await sleep(game, { Caio: "Edu", Duda: "Edu" });
+    await sleep(game, { Fabi: "Caio", Gil: "Caio" });
+    expect(await rumors(game)).toEqual(["Caio"]);
+  });
+
+  test("five people get a rumour too", async () => {
+    const game = await asleep(TABLE.slice(0, 5), { Ana: "angel", Bia: "detective", Caio: "impostor" });
+    await sleep(game, { Duda: "Caio", Edu: "Caio" });
+    expect(await rumors(game)).toEqual(["Caio"]);
   });
 });
 
@@ -417,6 +546,11 @@ describe("the day", () => {
 });
 
 describe("a whole city", () => {
+  const comeAndGo = async (game: Game, name: string) => {
+    await game.t.mutation(api.game.lobby.leave, game.who(name));
+    await game.join(name);
+  };
+
   test("wins when the last killer goes, and only then is everything told", async () => {
     const game = await asleep();
     await sleep(game, { Caio: "Gil", Duda: "Gil", Bia: "Caio" });
@@ -449,12 +583,68 @@ describe("a whole city", () => {
     await game.waitFor("results");
   });
 
-  test("ends some night even when nobody ever does anything", async () => {
+  test("ends after three nights in a row when nobody does anything", async () => {
     const game = await asleep();
     await game.waitFor("results", 60 * 60_000);
     const { result, city } = (await game.view("Ana")).round!;
-    expect([result!.outcome, city!.night, result!.points]).toEqual(["void", MAX_NIGHTS, []]);
+    expect([result!.outcome, city!.night, result!.points]).toEqual(["void", IDLE_NIGHTS, []]);
   }, 60_000);
+
+  test("one single choice is enough to keep it awake, but not for ever", async () => {
+    const game = await asleep();
+    await sleep(game, {});
+    await sleep(game, {});
+    // Worth nothing, and still somebody is there.
+    await sleep(game, { Bia: "Bia" });
+    await sleep(game, {});
+    await sleep(game, {});
+    await game.waitFor("night");
+    expect((await game.round()).city!.night).toBe(6);
+    for (let night = 6; night <= MAX_NIGHTS; night += 1) await sleep(game, { Bia: "Bia" });
+    await game.waitFor("results");
+    const { result, city } = (await game.view("Ana")).round!;
+    expect([result!.outcome, city!.night]).toEqual(["void", MAX_NIGHTS]);
+  }, 60_000);
+
+  test("without killers before the first night there was no city: nobody wins and nobody scores", async () => {
+    const game = await Game.open(TABLE, { modeId: "city" });
+    await game.start();
+    await game.rigRoles(ROLES);
+    await game.waitFor("deal");
+    await game.t.mutation(api.game.lobby.leave, game.who("Caio"));
+    expect(await game.phase()).toBe("deal");
+    await game.t.mutation(api.game.lobby.leave, game.who("Duda"));
+    expect(await game.phase()).toBe("results");
+    const { result } = (await game.view("Ana")).round!;
+    expect([result!.outcome, result!.points]).toEqual(["void", []]);
+    for (const name of ["Caio", "Duda"]) game.online.delete(name);
+    await game.readyAll(["Ana", "Bia", "Edu", "Fabi", "Gil"]);
+    expect((await game.view("Ana")).players.map(({ wins }) => wins)).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  test("is won by the whole side, standing or not, and by nobody else", async () => {
+    const game = await asleep();
+    await sleep(game, { Caio: "Gil", Duda: "Gil" });
+    await comeAndGo(game, "Gil");
+    await ballot(game, { Ana: "Caio", Bia: "Caio", Edu: "Caio", Fabi: "Caio" });
+    await sleep(game, {});
+    // An innocent takes the blame before the end.
+    await ballot(game, { Ana: "Edu", Bia: "Edu", Duda: "Edu" });
+    await sleep(game, {});
+    await ballot(game, { Ana: "Duda", Bia: "Duda", Fabi: "Duda" });
+    await game.waitFor("results");
+    expect((await game.view("Ana")).round!.result!.outcome).toBe("cityWon");
+    await game.readyAll(TABLE);
+    const { match, players, room } = await game.view("Ana");
+    expect(room.status).toBe("finished");
+    const winners = players.filter(({ wins }) => wins === 1).map(({ name }) => name);
+    expect(winners.sort()).toEqual(["Ana", "Bia", "Edu", "Fabi", "Gil"]);
+    expect(match!.winnerIds).toHaveLength(5);
+    const history = await game.t.run(async (ctx) => await ctx.db.query("gameHistory").collect());
+    expect(history.filter(({ won }) => won)).toHaveLength(5);
+    expect(history).toHaveLength(7);
+    expect(match!.awards).toContainEqual({ id: "scapegoat", playerId: await game.id("Edu"), value: 1 });
+  });
 
   test("goes on through every browser closed, and is still there", async () => {
     const game = await asleep();
@@ -514,7 +704,7 @@ describe("the deal", () => {
         expect([many("impostor"), many("angel"), many("detective")]).toEqual([killersFor(count), 1, 1]);
       }
     }
-    expect([5, 6, 7, 10, 11, 12].map(killersFor)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([5, 6, 7, 8, 9, 10, 11, 12].map(killersFor)).toEqual([1, 1, 1, 2, 2, 2, 2, 3]);
   });
 
   test("with three people or more, a bot only kills when half of them already do", () => {

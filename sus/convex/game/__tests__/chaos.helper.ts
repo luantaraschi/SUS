@@ -408,7 +408,11 @@ class Referee {
     const { round, my, me } = view;
     if (!round?.city || round.phase === "results") return;
     const seat = now.seats.find((entry) => entry.playerId === me!.id && !entry.isOut);
-    const isGhost = round.city.fallen.some((entry) => entry.playerId === me!.id) && seat !== undefined;
+    // Closing the door does not wake the dead: they come back as the ghosts they were.
+    const hadSeat = now.seats.some((entry) => entry.playerId === me!.id);
+    const isGhost =
+      hadSeat && round.city.fallen.some((entry) => entry.playerId === me!.id && (entry.how !== "left" || seat !== undefined));
+    demand(round.phase !== "night" || round.gate.doneIds.every((id) => id === me!.id), "nobody learns who chose tonight");
     demand((round.city.beyond !== null) === isGhost, "only a ghost sees through the walls", round.phase);
     if (isGhost) return;
     const { role, city, ...rest } = my!;

@@ -95,6 +95,8 @@ export type ModeDefinition = {
   isKnockout?: boolean;
   /** Who gets which role, in modes with more of them than impostor and crew. */
   dealRoles?: (people: ImpostorCandidate<PlayerId>[], random: Random) => Map<PlayerId, RoleId>;
+  /** The match goes to everybody on the side that won most rounds, whatever their points. */
+  winsBySide?: true;
   /** Replaces the rule about how many people, and of which side, a round needs to go on. */
   canGoOn?: (table: Table) => boolean;
   firstPhase: PhaseId;

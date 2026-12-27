@@ -9,6 +9,7 @@ const view = (role: MyRoundView["role"], secret: MyRoundView["secret"]): MyRound
   answer: null,
   voteTargetId: null,
   impostorIds: null,
+  hasLeft: false,
   city: null,
 });
 const read = (my: MyRoundView, mode: Parameters<typeof secretCopy>[1]) => {

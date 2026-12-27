@@ -4,7 +4,7 @@
  */
 import type { QueryCtx } from "../_generated/server.js";
 import type { RoomDoc } from "./access.js";
-import { cityOf, hasFallen, partnersOf, picksOf, type City } from "./city.js";
+import { cityOf, coveredBefore, hasFallen, partnersOf, picksOf, type City } from "./city.js";
 import { loadTable, type LiveTable } from "./machine.js";
 import { MODES } from "./modes/index.js";
 import { seatOf } from "./modes/shared.js";
@@ -19,6 +19,13 @@ export const cityTable = async (ctx: QueryCtx, room: RoomDoc): Promise<LiveTable
 /** Ghosts talk among themselves until the city is over. Then everybody is back in the open. */
 export const talksAsGhost = (table: LiveTable | null, playerId: PlayerId): boolean =>
   table !== null && table.round.phase !== "results" && isGhost(table, playerId);
+
+/**
+ * Had a seat in this city, left it alive and came back. They may know what they
+ * were, and who else was, so they only watch until everything is told.
+ */
+export const isMuted = (table: LiveTable | null, playerId: PlayerId): boolean =>
+  table !== null && table.round.phase !== "results" && seatOf(table, playerId)?.isOut === true;
 
 /** Only what the table was already told. A morning still being read is not here. */
 const papersOf = (city: City): CityPaper[] =>
@@ -57,7 +64,7 @@ function truthOf(table: LiveTable): CityTruth {
   };
 }
 
-/** Dead, dealt in and still in the room. Whoever left and came back is audience. */
+/** Dealt in, taken by the city, and in the room. Whoever walked out alive and came back only watches. */
 export function isGhost(table: LiveTable, meId: PlayerId): boolean {
   const seat = seatOf(table, meId);
   return seat !== null && !seat.isOut && hasFallen(table, meId);
@@ -91,7 +98,6 @@ export function myCityView(table: LiveTable, meId: PlayerId): MyCityView | null 
   const mine = table.submissions.filter((entry) => entry.playerId === meId);
   const picks = mine.filter((entry) => entry.kind === "pick");
   const tonight = phase === "night" ? picks.find((entry) => entry.phaseSeq === phaseSeq) : undefined;
-  const before = picks.filter((entry) => entry !== tonight).at(-1);
   const partnerIds = partnersOf(table, seat);
   const isHere = (id: PlayerId | undefined) => id !== undefined && seatOf(table, id)?.isOut === false;
   const vote = mine.find((entry) => entry.kind === "vote" && entry.phaseSeq === phaseSeq);
@@ -99,7 +105,8 @@ export function myCityView(table: LiveTable, meId: PlayerId): MyCityView | null 
   return {
     isGhost: amGhost,
     pickId: isHere(tonight?.targetId) ? tonight!.targetId! : null,
-    lastPickId: before?.targetId ?? null,
+    // By day it speaks of the night that comes.
+    lastPickId: seat.role === "angel" ? coveredBefore(city, phase === "night" ? city.night : city.night + 1) : null,
     votedNobody: vote !== undefined && vote.targetId === undefined,
     partnerIds,
     partnerPicks:

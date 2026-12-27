@@ -120,6 +120,8 @@ export const podiumValidator = v.object({
       value: v.number(),
     })
   ),
+  /** Modes where a whole side wins. Left out, first place does. */
+  winnerIds: v.optional(v.array(v.id("gamePlayers"))),
 });
 
 export const roundResultValidator = v.object({
@@ -162,6 +164,8 @@ export const roundResultValidator = v.object({
   duelIds: v.optional(v.array(v.id("gamePlayers"))),
   /** City only: the killers the ballots took out. There may be several, so `accusedId` is null. */
   caughtIds: v.optional(v.array(v.id("gamePlayers"))),
+  /** City: the innocent ones it sent away. */
+  blamedIds: v.optional(v.array(v.id("gamePlayers"))),
 });
 
 export const submissionKindValidator = v.union(
@@ -223,4 +227,6 @@ export const cityValidator = v.object({
   ),
   /** The stage rests until then, whoever asks. */
   hauntReadyAt: v.number(),
+  /** How many nights in a row, up to the last one, nobody chose anything. */
+  idleNights: v.optional(v.number()),
 });

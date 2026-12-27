@@ -4,7 +4,7 @@ import type { Id } from "../_generated/dataModel.js";
 import { internalMutation, mutation, query, type QueryCtx } from "../_generated/server.js";
 import { findPlayer, findRoom, type RoomDoc } from "./access.js";
 import { requirePlayer } from "./caller.js";
-import { cityTable, talksAsGhost } from "./cityView.js";
+import { cityTable, isMuted, talksAsGhost } from "./cityView.js";
 import { fail } from "./errors.js";
 import { cancelJob } from "./jobs.js";
 import { specOf } from "./machine.js";
@@ -40,6 +40,8 @@ export const send = mutation({
     if (!text) return null;
 
     const table = await cityTable(ctx, room);
+    // Before anything else, and in the same words whatever they were.
+    if (isMuted(table, player._id)) fail("Você saiu desta cidade. Dá para falar de novo no resultado.");
     const isGhostly = talksAsGhost(table, player._id);
     if (isGhostly && args.kind === "throw") fail("Tomate atravessa a mão de fantasma.");
     // The same for everybody who is not a ghost, audience included.
@@ -124,6 +126,7 @@ export const setTyping = mutation({
       return null;
     }
     const table = await cityTable(ctx, room);
+    if (isMuted(table, player._id)) return null;
     if (table && specOf(table).isHushed && !talksAsGhost(table, player._id)) return null;
     const existing = await typingRowOf(ctx, player._id);
     await cancelJob(ctx, existing?.jobId ?? null);

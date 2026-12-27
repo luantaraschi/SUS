@@ -437,6 +437,8 @@ export const updateMe = mutation({
   args: { ...callerArgs, ...profileArgs },
   handler: async (ctx, args): Promise<null> => {
     const { room, player } = await requirePlayer(ctx, args);
+    // A new name is a message to the whole table, and some people there may not speak.
+    if (room.status === "playing") fail("Nome e boneco só mudam fora da partida.");
     const profile = readProfile(args);
     checkNameIsFree(await peopleIn(ctx, room._id), profile.name, player._id);
     await ctx.db.patch("gamePlayers", player._id, profile);

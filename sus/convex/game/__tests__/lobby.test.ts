@@ -114,6 +114,21 @@ describe("the lobby", () => {
     await expect(game.join("Duda")).rejects.toThrow("cheia");
   });
 
+  test.each(["word", "city"] as const)("nobody changes name or puppet in the middle of a match of %s", async (modeId) => {
+    const names = ["Ana", "Bia", "Caio", "Duda", "Edu"];
+    const game = await Game.open(names, { modeId });
+    const rename = (name: string) =>
+      game.t.mutation(api.game.lobby.updateMe, { ...game.who("Bia"), name, avatarSeed: "boto" });
+    await rename("Bela");
+    expect((await game.view("Bia")).me).toMatchObject({ name: "Bela", avatar: { seed: "boto" } });
+    await game.start();
+    await expect(rename("Foi o Caio")).rejects.toThrow("partida");
+    expect((await game.view("Bia")).me!.name).toBe("Bela");
+    await game.t.mutation(api.game.match.backToLobby, game.who("Ana"));
+    await rename("Bia");
+    expect((await game.view("Bia")).me!.name).toBe("Bia");
+  });
+
   test("photos come from the project's own storage or from the login", async () => {
     const photo = async (avatarImageUrl: string) => {
       const game = await Game.open(["Ana"]);

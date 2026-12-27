@@ -1,9 +1,12 @@
 import {
+  blamedIn,
   caughtIn,
   cityPoints,
   closeDay,
   dealCity,
   fallAsleep,
+  hasKillersToStart,
+  isAsleepForGood,
   isCityOver,
   living,
   namedBallots,
@@ -44,7 +47,7 @@ const dawn: PhaseSpec = {
   enter: (table, _now, random) => ({ city: wakeUp(table, random) }),
   revealAt: () => DAWN.revealAt,
   tell: tellNight,
-  next: (table) => (winnerOf(table) ? "results" : "discussion"),
+  next: (table) => (winnerOf(table) || isAsleepForGood(table) ? "results" : "discussion"),
 };
 
 const verdict: PhaseSpec = {
@@ -87,7 +90,8 @@ export const cityMode: ModeDefinition = {
   dealAt: "deal",
   dealRoles: dealCity,
   // Somebody leaving must not end the city: it would tell what they were.
-  canGoOn: (table) => living(table).length >= 2,
+  canGoOn: (table) => living(table).length >= 2 && hasKillersToStart(table),
+  winsBySide: true,
   phases: {
     intro: intro("deal"),
     deal: deal("night"),
@@ -121,6 +125,7 @@ export const cityMode: ModeDefinition = {
             guess: null,
             points: winner === null ? [] : cityPoints(table).filter((entry) => isHere.has(entry.playerId)),
             caughtIds: caughtIn(table),
+            blamedIds: blamedIn(table),
           },
         };
       },

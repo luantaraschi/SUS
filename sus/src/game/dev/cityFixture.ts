@@ -2,7 +2,7 @@ import type { Ballot, CityBallot, CityNight, CityTruth, CityView, Fallen, MyCity
 import { CALM_LINES, DAWN, LOST_LINES, RUMOR_LINES } from "../../../convex/game/gazette";
 import type { SceneOptions } from "./fixtures";
 
-const killersFor = (people: number) => (people >= 11 ? 3 : people >= 7 ? 2 : 1);
+const killersFor = (people: number) => (people >= 12 ? 3 : people >= 8 ? 2 : 1);
 
 type CityScene = { city: CityView; my: MyCityView | null; truth: CityTruth; ballots: CityBallot[]; outId: PlayerId | null; living: PlayerId[]; points: PointEntry[]; killerIds: PlayerId[] };
 

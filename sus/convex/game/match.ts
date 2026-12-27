@@ -19,7 +19,7 @@ import {
   type LiveTable,
 } from "./machine.js";
 import { decodeInk } from "./ink.js";
-import { hasFallen } from "./city.js";
+import { hasFallen, isOutOfCity } from "./city.js";
 import { isVoter, seatOf } from "./modes/shared.js";
 import {
   castVote,
@@ -229,7 +229,7 @@ export const toggleCallVote = mutation({
     const table = await loadTable(ctx, caller.room);
     const target = table && ballotToCall(table);
     if (!table || !target || isStale(table, args.seenAt)) return null;
-    if (caller.isHost) {
+    if (caller.isHost && !isOutOfCity(table, caller.player._id)) {
       await openBallot(ctx, table, target);
     } else {
       const seat = seatOf(table, caller.player._id);
@@ -338,15 +338,20 @@ export const hostSkip = mutation({
     seenAt: v.optional(v.number()),
   },
   handler: async (ctx, { seenAt, ...args }): Promise<null> => {
-    const { room } = await requireHost(ctx, args);
+    const { room, player } = await requireHost(ctx, args);
     const table = await loadTable(ctx, room);
     if (!table) return null;
     const { round } = table;
-    const openedAt = round.speaking && specOf(table).turns
+    const spec = specOf(table);
+    const openedAt = round.speaking && spec.turns
       ? round.speaking.turnStartedAt
       : round.phaseStartedAt;
     if (seenAt !== undefined && seenAt !== openedAt) return null;
     if (Date.now() - openedAt < SKIP_DEBOUNCE_MS) return null;
+    // Ending the talk opens the ballot, so it belongs with the choices.
+    const isForTheLiving = spec.gate === "pick" || spec.gate === "vote" || spec.callVoteTo !== undefined;
+    if (isForTheLiving && isOutOfCity(table, player._id)) fail("Agora é com os vivos. Quem está fora da cidade não apressa ninguém.");
+    if (spec.leastMs !== undefined && Date.now() - openedAt < spec.leastMs) fail("A noite mal começou. Espere mais um pouco.");
     await forceAdvance(ctx, table);
     await maybeAdvance(ctx, room._id);
     return null;

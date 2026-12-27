@@ -183,6 +183,8 @@ export type FinishedRound<Id extends string> = {
   accusedId: Id | null;
   /** Where a round votes several people out: the impostors among them. */
   caughtIds?: readonly Id[];
+  /** The others it sent away with them. */
+  blamedIds?: readonly Id[];
   ballots: readonly Vote<Id>[];
   points: readonly Points<Id>[];
 };
@@ -249,7 +251,7 @@ export function statsOf<Id extends string>(
       if (round.accusedId === playerId || round.caughtIds?.includes(playerId)) stats.timesDetected += 1;
       else stats.timesSurvived += 1;
       if (votes === 0) stats.untouched += 1;
-    } else if (round.accusedId === playerId) {
+    } else if (round.accusedId === playerId || round.blamedIds?.includes(playerId)) {
       stats.wronglyAccused += 1;
     }
     for (const entry of round.points) {
