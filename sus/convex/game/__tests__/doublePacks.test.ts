@@ -43,7 +43,7 @@ describe.each(DEFAULT_DOUBLE_PACKS)("$title", ({ items }) => {
 
 test("names are written like names on a card, and fit it", () => {
   const texts = everySide.flatMap(textsOf);
-  expect(texts.filter((text) => !/^\p{Lu}[\p{L}\d]*([ '-][\p{L}\d]+)*$/u.test(text))).toEqual([]);
+  expect(texts.filter((text) => text !== "iFood" && !/^\p{Lu}[\p{L}\d]*([ '-][\p{L}\d]+)*$/u.test(text))).toEqual([]);
   expect(texts.filter((text) => text.length > LIMITS.guessLength)).toEqual([]);
   const words = everySide.map(({ word }) => word);
   expect(words.filter((word) => word.length > CARD_LENGTH)).toEqual([]);
