@@ -174,7 +174,8 @@ export const savePack = mutation({
       if (!content && !hint) continue;
       const problem = rule.problem(content, hint, `item ${index + 1}`);
       if (problem) fail(problem);
-      const key = normalizeText(content);
+      // The same words make one order to point and another to pull a face.
+      const key = normalizeText(args.mode === "order" ? `${hint} ${content}` : content);
       // Either sister may go to the table, so the same two swapped are the same pair.
       const sister = normalizeText(hint);
       if (seen.has(key) || (args.mode === "pair" && seen.has(`${sister}/${key}`))) continue;

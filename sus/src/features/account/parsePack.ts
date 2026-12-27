@@ -214,7 +214,8 @@ function problemOf({ content, hint, isCrowded }: ReturnType<typeof splitLine>, k
   );
   if (long) return long;
   if (IS_SAME[kind](content, hint)) return texts.same;
-  const key = normalizeText(content);
+  // The same words make one order to point and another to pull a face.
+  const key = normalizeText(kind === "order" ? `${hint} ${content}` : content);
   const other = normalizeText(hint);
   // Either sister may go to the table, so the same two swapped are the same pair.
   if (kind === "pair" && (seen.has(`${other}/${key}`) || seen.has(`${key}/${other}`))) return "Par repetido. Já apareceu mais acima.";

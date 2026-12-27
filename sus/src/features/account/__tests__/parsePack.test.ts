@@ -269,13 +269,14 @@ describe("parsePack, orders", () => {
 
   it("says what is missing, too long or repeated", () => {
     const long = "a".repeat(ORDER_LENGTH + 3);
-    const text = ["quem chega atrasado", "Aponte:", `Dedos: ${long}`, "Careta: dor de dente", "careta: Dor de dente"].join("\n");
+    const text = ["quem chega atrasado", "Aponte:", `Dedos: ${long}`, "Careta: dor de dente", "careta: Dor de dente", "Aponte: dor de dente"].join("\n");
     expect(parsePack(text, "order").map(({ problem }) => problem)).toEqual([
       "É de apontar, de careta ou de dedos? Comece a linha com Aponte, Careta ou Dedos.",
       "Faltou o resto da ordem.",
       `A ordem passou 3 do limite de ${ORDER_LENGTH} letras.`,
       null,
       "Repetida. Já apareceu mais acima.",
+      null,
     ]);
   });
 
