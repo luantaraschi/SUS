@@ -21,6 +21,8 @@ export function Haunting({ haunt }: { haunt: CityView["haunt"] }) {
     last.current = haunt.id;
     if (serverNow() - haunt.at > FRESH_MS) return;
     const root = document.documentElement;
+    // After a reload no curtain was called yet, and the opening in CSS would win over the gust.
+    root.dataset.curtain ??= "open";
     root.dataset.haunt = haunt.kind;
     playSfx("haunt", { gain: haunt.kind === "laugh" ? 0.5 : 1 });
     if (haunt.kind === "laugh") playSfx("laugh", { gain: 0.8, rate: 0.72 });
