@@ -156,7 +156,7 @@ function answersView(table: LiveTable): Answer[] {
 
 function resultView(table: LiveTable, result: RoundResult): RoundView["result"] {
   const { content, number } = table.round;
-  const shown = content ? MODES[table.round.modeId].unveil(content) : null;
+  const shown = content ? MODES[table.round.modeId].unveil(content, table.settings) : null;
   return {
     outcome: result.outcome,
     impostorIds: result.impostorIds,

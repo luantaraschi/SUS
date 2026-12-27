@@ -41,4 +41,6 @@ export const sisterMode: ModeDefinition = {
     kind: "word",
     text: role === "impostor" ? (content.alt ?? content.main) : content.main,
   }),
+  // The sister was a word in somebody's hand, not a hint: no setting takes it away.
+  unveil: (content, settings) => ({ ...wordRules.unveil(content, settings), hint: content.alt }),
 };

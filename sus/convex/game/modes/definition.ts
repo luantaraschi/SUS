@@ -84,8 +84,10 @@ export type ModeDefinition = {
   /** The impostor plays as crew, and finds out with everybody else at the reveal. */
   impostorIsUnaware: boolean;
   isQuestionPublic: (phase: PhaseId) => boolean;
+  /** For the results. `hint` is what the impostor was really told, so null when that was nothing. */
   unveil: (
-    content: RoundContent
+    content: RoundContent,
+    settings: RoomSettings
   ) => Pick<ResultView, "word" | "hint" | "questionMain" | "questionImpostor">;
   score: (input: ScoreInput<PlayerId>) => Points<PlayerId>[];
 };

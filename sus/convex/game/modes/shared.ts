@@ -291,9 +291,9 @@ export const wordRules: Pick<
   },
   impostorIsUnaware: false,
   isQuestionPublic: () => false,
-  unveil: (content) => ({
+  unveil: (content, settings) => ({
     word: content.main,
-    hint: content.alt,
+    hint: settings.hintLevel === "hint" ? content.alt : null,
     questionMain: null,
     questionImpostor: null,
   }),
