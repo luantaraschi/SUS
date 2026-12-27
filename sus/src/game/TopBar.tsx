@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Countdown, IconButton } from "@/ui";
 import { useRound } from "./GameProvider";
+import { Bulbs } from "./lives/Bulbs";
 
 const GameMenu = dynamic(() => import("./GameMenu").then((mod) => mod.GameMenu), { ssr: false });
 
@@ -32,7 +33,8 @@ export function TopBar({ title }: { title: string }) {
       <div className="min-w-0 flex-1 sm:text-center">
         <h1 className="display display-shadow truncate text-[min(6.7vw,1.9rem)] sm:text-4xl">{title}</h1>
         <p className="text-base font-medium leading-tight text-sand">
-          Rodada {round.number} de {room.settings.rounds}
+          Rodada {round.number}
+          {round.lives ? <StillLit count={round.lives.filter(({ left, lost }) => left > 0 || (lost && round.phase === "reveal")).length} /> : ` de ${room.settings.rounds}`}
         </p>
       </div>
       <div className="flex w-[6.1rem] shrink-0 justify-end sm:w-auto">
@@ -48,5 +50,19 @@ export function TopBar({ title }: { title: string }) {
       </div>
       {touched ? <GameMenu open={open} onOpenChange={setOpen} /> : null}
     </header>
+  );
+}
+
+/** How many are left: in the reveal a blank only counts once the paper was read. On a phone the bulb stands for the word. */
+function StillLit({ count }: { count: number }) {
+  return (
+    <span className="whitespace-nowrap">
+      <span aria-hidden>
+        <Bulbs left={1} total={1} className="mx-1.5 inline-block align-[-0.15em]" />
+      </span>
+      <span className="sr-only">, </span>
+      {count}
+      <span className="max-sm:sr-only"> de pé</span>
+    </span>
   );
 }

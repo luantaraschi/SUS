@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SCALE_PACKS } from "../../../../convex/defaultScalePacks";
+import { DEFAULT_THEME_PACKS } from "../../../../convex/defaultThemePacks";
 import { joinPoles, POLE_LENGTH } from "../../../../convex/game/scale";
 import { draftFrom } from "../packDraft";
 import { formatPack, PACK_LIMITS, parsePack, type PackKind } from "../parsePack";
@@ -196,10 +197,42 @@ describe("parsePack, rulers", () => {
   });
 });
 
+describe("parsePack, themes", () => {
+  it("takes the whole line, whatever is inside it", () => {
+    const text = ["Melhor lanche da madrugada", "- Melhor dupla: arroz e feijão", "2) Pior presente / o que não se dá", "Melhor bar | da cidade", "Melhor   música  de 1990", "Qual o melhor filme? E o pior?"].join("\n");
+    expect(pairs(text, "theme")).toEqual([
+      ["Melhor lanche da madrugada", "", true],
+      ["Melhor dupla: arroz e feijão", "", true],
+      ["Pior presente / o que não se dá", "", true],
+      ["Melhor bar | da cidade", "", true],
+      ["Melhor música de 1990", "", true],
+      ["Qual o melhor filme? E o pior?", "", true],
+    ]);
+  });
+
+  it("says what is wrong", () => {
+    const fits = "a".repeat(PACK_LIMITS.theme);
+    expect(parsePack([fits, `${fits}bc`, "Melhor praia", "\n", "melhor PRAIA!"].join("\n"), "theme").map(({ line, problem }) => [line, problem])).toEqual([
+      [1, null],
+      [2, `O tema passou 2 do limite de ${PACK_LIMITS.theme} letras.`],
+      [3, null],
+      [6, "Repetida. Já apareceu mais acima."],
+    ]);
+  });
+
+  it("reads every official theme back as it was written", () => {
+    const official = DEFAULT_THEME_PACKS.flatMap(({ items }) => items.map(({ theme }) => ({ content: theme, hint: "" })));
+    expect(official.length).toBeGreaterThan(0);
+    for (const item of official) {
+      expect(parsePack(formatPack([item], "theme"), "theme")).toEqual([{ ...item, line: 1, problem: null }]);
+    }
+  });
+});
+
 describe("draftFrom", () => {
   it("brings every kind back, and falls back to words for one it never heard of", () => {
     const read = (kind: string) => draftFrom(JSON.stringify({ packId: null, title: "Bar", kind, text: "Praia / Piscina" }))?.kind;
-    expect(["word", "question", "pair", "scale", "drawing"].map(read)).toEqual(["word", "question", "pair", "scale", "word"]);
+    expect(["word", "question", "pair", "scale", "theme", "drawing"].map(read)).toEqual(["word", "question", "pair", "scale", "theme", "word"]);
   });
 
   it("starts clean when the draft is broken", () => {

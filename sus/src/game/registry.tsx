@@ -31,8 +31,8 @@ export type PhaseDef = {
   bare?: boolean;
 };
 
-/** A second bench does not fit on a phone together with the scale of the round. */
-const isCrowded = ({ scale }: RoundView, onLedge: number) => scale !== null && onLedge > 6;
+/** Names on two benches do not fit on a phone together with the sign of the round. */
+const isCrowded = ({ scale, prompt }: RoundView, onLedge: number) => (scale !== null || prompt !== null) && onLedge > 6;
 
 /**
  * Every phase the client knows how to play. A new mode reuses these by listing
@@ -57,11 +57,17 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
     slim: () => true,
     borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
   },
-  answering: { title: "Responda", Screen: Answering, cast: "ledge" },
+  answering: { title: "Responda", Screen: Answering, cast: "ledge", slim: (round) => isCrowded(round, round.participantIds.length) },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
   discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
-  duel: { title: "Duelo", Screen: Duel, cast: "ledge" },
+  duel: {
+    title: "Duelo",
+    Screen: Duel,
+    cast: "ledge",
+    slim: (round) => isCrowded(round, round.participantIds.length - (round.duel?.playerIds.length ?? 0)),
+    borrows: ({ duel }) => duel?.playerIds ?? [],
+  },
   runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
   verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },
   guess: { title: "Última chance", Screen: Guess, cast: "screen" },

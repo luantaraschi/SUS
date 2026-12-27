@@ -7,8 +7,11 @@ import { useBeats, useTimeline } from "@/director/clock";
 import { CastMember } from "@/game/CastMember";
 import { Ledge } from "@/game/CastRow";
 import { useRound } from "@/game/GameProvider";
+import { PromptSign } from "@/game/letter/PromptSign";
 import { modeInfo } from "@/game/modes";
+import { useLives } from "@/game/useLives";
 import { cn } from "@/lib/cn";
+import { buzz, stage } from "@/stage";
 import { useMaterial, type Line } from "./table/material";
 import { useScreen } from "./table/seats";
 import { answerSize } from "./table/text";
@@ -22,6 +25,7 @@ const FLIP_AFTER = 420;
 export function Reveal() {
   const { round, room, me, player } = useRound();
   const { lines } = useMaterial();
+  const livesOf = useLives();
   const startedAt = round.phaseStartedAt;
 
   const marks = useMemo(
@@ -33,20 +37,34 @@ export function Reveal() {
   const isOpen = step > 0 && step % 2 === 0;
   const current = lines[index];
   const told = lines.slice(0, Math.max(0, index));
+  // The blank already cost a life on the server. On stage the bulb goes when the paper turns.
+  const lives = current && livesOf(current.id);
+  const isBurnt = isOpen && lives !== undefined && current.said.length === 0;
   // Wide screens put the read answers in the two wings, all of them in sight.
-  const isWide = useScreen().width >= 1024;
+  const { width, height } = useScreen();
+  const isWide = width >= 1024;
+  // Lying down there is no height for a sign on top: it goes over the answers already read.
+  const sign = round.prompt ? <PromptSign prompt={round.prompt} slim className="mx-auto max-w-2xl shrink-0 px-3 pt-1 lg:-mb-4 short:mb-0 short:px-0" /> : null;
+  const isBeside = height <= 480 && !isWide;
   const half = Math.ceil(lines.length / 2);
 
   useBeats(
     startedAt,
     lines.map((line, at) => ({
       at: FIRST_AT + at * EVERY + FLIP_AFTER,
-      run: () => playSfx(line.said.length > 0 ? "answerFlip" : "laugh"),
+      run: () => {
+        if (line.said.length > 0) return playSfx("answerFlip");
+        if (!round.lives) return playSfx("laugh");
+        playSfx("bulbPop");
+        stage.shake();
+        buzz([20, 30, 60]);
+      },
     })),
   );
 
   return (
     <div className="flex h-full flex-col">
+      {isBeside ? null : sign}
       <div className="@container-size relative mx-auto min-h-0 w-full max-w-7xl flex-1">
         <div
           className={cn(
@@ -55,14 +73,21 @@ export function Reveal() {
             "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)_minmax(0,1fr)] lg:grid-rows-1 lg:gap-8 lg:px-20",
           )}
         >
-          <Told lines={isWide ? told.slice(0, half) : told} />
+          {isBeside && sign ? (
+            <div className="flex min-h-0 min-w-0 flex-col">
+              {sign}
+              <Told lines={told} className="flex-1" />
+            </div>
+          ) : (
+            <Told lines={isWide ? told.slice(0, half) : told} />
+          )}
           <div className="relative flex min-h-0 min-w-0 flex-col justify-end short:order-first">
             {current ? (
               <TurnedPaper key={current.id} line={current} isOpen={isOpen} />
             ) : (
               <div className="absolute inset-x-0 bottom-[30cqh] flex flex-col items-center gap-3 text-center lg:bottom-[42cqh] short:bottom-[45cqh]">
                 <p className="display display-shadow text-6xl sm:text-8xl short:text-5xl">Hora de ler</p>
-                <p className="max-w-xs text-lg text-sand sm:max-w-md sm:text-xl">
+                <p className={cn("max-w-xs text-lg text-sand sm:max-w-md sm:text-xl", round.prompt && "text-balance")}>
                   {modeInfo(room.modeId).revealTeaser}
                 </p>
               </div>
@@ -84,6 +109,8 @@ export function Reveal() {
                         eager
                         pose={isOpen && current.said.length === 0 ? "flagra" : "base"}
                         talking={isOpen && current.said.length > 0}
+                        dim={isBurnt}
+                        lives={lives && { ...lives, left: isBurnt || current.said.length > 0 ? lives.left : lives.left + 1, popping: isBurnt }}
                         sizes="300px"
                         className="-mb-1"
                       />
@@ -98,7 +125,7 @@ export function Reveal() {
       </div>
       <Ledge />
       <p aria-live="polite" className="sr-only">
-        {current && isOpen ? `${current.name}: ${current.said[0] ?? current.silence}` : ""}
+        {current && isOpen ? `${current.name}: ${current.said[0] ?? current.silence}${isBurnt ? ", menos uma vida" : ""}` : ""}
       </p>
     </div>
   );
@@ -136,7 +163,7 @@ function TurnedPaper({ line, isOpen }: { line: Line; isOpen: boolean }) {
 }
 
 /** Answers already read, like credits rolling up. The newest one stays in view. */
-function Told({ lines }: { lines: Line[] }) {
+function Told({ lines, className }: { lines: Line[]; className?: string }) {
   const { me, player } = useRound();
   const list = useRef<HTMLOListElement>(null);
   const count = lines.length;
@@ -153,6 +180,7 @@ function Told({ lines }: { lines: Line[] }) {
       className={cn(
         "no-scrollbar flex min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain pb-3 pr-6 pt-8 *:not-last:mb-3 *:first:mt-auto",
         "mask-[linear-gradient(transparent,#000_2rem)] lg:pr-0 lg:pt-[7cqh] lg:mask-none lg:*:not-last:mb-5 lg:*:first:mt-0",
+        className,
       )}
     >
       {lines.map((line) => {

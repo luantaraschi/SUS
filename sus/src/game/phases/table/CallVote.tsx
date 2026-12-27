@@ -33,7 +33,7 @@ export function CallVote({ quiet = false, children }: { quiet?: boolean; childre
 
   if (!round.callVote) return children ? <div className="flex justify-center">{children}</div> : null;
   const asked = callers.includes(me.id);
-  const canAsk = isHost || my.role === "crew" || my.role === "impostor";
+  const canAsk = isHost || my.role === "crew" || my.role === "impostor" || my.role === "juror";
   const others = callers.filter((id) => id !== me.id).map(nameOf);
   const label = isHost ? "Abrir votação" : asked ? "Mudei de ideia" : "Quero votar";
   const slips = <Slips count={count} needed={needed} small={quiet} />;

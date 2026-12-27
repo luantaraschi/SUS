@@ -18,6 +18,7 @@ export function CastRow({
   doneIds = [],
   propsFor,
   slim = false,
+  isLit = false,
   className,
 }: {
   players: PublicPlayer[];
@@ -26,6 +27,8 @@ export function CastRow({
   propsFor?: (player: PublicPlayer) => Partial<CastMemberProps>;
   /** On phones, one line of heads without names, however many they are. */
   slim?: boolean;
+  /** Heads that carry bulbs: they may not overlap, so `slim` keeps the second bench. */
+  isLit?: boolean;
   className?: string;
 }) {
   const rows = players.length > 6 ? 2 : 1;
@@ -35,7 +38,7 @@ export function CastRow({
       <ul
         aria-label="Quem está na mesa"
         style={{ "--phone": columns, "--wide": Math.max(6, players.length) } as CSSProperties}
-        className={cn("mx-auto flex max-w-6xl flex-wrap-reverse justify-center px-2 pb-1", slim && css.slim, slim && rows > 1 && css.crowd)}
+        className={cn("mx-auto flex max-w-6xl flex-wrap-reverse justify-center px-2 pb-1", slim && css.slim, slim && rows > 1 && (isLit ? css.benches : css.crowd))}
       >
         <AnimatePresence initial={false}>
           {players.map((player) => (

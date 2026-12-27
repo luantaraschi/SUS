@@ -7,7 +7,7 @@ import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import { Stepper, Toggle } from "@/ui";
-import { formatTime, packSize } from "./format";
+import { formatTime, packSize, sayKnockout } from "./format";
 import css from "./lobby.module.css";
 import type { SettingKey } from "../modes";
 import type { Desk } from "./useDesk";
@@ -95,7 +95,17 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
         onChange={(drawLaps) => changeSettings({ drawLaps })}
       />
     ),
-    lives: <Stepper label="Vidas" value={settings.lives} min={1} max={LIMITS.maxLives} onChange={(lives) => changeSettings({ lives })} />,
+    lives: (
+      <Stepper
+        label="Vidas"
+        // Even where every line counts: nobody guesses that a full table takes an hour.
+        hint={`Dá ${sayKnockout(seated, settings)}`}
+        value={settings.lives}
+        min={1}
+        max={LIMITS.maxLives}
+        onChange={(lives) => changeSettings({ lives })}
+      />
+    ),
     turnTime: <TimeStepper label={desk.mode.turnLabel ?? ""} options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
     discussionTime: (
       <TimeStepper label="Debate" options={TIME_OPTIONS.discussionTime} value={settings.discussionTime} onChange={(discussionTime) => changeSettings({ discussionTime })} />
@@ -216,6 +226,7 @@ function Programme({ desk, people }: Props) {
     maxPlayers: ["Lugares", `${people.length} de ${settings.maxPlayers}`],
   };
   const rows: [string, string][] = [["Pacote", desk.pack?.title ?? " "], ...desk.mode.settings.map((key) => text[key])];
+  if (desk.mode.isKnockout) rows.push(["Duração", sayKnockout(people.length, settings)]);
   return (
     <dl>
       {rows.map(([label, value]) => (

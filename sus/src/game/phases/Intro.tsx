@@ -12,6 +12,7 @@ import { useRound } from "../GameProvider";
 import { Ruler } from "../scale/Ruler";
 import { Poles } from "../scale/ScaleSign";
 import styles from "./opening/opening.module.css";
+import { StillLit } from "./opening/StillLit";
 
 /** ms after the phase starts. The curtain needs 700 to close and 950 to open. */
 const CLOSE = 0;
@@ -25,7 +26,8 @@ const MARKS = [CLOSE, SIGN, TAG, LIFT, OPEN];
 export function Intro() {
   const { round, room } = useRound();
   const step = useTimeline(round.phaseStartedAt, MARKS);
-  const isLast = round.number >= room.settings.rounds && room.settings.rounds > 1;
+  // With lives at stake nobody knows which round is the last.
+  const isLast = !round.lives && round.number >= room.settings.rounds && room.settings.rounds > 1;
   const isShut = step >= 1 && step < 5;
 
   useEffect(() => {
@@ -42,7 +44,14 @@ export function Intro() {
 
   useBeats(round.phaseStartedAt, [
     { at: CLOSE, run: () => playSfx("curtainClose") },
-    { at: SIGN + 160, run: () => say(isLast ? "roundFinal" : (`round${Math.min(9, round.number)}` as LineId)) },
+    {
+      at: SIGN + 160,
+      run: () => {
+        if (isLast) say("roundFinal");
+        // Recorded up to nine, which only the modes with lives go past.
+        else if (!round.lives || round.number <= 9) say(`round${Math.min(9, round.number)}` as LineId);
+      },
+    },
     { at: OPEN, run: () => playSfx("curtainOpen") },
   ]);
 
@@ -72,20 +81,24 @@ export function Intro() {
           className="-z-1 flex origin-top flex-col items-center"
         >
           <Ropes className="-mt-2 h-9 w-32 sm:w-44 short:h-6" />
-          <div className="paper -mt-1 max-w-[88vw] px-6 py-3 text-center">
-            {round.scale ? (
-              <div className="mb-2.5 w-[min(76vw,30rem)] short:mb-1.5">
-                <p className="display mb-2 text-balance text-3xl wrap-anywhere sm:text-4xl short:mb-1 short:text-3xl">{round.scale.topic}</p>
-                <Ruler />
-                <Poles scale={round.scale} className="mt-1.5 font-semibold sm:text-lg short:text-base" />
-              </div>
-            ) : round.category ? (
-              <p className="display text-3xl sm:text-4xl">{round.category}</p>
-            ) : null}
-            <p className={cn("text-lg font-semibold", !round.category && "sm:text-xl")}>
-              {others ? `Tem ${round.impostorCount} SUS no meio de vocês` : "Tem um SUS no meio de vocês"}
-            </p>
-          </div>
+          {round.lives ? (
+            <StillLit />
+          ) : (
+            <div className="paper -mt-1 max-w-[88vw] px-6 py-3 text-center">
+              {round.scale ? (
+                <div className="mb-2.5 w-[min(76vw,30rem)] short:mb-1.5">
+                  <p className="display mb-2 text-balance text-3xl wrap-anywhere sm:text-4xl short:mb-1 short:text-3xl">{round.scale.topic}</p>
+                  <Ruler />
+                  <Poles scale={round.scale} className="mt-1.5 font-semibold sm:text-lg short:text-base" />
+                </div>
+              ) : round.category ? (
+                <p className="display text-3xl sm:text-4xl">{round.category}</p>
+              ) : null}
+              <p className={cn("text-lg font-semibold", !round.category && "sm:text-xl")}>
+                {others ? `Tem ${round.impostorCount} SUS no meio de vocês` : "Tem um SUS no meio de vocês"}
+              </p>
+            </div>
+          )}
         </m.div>
       </m.div>
     </div>,

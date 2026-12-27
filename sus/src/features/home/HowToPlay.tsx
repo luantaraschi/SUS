@@ -11,6 +11,8 @@ import { Paper, PEN_WIDTH } from "@/game/drawing/Paper";
 import { inkPath, tidyInk } from "@/game/drawing/path";
 import { penOf } from "@/game/drawing/pens";
 import { pull, toGrid, type OpenStroke } from "@/game/drawing/stroke";
+import { PromptSign } from "@/game/letter/PromptSign";
+import { Bulbs } from "@/game/lives/Bulbs";
 import { Needle, Ruler, shiftTo } from "@/game/scale/Ruler";
 import { sayScale } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
@@ -20,9 +22,10 @@ import { Button, IconButton, Sheet } from "@/ui";
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
 /** Little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen];
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, LastBulb];
 const TITLES = [
   "Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs", "No modo De 0 a 10",
+  "No modo Lanterna",
 ];
 
 export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -711,6 +714,97 @@ function ZeroToTen() {
             </button>
           </li>
         ))}
+      </ul>
+    </Frame>
+  );
+}
+
+/* 8. Letter and lives: the worst answer puts a bulb out, and the last one lit wins. */
+
+const SNACK = { letter: "P", theme: "Melhor lanche da madrugada" };
+const SNACKS: { id: CastId; answer: string; won: string }[] = [
+  { id: "capivara", answer: "Pastel", won: "Pastel, né? Difícil discutir." },
+  { id: "pombo", answer: "Pepino", won: "Com pepino! Isso é que é lábia." },
+  { id: "botijao", answer: "Pizza fria", won: "Pizza fria tem torcida." },
+];
+
+function LastBulb() {
+  /** Whoever the visitor has put out, in order. */
+  const [out, setOut] = useState<CastId[]>([]);
+  const winner = out.length === SNACKS.length - 1 ? SNACKS.find(({ id }) => !out.includes(id)) : undefined;
+
+  return (
+    <Frame
+      title="Modo Lanterna"
+      line={
+        winner
+          ? `A última lâmpada acesa ganha a noite. ${winner.won}`
+          : out.length
+            ? "Apagou. Sem lâmpada, a pessoa vai para o júri. E agora, qual é o pior?"
+            : "Todo mundo na última vida. Toque no pior lanche com P."
+      }
+    >
+      <div className="absolute inset-x-3 top-2 mx-auto max-w-md lg:top-4 lg:max-w-lg">
+        <PromptSign prompt={SNACK} slim />
+      </div>
+      <m.span
+        aria-hidden
+        className="absolute inset-0 bg-[radial-gradient(70%_90%_at_50%_110%,rgb(255_183_50/0.5),transparent)]"
+        initial={false}
+        animate={{ opacity: winner ? 1 : 0 }}
+        transition={{ duration: 0.5 }}
+      />
+      <Counter />
+      <ul className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-1 px-2">
+        {SNACKS.map(({ id, answer }, i) => {
+          const isOut = out.includes(id);
+          return (
+            <li key={id} className="w-1/3 max-w-32 sm:max-w-36 lg:max-w-[min(11.5rem,18dvh)]">
+              <button
+                type="button"
+                aria-label={winner ? "Acender tudo de novo" : isOut ? `${answer}, no júri` : `O pior é: ${answer}`}
+                aria-disabled={isOut && !winner}
+                onClick={() => {
+                  if (winner) {
+                    playSfx("toggle");
+                    return setOut([]);
+                  }
+                  if (isOut) return;
+                  playSfx("bulbPop");
+                  buzz([20, 40, 60]);
+                  if (out.length === SNACKS.length - 2) playSfx("winSting", { delay: 0.5 });
+                  setOut([...out, id]);
+                }}
+                className="relative block w-full"
+              >
+                <span className="mb-1 flex justify-center text-xl lg:mb-2 lg:text-2xl">
+                  <Bulbs left={isOut ? 0 : 1} total={3} popping={isOut} />
+                </span>
+                <m.span
+                  className={cn("block transition-[filter] duration-500", isOut && "brightness-50 saturate-75")}
+                  initial={false}
+                  animate={{ y: isOut ? "6%" : "0%" }}
+                  transition={POP}
+                >
+                  <Puppet seed={id} pose={isOut ? "flagra" : "base"} eager sizes="(min-width: 64rem) 184px, 144px" />
+                </m.span>
+                <span className="absolute inset-x-0 -bottom-7 z-1 flex justify-center">
+                  <m.span
+                    className={cn(
+                      "display grid min-h-13 w-[96%] place-items-center rounded-paper px-1.5 py-1 text-center text-xl leading-tight text-ink shadow-[0_0.15rem_0_rgb(26_15_18/0.6)] lg:text-2xl",
+                      isOut ? "bg-paper-deep" : winner ? "bg-tungsten" : "bg-paper",
+                    )}
+                    initial={{ y: 40, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1, rotate: [-2, 1.5, -1][i] }}
+                    transition={{ ...POP, delay: 0.2 + i * 0.15 }}
+                  >
+                    {isOut ? "Júri" : answer}
+                  </m.span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </Frame>
   );

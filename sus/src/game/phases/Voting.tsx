@@ -4,13 +4,14 @@ import { ScrollText } from "lucide-react";
 import * as m from "motion/react-m";
 import { useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import type { PlayerId, PublicPlayer } from "../../../convex/game/types";
+import type { MyRoundView, PlayerId, PublicPlayer, RoundView } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { CastMember } from "@/game/CastMember";
 import { Ledge } from "@/game/CastRow";
 import { useGameMutation, useRound } from "@/game/GameProvider";
 import { capitalize } from "@/game/modes";
 import { Paper } from "@/game/drawing/Paper";
+import { PromptSign } from "@/game/letter/PromptSign";
 import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
@@ -18,12 +19,16 @@ import { Button } from "@/ui";
 import { Ballot, type BallotHandle } from "./table/Ballot";
 import { penOf } from "@/game/drawing/pens";
 import { DrawingEasel, DrawingSheet } from "./table/DrawingBoard";
+import { Entries } from "./table/Entries";
 import { Highlight } from "./table/Highlight";
 import { useMaterial } from "./table/material";
 import { ScriptSheet } from "./table/Script";
 import { chunkRows, useSeats } from "./table/seats";
 import { listNames } from "./table/text";
 import { Urn, type UrnHandle } from "./table/Urn";
+
+/** Keep in step with convex/game/modes/letter.ts. */
+const MAX_DUELS = 2;
 
 /** Ballot and runoff. The puppets are the ballot; the box is on the table. */
 export function Voting() {
@@ -32,6 +37,8 @@ export function Voting() {
   const { eligibleIds, doneIds } = round.gate;
   const canVote = eligibleIds.includes(me.id);
   const isRunoff = round.phase === "runoff";
+  // On a phone lying down the sign takes half of this side.
+  const isTight = round.scale !== null || round.prompt !== null;
 
   const [vote] = useGameMutation(api.game.match.vote);
   const [picked, setPicked] = useState<PlayerId | null>(null);
@@ -81,34 +88,42 @@ export function Voting() {
           <ScaleSign scale={round.scale} slim className="mx-auto max-w-2xl" />
         </div>
       ) : null}
+      {round.prompt ? <PromptSign prompt={round.prompt} slim className="mx-auto max-w-2xl shrink-0 px-3 pt-1 short:hidden" /> : null}
       <div className="flex min-h-0 flex-1 flex-col justify-center short:basis-[58%]">
-        {chunkRows(candidates, rows).map((row, index) => (
-          <Row
-            key={index}
-            people={row}
-            seat={seat}
-            target={target}
-            onPick={pick}
-            canVote={canVote}
-          />
-        ))}
+        {round.prompt ? (
+          <Entries people={candidates} target={target} onPick={pick} canVote={canVote} />
+        ) : (
+          chunkRows(candidates, rows).map((row, index) => (
+            <Row
+              key={index}
+              people={row}
+              seat={seat}
+              target={target}
+              onPick={pick}
+              canVote={canVote}
+            />
+          ))
+        )}
       </div>
 
       <div
         className={cn(
           "relative z-3 mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-2.5 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:gap-4 sm:pb-6",
           "short:mx-0 short:w-[42%] short:justify-center",
-          round.scale && "short:gap-1.5 short:pb-1.5 short:pt-1",
+          isTight && "short:gap-1.5 short:pb-1.5 short:pt-1",
+          round.prompt && "gap-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5",
         )}
       >
         {round.scale ? <ScaleSign scale={round.scale} slim className="hidden shrink-0 short:block short:py-1 short:[--ruler-h:1.75rem]" /> : null}
-        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", round.scale && "short:h-26 short:min-h-20", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
+        {round.prompt ? <PromptSign prompt={round.prompt} slim className="hidden shrink-0 short:block" /> : null}
+        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", isTight && "short:h-26 short:min-h-20", round.prompt && "h-[clamp(5rem,18dvh,10rem)] sm:not-short:h-[clamp(7rem,20dvh,12rem)]", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
           <div className="relative h-full min-w-0 flex-1">
             {target ? (
               <Ballot
                 // Refused or changed: a fresh paper, not the one that was folded.
                 key={`${target}-${attempt}`}
                 ref={ballot}
+                snug={round.prompt !== null}
                 className="h-full transition-transform duration-300 ease-stage starting:translate-y-10 starting:rotate-3 motion-reduce:transition-none"
               >
                 <Choice id={target} />
@@ -121,7 +136,7 @@ export function Voting() {
             ref={urn}
             votes={doneIds.filter((id) => id !== me.id).length}
             total={{ done: inBox, all: eligibleIds.length }}
-            className={cn("w-28 sm:w-44 short:w-28", round.scale && "short:w-20")}
+            className={cn("w-28 sm:w-44 short:w-28", isTight && "short:w-20", round.prompt && "h-[min(100%,7.5rem)] w-auto sm:h-full sm:w-auto short:h-full short:w-auto")}
           />
         </div>
 
@@ -230,7 +245,7 @@ function Row({
 /** What is written on the ballot: the name, and what that person said. */
 function Choice({ id }: { id: PlayerId }) {
   const { nameOf, round } = useRound();
-  const isTight = round.scale !== null;
+  const isTight = round.scale !== null || round.prompt !== null;
   const { lineOf, drawing } = useMaterial();
   const line = lineOf(id);
   const words = line?.said.join(" · ") ?? "";
@@ -256,13 +271,15 @@ function Choice({ id }: { id: PlayerId }) {
   }
   return (
     <div className="flex h-full flex-col text-left">
-      <p className={cn("display shrink-0 truncate text-3xl text-velvet sm:text-5xl short:text-3xl", isTight && "short:text-2xl short:leading-none")}>{nameOf(id)}</p>
+      <p className={cn("display shrink-0 truncate text-3xl text-velvet sm:text-5xl short:text-3xl", isTight && "short:text-2xl short:leading-none", round.prompt && "text-lg leading-none sm:text-3xl short:text-lg short:leading-none")}>{nameOf(id)}</p>
       {line ? (
         <p
           className={cn(
             "mt-1 min-h-0 overflow-hidden text-base font-medium leading-snug wrap-anywhere line-clamp-5 sm:mt-2 sm:text-xl short:line-clamp-4 short:mt-0 short:text-base short:leading-tight",
             words.length <= 50 && "text-2xl leading-tight sm:text-4xl short:text-xl",
             isTight && "short:line-clamp-2 short:text-base short:leading-[1.05]",
+            // What is being judged: bigger than the name.
+            round.prompt && ["mt-0.5 font-semibold sm:mt-1 short:line-clamp-4", words.length > 22 ? "text-base leading-[1.1] sm:text-2xl" : "text-[1.7rem] leading-none sm:text-5xl short:text-2xl short:leading-none"],
             !words && "italic text-ink/70",
           )}
         >
@@ -284,28 +301,47 @@ function Idle({
   savedName: string | null;
   everyone: boolean;
 }) {
-  // On a phone lying down the scale takes half of this side.
-  const isTight = useRound().round.scale !== null;
-  const title = savedName ? `Seu voto: ${savedName}` : isRunoff ? "Deu empate" : canVote ? "Quem é o SUS?" : "A mesa decide";
+  const { round, my, me } = useRound();
+  const isTight = round.scale !== null || round.prompt !== null;
+  const worst = round.prompt ? sayWorst(round, my.role, me.id) : null;
+  const title = savedName ? `Seu voto: ${savedName}` : worst && canVote ? worst.title : isRunoff ? "Deu empate" : canVote ? "Quem é o SUS?" : "A mesa decide";
   const detail = savedName
     ? everyone
       ? "Tá na urna. Agora é torcer."
       : "Tá na urna. Para trocar, toque em outra pessoa."
     : !canVote
       ? "Você só assiste. Toque num boneco para reler."
-      : isRunoff
+      : worst
+        ? worst.detail
+        : isRunoff
         ? "Última chance de decidir. Se empatar de novo, o SUS escapa."
         : "Toque em quem você quer pôr na luz.";
   return (
-    <div className={cn("flex h-full flex-col justify-center gap-2", isTight && "short:gap-0.5")}>
-      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl")}>{title}</p>
+    <div className={cn("flex h-full flex-col justify-center gap-2", worst && "max-sm:gap-1", isTight && "short:gap-0.5")}>
+      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl", worst && "text-[clamp(1.4rem,7.2vw,2.25rem)] short:line-clamp-2 short:whitespace-normal short:text-xl short:leading-none")}>{title}</p>
       <p className={cn("text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight", isTight && "short:text-sm short:leading-tight")}>{detail}</p>
     </div>
   );
 }
 
+/** The same question, asked of an answer: nobody here is the SUS. */
+function sayWorst({ duel, lives }: RoundView, role: MyRoundView["role"], meId: PlayerId) {
+  if (duel) {
+    return {
+      title: "Quem deu o pior?",
+      detail: duel.number < MAX_DUELS ? "Se empatar de novo, tem outro duelo." : "Se empatar de novo, vai no sorteio.",
+    };
+  }
+  const isBlank = lives?.some((entry) => entry.playerId === meId && entry.lost === "blank");
+  return {
+    title: "Quem deu o pior?",
+    detail: role === "juror" ? "Você está no júri, e seu voto vale igual." : isBlank ? "Deu branco em você, mas seu voto vale." : "Quem for o mais votado perde uma vida.",
+  };
+}
+
 /** Everything said this round, without leaving the ballot. */
 function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { round } = useRound();
   const { isQuestion, hasWords, noun, talk, drawing } = useMaterial();
   if (drawing) {
     return (
@@ -320,7 +356,8 @@ function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open
       </>
     );
   }
-  if (!hasWords) return null;
+  // The answers are already next to the puppets.
+  if (!hasWords || round.prompt) return null;
   return (
     <>
       <Button tone="dark" onClick={() => onOpenChange(true)} aria-label={`Ler todas as ${noun}`} className="min-h-14 shrink-0 px-4">

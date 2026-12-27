@@ -34,7 +34,7 @@ export function useMaterial() {
         name: nameOf(game, answer.playerId),
         isMe: answer.playerId === me.id,
         said: answer.text ? [answer.text] : [],
-        silence: "Deixou em branco",
+        silence: round.prompt ? "Deu branco" : "Deixou em branco",
       }));
     } else if (drawing) {
       lines = drawing.palette.map((id) => ({
@@ -61,6 +61,8 @@ export function useMaterial() {
     }
     return {
       isQuestion,
+      /** A few words each, clues and picks alike: they go big, side by side, under the name. */
+      isBrief: !isQuestion || round.prompt !== null,
       /** Set when what the table argues over is the sheet. */
       drawing,
       title: round.prompt ? round.prompt.theme : isQuestion ? round.questionMain : (round.scale?.topic ?? round.category),

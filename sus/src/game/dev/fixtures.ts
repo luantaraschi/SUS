@@ -94,7 +94,7 @@ const SECRETS: Record<ModeId, Secret> = {
   draw: { category: "Rabisco clássico", main: "Casa", odd: "Família", pack: { title: "Rabisco clássico", count: 80 }, draft: "cas", right: "casa", wrong: "igreja" },
   sister: { category: "Clássicas", main: "Praia", odd: "Piscina", pack: { title: "Clássicas", count: 120 }, clues: SISTER_CLUES, draft: "prai", right: "praia", wrong: "parque aquático" },
   scale: { category: "Clássicas", main: "7", odd: "Entre 4 e 8", pack: { title: "Clássicas", count: 60 }, clues: EXAMPLES, draft: "5", right: "7", wrong: "4" },
-  letter: { category: "De tudo um pouco", main: "Melhor esportista do mundo", odd: "", pack: { title: "De tudo um pouco", count: 60 }, draft: "", right: "", wrong: "" },
+  letter: { category: "De tudo um pouco", main: "Melhor esportista do mundo", odd: "", pack: { title: "De tudo um pouco", count: 30 }, draft: "", right: "", wrong: "" },
   question: QUESTIONS,
   master: QUESTIONS,
 };
@@ -186,22 +186,22 @@ export function buildScene(options: SceneOptions): GameView {
   };
   const standing = seated.filter((id) => livesBefore(id) > 0);
   const inDuel = phase === "duel" || phase === "runoff" || (options.duel > 0 && (phase === "verdict" || phase === "results"));
-  const duelists = standing.slice(0, 2);
+  const duelists = standing.slice(0, options.stress ? 3 : 2);
   const picks = (inDuel ? duelists : standing).map((playerId, index) => ({
     playerId,
-    text: options.stress ? LONG_PICKS[index % LONG_PICKS.length] : options.final && index > 0 ? "Pipoca" : PICKS[index % PICKS.length],
+    text: options.duel > 0 && options.missed && index === 1 && (phase === "verdict" || phase === "results") ? null : options.stress ? LONG_PICKS[index % LONG_PICKS.length] : options.final && index > 0 ? "Pipoca" : PICKS[index % PICKS.length],
   }));
   const blanks = phase === "answering" || inDuel ? [] : picks.filter((pick) => pick.text === null);
   const worstId = isKnockout && options.outcome === "dropped" ? (inDuel ? duelists[1] : standing[2] ?? standing[1]) : null;
   const how = options.duel > 2 ? ("lot" as const) : options.missed ? ("blank" as const) : ("vote" as const);
-  const losses: LifeLoss[] = [
+  const losses: LifeLoss[] = options.outcome === "void" || options.outcome === "spared" ? [] : [
     ...blanks.map(({ playerId }) => ({ playerId, reason: "blank" as const })),
     ...(worstId && (phase === "results" || options.revealed) ? [{ playerId: worstId, reason: how }] : []),
   ];
   const doneIds = (isKnockout && (phase === "answering" || phase === "duel") ? (phase === "duel" ? duelists : standing) : seated).filter((id, index) => (id === me.id ? options.done : index % 2 === 1));
   const targets = inDuel ? duelists : picks.filter((pick) => pick.text).map((pick) => pick.playerId);
   const knockoutBallots: Ballot[] =
-    how === "blank" || options.outcome === "silent" || options.outcome === "void"
+    how === "blank" || options.outcome === "silent" || options.outcome === "void" || options.outcome === "spared"
       ? []
       : seated.flatMap((voterId, index) => {
           const wanted = how === "lot" ? targets[index % 2] : index % 3 === 0 ? targets[index % targets.length] : (worstId ?? targets[0]);
@@ -209,7 +209,7 @@ export function buildScene(options: SceneOptions): GameView {
           return targetId ? [{ voterId, targetId }] : [];
         });
   const firstBallotAt = 1800;
-  const suspenseAt = firstBallotAt + ballots.length * 700;
+  const suspenseAt = firstBallotAt + (isKnockout ? knockoutBallots : ballots).length * 700;
   const length: Partial<Record<PhaseId, number>> = {
     intro: 3600,
     writing: 150_000,
@@ -224,7 +224,7 @@ export function buildScene(options: SceneOptions): GameView {
     runoff: 20_000,
     verdict: suspenseAt + 6800,
     guess: 25_000,
-    results: 45_000,
+    results: isKnockout ? 25_000 : 45_000,
   };
 
   const inRound = phase !== "lobby" && phase !== "podium";
@@ -377,7 +377,7 @@ export function buildScene(options: SceneOptions): GameView {
       phase === "podium"
         ? {
             matchNumber: 2,
-            ranking: isKnockout ? players.map((player, index) => ({ playerId: player.id, place: [1, 2, 3, 3, 5, 6, 7, 8, 9, 10, 11, 12][index], score: index === 0 ? 2 : 0, ...(index === 0 ? {} : { outAt: [0, 14, 12, 12, 11, 9, 8, 7, 6, 5, 4, 3][index] }) })) : players.map((player, index) => ({ playerId: player.id, place: (options.outcome === "tied" ? [1, 1, 3, 4, 5, 5, 7, 8, 8, 10, 10, 10] : [1, 2, 2, 4, 5, 5, 7, 8, 8, 10, 10, 10])[index] ?? 12, score: player.score })),
+            ranking: isKnockout ? players.map((player, index) => ({ playerId: player.id, place: [1, options.outcome === "tied" || options.outcome === "void" ? 1 : 2, 3, 3, 5, 6, 7, 8, 9, 10, 11, 12][index], ...(options.outcome !== "void" && index <= (options.outcome === "tied" ? 1 : 0) ? { score: 2 } : { score: 0, outAt: [14, 14, 12, 12, 11, 9, 8, 7, 6, 5, 4, 3][index] }) })) : players.map((player, index) => ({ playerId: player.id, place: (options.outcome === "tied" ? [1, 1, 3, 4, 5, 5, 7, 8, 8, 10, 10, 10] : [1, 2, 2, 4, 5, 5, 7, 8, 8, 10, 10, 10])[index] ?? 12, score: player.score })),
             awards: isKnockout ? [
               { id: "duelist", playerId: pid(0), value: 2 },
               { id: "taste", playerId: pid(1), value: 5 },

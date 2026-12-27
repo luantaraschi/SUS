@@ -1,6 +1,7 @@
 "use client";
 
 import * as m from "motion/react-m";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Actor } from "./Actor";
 import { seatsOf, type Standing, type Step } from "./standings";
@@ -15,7 +16,18 @@ const HEIGHT: Record<number, string> = {
  * Third, second and first come up through the floor on painted crates. `shown`
  * counts how many crates are already up, worst place first.
  */
-export function Crates({ steps, shown, isOver }: { steps: Step[]; shown: number; isOver: boolean }) {
+export function Crates({
+  steps,
+  shown,
+  isOver,
+  scoreOf = ({ score }) => `${score} ${score === 1 ? "ponto" : "pontos"}`,
+}: {
+  steps: Step[];
+  shown: number;
+  isOver: boolean;
+  /** Under the names. Whoever shares a crate shares this too. */
+  scoreOf?: (standing: Standing) => ReactNode;
+}) {
   // Worst place first: with 1, 2, 3 on stage, the third crate opens the act.
   const turnOf = (place: number) => steps.length - 1 - steps.findIndex((step) => step.place === place);
   return (
@@ -29,6 +41,7 @@ export function Crates({ steps, shown, isOver }: { steps: Step[]; shown: number;
         <Crate
           key={`${crate.place}-${crate.standings[0].player.id}`}
           step={crate}
+          note={scoreOf(crate.standings[0])}
           isUp={turnOf(crate.place) < shown}
           isOver={isOver}
         />
@@ -37,7 +50,7 @@ export function Crates({ steps, shown, isOver }: { steps: Step[]; shown: number;
   );
 }
 
-function Crate({ step, isUp, isOver }: { step: Step; isUp: boolean; isOver: boolean }) {
+function Crate({ step, note, isUp, isOver }: { step: Step; note: ReactNode; isUp: boolean; isOver: boolean }) {
   const { place, standings } = step;
   const isFirst = place === 1;
   const size = standings.length;
@@ -65,7 +78,7 @@ function Crate({ step, isUp, isOver }: { step: Step; isUp: boolean; isOver: bool
             ))
           : null}
       </div>
-      <CrateFront place={place} standings={standings} crowd={crowd} />
+      <CrateFront place={place} standings={standings} note={note} crowd={crowd} />
       {isFirst && isOver && !crowd ? (
         <m.img
           src="/art/props/trofeu.webp"
@@ -82,7 +95,7 @@ function Crate({ step, isUp, isOver }: { step: Step; isUp: boolean; isOver: bool
   );
 }
 
-function CrateFront({ place, standings, crowd }: { place: number; standings: Standing[]; crowd: boolean }) {
+function CrateFront({ place, standings, note, crowd }: { place: number; standings: Standing[]; note: ReactNode; crowd: boolean }) {
   return (
     <div
       className={cn(
@@ -114,9 +127,7 @@ function CrateFront({ place, standings, crowd }: { place: number; standings: Sta
             ))}
           </div>
         )}
-        <p className="text-base font-medium leading-tight text-sand">
-          {standings[0].score} {standings[0].score === 1 ? "ponto" : "pontos"}
-        </p>
+        <p className="text-base font-medium leading-tight text-sand">{note}</p>
         <p
           aria-hidden
           className={cn(

@@ -1,0 +1,459 @@
+/* The letter round. Every size is a share of the room left by the bar, the
+   ledge and the keyboard, so one drawing serves from a phone to a laptop. */
+.room {
+  container-type: size;
+  height: 100%;
+}
+.frame {
+  --bill: 0px;
+  /* Width of the bill, for `--duelists` of them to share. */
+  --poster: min(94cqw, 46rem);
+  /* What is left for the reel or the sheet once the duel is billed. */
+  --h: calc(100cqh - var(--bill));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 2.5cqh, 1.5rem);
+  max-width: 60rem;
+  height: 100%;
+  margin-inline: auto;
+  padding: clamp(0.25rem, 1.2cqh, 0.75rem) clamp(0.9rem, 3cqw, 1.5rem);
+}
+.act {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------- the duel */
+.isDuel {
+  --bill: clamp(5rem, 27cqh, 13rem);
+}
+.bill {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.3rem, 2cqw, 1.5rem);
+  width: var(--poster);
+}
+.duelist {
+  --puppet: min(calc(var(--bill) - clamp(1.6rem, 6cqh, 3.2rem)), calc(var(--poster) / var(--duelists) - 1rem));
+  display: flex;
+  flex: 0 1 18rem;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.puppet {
+  width: var(--puppet);
+}
+.duelistName {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(1.15rem, min(5.4cqh, 7cqw), 3rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.versus {
+  flex: none;
+  color: var(--color-tungsten);
+  font-size: clamp(1.8rem, min(12cqh, 15cqw), 7rem);
+}
+/* Four or more: a line-up, four to a row, or nobody would be readable. */
+.isCrowd {
+  flex-wrap: wrap;
+  gap: 0.3rem 0;
+}
+.isCrowd .duelist {
+  --puppet: min(calc(var(--bill) / var(--rows) - 1.5rem), 20cqw);
+  flex: 0 0 25%;
+  padding-inline: 0.2rem;
+}
+.isCrowd .duelistName {
+  font-size: clamp(1rem, 2.6cqw, 1.3rem);
+}
+.isCrowd .versus {
+  display: none;
+}
+
+/* ------------------------------------------------------------- the reel */
+.spin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.6rem, calc(var(--h) * 0.045), 2rem);
+  text-align: center;
+  transition: opacity 0.28s ease-out;
+}
+.spin[data-over] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.theme {
+  font-size: clamp(1.3rem, min(calc(var(--h) * 0.095), 10.5cqw), 5rem);
+}
+.theme[data-long] {
+  font-size: clamp(1.15rem, min(calc(var(--h) * 0.07), 7.6cqw), 3.6rem);
+}
+.machine {
+  --cell: clamp(3.4rem, min(calc(var(--h) * 0.25), 36cqw), 12rem);
+  display: flex;
+  flex: none;
+  gap: calc(var(--cell) * 0.13);
+  align-items: stretch;
+  padding: calc(var(--cell) * 0.13);
+}
+.window {
+  position: relative;
+  width: calc(var(--cell) * 1.16);
+  height: calc(var(--cell) * 1.9);
+  overflow: hidden;
+  border-radius: calc(var(--cell) * 0.08);
+  background: var(--color-ink);
+}
+/* The curve of the drum: dark where it turns away. */
+.window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(rgb(26 15 18 / 0.94), rgb(26 15 18 / 0.1) 30% 70%, rgb(26 15 18 / 0.94));
+  box-shadow: inset 0 0.25rem 0.6rem rgb(10 4 6 / 0.7);
+}
+.strip {
+  position: absolute;
+  inset-inline: calc(var(--cell) * 0.06);
+  top: 0;
+  will-change: transform;
+}
+.slot {
+  display: grid;
+  height: var(--cell);
+  place-items: center;
+  border-block: calc(var(--cell) * 0.025) solid var(--color-ink);
+  border-radius: calc(var(--cell) * 0.09);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: calc(var(--cell) * 0.84);
+}
+/* Standing still, any letter here would pass for the one of the round. */
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    color: transparent;
+  }
+}
+.lamps {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+}
+.lamp {
+  width: calc(var(--cell) * 0.12);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-tungsten);
+  box-shadow: 0 0 0.7rem 0.1rem rgb(255 183 50 / 0.7);
+  animation: chase 0.6s linear infinite;
+}
+.machine[data-landed] .lamp {
+  animation: flash 0.24s ease-out 3;
+}
+@keyframes chase {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  45%,
+  90% {
+    opacity: 0.25;
+  }
+}
+@keyframes flash {
+  from {
+    opacity: 0.15;
+  }
+}
+.pointer {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: calc(var(--cell) * 0.2);
+  aspect-ratio: 0.8;
+  background: var(--color-tungsten);
+}
+.pointer:first-child {
+  left: calc(var(--cell) * -0.04);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  translate: 0 -50%;
+}
+.pointer:last-child {
+  right: calc(var(--cell) * -0.04);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  translate: 0 -50%;
+}
+.landing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--cell) * 1.12);
+}
+
+/* ------------------------------------------------- the letter, as a lamp */
+.tile {
+  position: relative;
+  display: grid;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  place-items: center;
+  color: var(--color-ink);
+  --radius-felt: 0.14em;
+}
+.tile > .halo {
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 200 90 / 0.75), rgb(255 183 50 / 0.28) 52%, transparent);
+}
+.tile > .face {
+  position: absolute;
+  inset: 0;
+}
+.tile > .halo,
+.tile > .face,
+.glyph {
+  transition: opacity 0.28s ease-out;
+}
+.glyph {
+  position: absolute;
+  font-size: 0.86em;
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------ the sheet */
+.writer {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, calc(var(--h) * 0.03), 1.25rem);
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+}
+.card {
+  --tile: clamp(3.1rem, min(calc(var(--h) * 0.27), 29cqw), 10rem);
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: calc(var(--tile) * 0.2);
+}
+.cardTile {
+  position: absolute;
+  top: 0;
+  left: clamp(0.5rem, 2.4cqw, 1.25rem);
+  z-index: 1;
+  font-size: var(--tile);
+}
+.cardBody {
+  padding: clamp(0.3rem, calc(var(--h) * 0.02), 1rem) clamp(1rem, 4cqw, 2rem) clamp(0.35rem, calc(var(--h) * 0.03), 1.4rem);
+}
+.cardTheme {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--tile) * 0.82);
+  margin-left: calc(var(--tile) + clamp(0rem, 0.6cqw, 0.5rem));
+  font-size: clamp(1.15rem, min(calc(var(--h) * 0.085), 8cqw), 3.4rem);
+  line-height: 0.98;
+}
+.cardTheme[data-long] {
+  font-size: clamp(1rem, min(calc(var(--h) * 0.06), 5.8cqw), 2.4rem);
+}
+.line {
+  position: relative;
+  margin-top: clamp(0rem, calc(var(--h) * 0.02), 0.9rem);
+}
+.field {
+  display: block;
+  width: 100%;
+  height: clamp(2.75rem, calc(var(--h) * 0.13), 4.5rem);
+  background: none;
+  font-size: clamp(1.3rem, min(calc(var(--h) * 0.075), 7cqw), 2.5rem);
+  font-weight: 700;
+  outline: none;
+}
+/* The whole answer in sight, up to the forty letters it may have. */
+.field[data-length="long"] {
+  font-size: clamp(1.1rem, min(calc(var(--h) * 0.06), 4.9cqw), 2rem);
+}
+.field[data-length="longest"] {
+  font-size: clamp(1rem, min(calc(var(--h) * 0.05), 3.6cqw), 1.6rem);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  min-height: clamp(3.25rem, calc(var(--h) * 0.12), 4rem);
+}
+.submit {
+  width: 100%;
+  min-height: clamp(3.25rem, calc(var(--h) * 0.17), 4rem);
+  max-width: 24rem;
+}
+.watch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.3rem, calc(var(--h) * 0.025), 1rem);
+}
+.count {
+  font-size: clamp(1.7rem, min(calc(var(--h) * 0.1), 11cqw), 4.25rem);
+}
+
+.ink {
+  font-size: clamp(1.25rem, min(calc(var(--h) * 0.07), 7cqw), 2.4rem);
+}
+
+/* A laptop window: the duel to one side, so the reel keeps its size. */
+@container (max-height: 30rem) and (min-width: 56rem) {
+  .isDuel {
+    --bill: 42cqh;
+    --h: 100cqh;
+    --poster: min(27cqw, 24rem);
+    flex-direction: row;
+    gap: 2rem;
+  }
+}
+/* A phone lying down: side by side, there is no height to stack anything. */
+@container (max-height: 24rem) and (min-width: 34rem) {
+  .frame {
+    --h: 100cqh;
+    --poster: 27cqw;
+    flex-direction: row;
+    gap: 1.25rem;
+  }
+  .isDuel {
+    --bill: clamp(4rem, 34cqh, 7rem);
+  }
+  .duelistName {
+    font-size: clamp(1.1rem, 2.9cqw, 1.7rem);
+  }
+  .spin {
+    flex-direction: row;
+    gap: 2rem;
+  }
+  .machine {
+    --cell: clamp(2.6rem, 33cqh, 7rem);
+  }
+  .theme {
+    max-width: 24rem;
+    font-size: clamp(1.4rem, min(13cqh, 5.5cqw), 3rem);
+  }
+  .theme[data-long] {
+    font-size: clamp(1.2rem, min(10cqh, 4cqw), 2.25rem);
+  }
+  .versus {
+    font-size: 2rem;
+  }
+  /* Three or more do not fit here in person. */
+  .bill[data-many] {
+    flex-wrap: wrap;
+    gap: 0.3rem 0.6rem;
+  }
+  .bill[data-many] .puppet {
+    display: none;
+  }
+  .bill[data-many] .duelist {
+    flex: 0 1 auto;
+    padding: 0;
+  }
+  /* The sheet gives up a third of its width to the bill. */
+  .isDuel .card {
+    --tile: 3.25rem;
+  }
+  .isDuel .cardTheme {
+    font-size: clamp(1.1rem, 2.9cqw, 1.6rem);
+  }
+  .isDuel .cardTheme[data-long] {
+    font-size: clamp(0.95rem, 2.4cqw, 1.3rem);
+  }
+  .isDuel .actions {
+    flex-basis: 20cqw;
+  }
+  .form {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+  .submit {
+    padding-inline: 0.75rem;
+    font-size: 1.6rem;
+  }
+  .actions {
+    flex: 0 0 23cqw;
+    flex-direction: column;
+    text-align: center;
+  }
+}
+/* The keyboard is up. The names stay, the puppets step out. */
+@container (max-height: 20rem) and (max-width: 33.99rem) {
+  .isDuel {
+    --bill: 2rem;
+  }
+  .puppet {
+    display: none;
+  }
+}
+@container (max-height: 15.5rem) {
+  .bill {
+    display: none;
+  }
+  .isDuel {
+    --bill: 0px;
+  }
+  .frame {
+    padding-block: 0;
+  }
+  .card {
+    --tile: 3.1rem;
+    padding-top: 0.35rem;
+  }
+  .cardBody {
+    padding-block: 0.2rem 0.1rem;
+  }
+  .cardTheme {
+    min-height: 2.7rem;
+  }
+  .field {
+    height: 2.75rem;
+  }
+  .writer {
+    gap: 0.4rem;
+  }
+  .actions,
+  .submit {
+    min-height: 3.1rem;
+  }
+}
+/* A phone lying down with the keyboard up: the letter stands beside both lines. */
+@container (max-height: 9.5rem) {
+  .line {
+    margin: 0 0 0 calc(var(--tile) + clamp(0rem, 0.6cqw, 0.5rem));
+  }
+  .cardTheme {
+    min-height: 0;
+    padding-block: 0.2rem;
+  }
+  .field {
+    height: 2.4rem;
+  }
+}

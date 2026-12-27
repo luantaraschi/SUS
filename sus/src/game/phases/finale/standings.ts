@@ -2,14 +2,15 @@ import type { Award, MatchSummary, PublicPlayer } from "../../../../convex/game/
 import type { ModeInfo } from "@/game/modes";
 import { listNames, plural } from "./people";
 
-export type Standing = { player: PublicPlayer; place: number; score: number };
+/** `outAt` and lives instead of points: the modes with `isKnockout`. */
+export type Standing = { player: PublicPlayer; place: number; score: number; outAt?: number };
 export type Step = { place: number; standings: Standing[] };
 
 /** `players` must include whoever already left: a winner who closed the tab still won. */
 export function standingsOf(match: MatchSummary, players: PublicPlayer[]): Standing[] {
-  return match.ranking.flatMap(({ playerId, place, score }) => {
+  return match.ranking.flatMap(({ playerId, place, score, outAt }) => {
     const player = players.find((entry) => entry.id === playerId);
-    return player ? [{ player, place, score }] : [];
+    return player ? [{ player, place, score, outAt }] : [];
   });
 }
 
@@ -37,7 +38,7 @@ export function seatsOf(steps: Step[]): Step[] {
   return [...sides.filter((_, index) => index % 2 === 0).reverse(), ...middle, ...sides.filter((_, index) => index % 2 === 1)];
 }
 
-export function headline(winners: Standing[], meId?: string): string {
+function headline(winners: Standing[], meId?: string): string {
   if (winners.length === 0) return "Fim de show";
   if (winners[0].score === 0) return "Zero a zero!";
   if (winners.length > 3) return "Empate geral!";
@@ -45,13 +46,42 @@ export function headline(winners: Standing[], meId?: string): string {
   return winners.length === 1 ? `${names[0]} levou!` : `${listNames(names)} dividem a coroa!`;
 }
 
-export function subline(winners: Standing[]): string {
+function subline(winners: Standing[]): string {
   if (winners.length === 0) return "";
   const { score, player } = winners[0];
   if (score === 0) return "Ninguém fez ponto. Que mesa desconfiada.";
   const points = plural(score, "ponto", "pontos");
   if (winners.length > 1) return `${points} para cada`;
   return `${points}, ${Math.max(1, player.wins)}ª vitória da noite`;
+}
+
+type Speech = { title: string; note: string };
+
+/** What the podium announces, on the screen and in the picture. */
+export function speechOf(standings: Standing[], isKnockout: boolean, meId?: string): Speech {
+  const winners = stepsOf(standings)[0]?.standings ?? [];
+  if (!isKnockout || winners.length === 0) return { title: headline(winners, meId), note: subline(winners) };
+  const { player, score } = winners[0];
+  if (score === 0) return { title: "Apagou tudo!", note: "Ninguém ficou de pé. O palco está no escuro." };
+  if (winners.length > 1) return { title: "Ninguém se apaga!", note: "Três rodadas sem perder vida, e a luz ficou dividida." };
+  const isMe = player.id === meId;
+  const victory = `${Math.max(1, player.wins)}ª vitória da noite`;
+  // Three calm rounds also end it, with other people still standing.
+  if (standings.some((entry) => entry.score > 0 && entry.place > 1)) {
+    return { title: isMe ? "Você brilhou mais!" : `${player.name} brilhou mais!`, note: `Mais lâmpadas que o resto da mesa, ${victory}` };
+  }
+  return {
+    title: isMe ? "A última luz é sua!" : `A última luz é de ${player.name}!`,
+    note: `${score === 1 ? "Com uma lâmpada só" : `Com ${score} lâmpadas de sobra`}, ${victory}`,
+  };
+}
+
+/** The number next to a name: points, lives, or how far somebody got. */
+export function scoreText({ score, outAt }: Standing, isKnockout: boolean): string {
+  if (!isKnockout) return String(score);
+  if (score > 0) return plural(score, "vida", "vidas");
+  // No round to fall in: came late, or left before losing the last one.
+  return outAt ? `caiu na ${outAt}ª` : "ficou de fora";
 }
 
 /** Name of the prize and what earned it, always with the real number. */
@@ -62,7 +92,7 @@ export const AWARDS: Record<Award["id"], { title: string; fact: (value: number, 
   scapegoat: { title: "Boi de piranha", fact: (value) => `levou a culpa à toa ${plural(value, "vez", "vezes")}` },
   chameleon: { title: "Fantasma", fact: (value) => `foi SUS ${plural(value, "vez", "vezes")} sem levar um voto` },
   duelist: { title: "Casca-grossa", fact: (value) => `sobreviveu a ${plural(value, "duelo", "duelos")}` },
-  taste: { title: "Dedo podre", fact: (value) => `escolheu o pior ${plural(value, "vez", "vezes")}` },
+  taste: { title: "Dedo podre", fact: (value) => `apontou o pior da mesa ${plural(value, "vez", "vezes")}` },
   blank: { title: "Deu branco", fact: (value) => `entregou a folha vazia ${plural(value, "vez", "vezes")}` },
   magnet: { title: "Ímã de dedo", fact: (value) => `recebeu ${plural(value, "voto", "votos")} na noite` },
 };

@@ -13,6 +13,7 @@ import { CURTAIN_MS, Puppet, stage } from "@/stage";
 import { Button, Confirm, IconButton, Sheet, toast } from "@/ui";
 import { useGame, useGameMutation } from "./GameProvider";
 import { useInvite } from "./lobby/useInvite";
+import { modeInfo } from "./modes";
 
 const HowToPlay = dynamic(() => import("@/features/home/HowToPlay").then((mod) => mod.HowToPlay), { ssr: false });
 
@@ -27,11 +28,16 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
   voting: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto nesta rodada." },
-  duel: { label: "Fechar o duelo", consequence: "Quem ainda não escreveu fica em branco, e em duelo isso custa a vida." },
+  duel: { label: "Fechar o duelo", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
   runoff: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto no desempate." },
   verdict: { label: "Pular o suspense", consequence: "A mesa vai direto para o resultado." },
   guess: { label: "Encerrar a última chance", consequence: "O palpite acaba agora, valendo o que foi enviado." },
   results: { label: "Seguir o show", consequence: "A mesa segue mesmo que falte gente confirmar." },
+};
+
+/** The same, where a blank costs a life and there are no points to lose. */
+const KNOCKOUT_SKIP: Partial<typeof SKIP> = {
+  answering: { label: "Fechar as respostas", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
 };
 
 /** What "now" is for the host: the turn while people speak, the phase otherwise. */
@@ -65,7 +71,8 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
 
   const others = players.filter((player) => player.id !== me.id);
   const playing = room.status === "playing" && round !== null;
-  const skip = round ? SKIP[round.phase] : null;
+  const { isKnockout = false } = modeInfo(room.modeId);
+  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || SKIP[round.phase]) : null;
 
   const ask = (next: Question) => {
     playSfx("tap");
@@ -146,7 +153,9 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
                     onClick={() =>
                       ask({
                         title: "Recomeçar a rodada?",
-                        description: "Tudo desta rodada é jogado fora, pontos também, e os papéis são sorteados de novo.",
+                        description: isKnockout
+                          ? "Tudo desta rodada é jogado fora. Quem perdeu vida nela pega de volta, e sai outra letra."
+                          : "Tudo desta rodada é jogado fora, pontos também, e os papéis são sorteados de novo.",
                         confirmLabel: "Recomeçar",
                         run: () => void restartRound({}),
                       })
@@ -161,7 +170,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
                     onClick={() =>
                       ask({
                         title: "Voltar para a sala?",
-                        description: playing ? "A partida acaba aqui, sem pódio, e o placar volta a zero. A mesa continua junta." : "O pódio fecha para todo mundo e a mesa volta aos ajustes.",
+                        description: playing ? `A partida acaba aqui, sem pódio${isKnockout ? "" : ", e o placar volta a zero"}. A mesa continua junta.` : "O pódio fecha para todo mundo e a mesa volta aos ajustes.",
                         confirmLabel: "Voltar",
                         run: () => void backToLobby({}),
                       })
@@ -198,7 +207,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
                   ask({
                     title: "Já vai?",
                     description: [
-                      playing ? "A rodada segue sem você, e quem volta no meio da partida assiste da plateia." : "Dá para voltar com o mesmo código.",
+                      playing ? (isKnockout ? "A partida segue sem você, e quem volta no meio dela vai direto pro júri." : "A rodada segue sem você, e quem volta no meio da partida assiste da plateia.") : "Dá para voltar com o mesmo código.",
                       isHost && others.some((player) => !player.isBot) ? "O comando da mesa passa para outra pessoa." : "",
                     ]
                       .join(" ")

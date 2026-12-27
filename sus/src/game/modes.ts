@@ -54,7 +54,7 @@ export type ModeInfo = {
   isKnockout?: true;
   /** The SUS plays without knowing, so the reveal is news to them too. */
   susIsUnaware?: true;
-  /** Announcer lines to swap where the usual recording says "palavra". */
+  /** Announcer lines to swap where the usual recording talks of something this mode does not have. */
   lines?: Partial<Record<LineId, LineId>>;
   /** What each turn is about, where it is not a clue. Read it with `talkOf`. */
   talk?: Talk;
@@ -172,13 +172,14 @@ const BY_ID = {
   letter: {
     id: "letter",
     name: "Lanterna",
-    pitch: "Sai uma letra e um tema. Defenda o seu, porque o pior da mesa perde uma vida.",
+    pitch: "Sai uma letra e um tema. A pior resposta da mesa custa uma vida.",
     art: "/art/props/modo-lanterna.webp",
     content: "theme",
     settings: ["lives", "discussionTime", "votingTime", "maxPlayers"],
     evidence: "answers",
     secret: { the: "o tema", one: "tema", many: "temas", that: "esse" },
     isKnockout: true,
+    lines: { answering: "spin", voting: "votingWorst", runoff: "runoffWorst" },
     cardFoot: "Escreva algo que dê para defender.",
     susFoot: { hinted: "Escreva algo que dê para defender." },
     revealTeaser: "Guarde os argumentos. Já já começa a briga.",

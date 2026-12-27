@@ -197,7 +197,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
               { value: "scale", label: "Escalas" },
               { value: "theme", label: "Temas" },
             ]}
-            className="max-sm:grid max-sm:grid-cols-2"
+            className="max-sm:grid max-sm:grid-cols-2 max-sm:[&>[role=radio]:last-of-type]:col-span-2"
           />
           <p aria-live="polite" className="mt-2 text-base text-sand">
             {copy.modes}

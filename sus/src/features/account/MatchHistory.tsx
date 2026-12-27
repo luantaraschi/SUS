@@ -13,6 +13,10 @@ const times = (count: number) => (count === 1 ? "" : ` ${count} vezes`);
 
 /** The one thing worth remembering about that night. */
 function highlight(match: Match): string {
+  if (modeInfo(match.mode).isKnockout) {
+    if (match.won) return "Brilhou mais que a mesa inteira";
+    return match.finalScore > 0 ? "Chegou ao fim com a luz acesa" : "Apagou antes do fim";
+  }
   if (match.wordsStolen > 0) return `De SUS, roubou ${modeInfo(match.mode).secret.the}${times(match.wordsStolen)}`;
   if (match.timesSurvived > 0) return `De SUS, escapou${times(match.timesSurvived)}`;
   if (match.correctVotes > 0) return `Acertou ${match.correctVotes === 1 ? "um voto" : `${match.correctVotes} votos`} no SUS`;
@@ -69,6 +73,8 @@ export function MatchHistory() {
 }
 
 function Row({ match }: { match: Match }) {
+  const { name, isKnockout = false } = modeInfo(match.mode);
+  const [one, many] = isKnockout ? ["vida", "vidas"] : ["ponto", "pontos"];
   return (
     <li className="flex items-center gap-3 py-3">
       <span className="grid w-13 shrink-0 place-items-center">
@@ -84,13 +90,15 @@ function Row({ match }: { match: Match }) {
       <span className="min-w-0 flex-1">
         <span className="block font-semibold leading-snug">{highlight(match)}</span>
         <span className="block text-base leading-snug text-ink/75">
-          {modeInfo(match.mode).name}, {match.totalPlayers} na mesa, {when(match.playedAt)}
+          {name}, {match.totalPlayers} na mesa, {when(match.playedAt)}
         </span>
       </span>
-      <span className={cn("shrink-0 text-right leading-none", match.finalScore === 0 && "text-ink/65")}>
-        <span className="display block text-3xl tabular-nums">{match.finalScore}</span>
-        <span className="text-sm">{match.finalScore === 1 ? "ponto" : "pontos"}</span>
-      </span>
+      {isKnockout && match.finalScore === 0 ? null : (
+        <span className={cn("shrink-0 text-right leading-none", match.finalScore === 0 && "text-ink/65")}>
+          <span className="display block text-3xl tabular-nums">{match.finalScore}</span>
+          <span className="text-sm">{match.finalScore === 1 ? one : many}</span>
+        </span>
+      )}
     </li>
   );
 }

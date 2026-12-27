@@ -5,6 +5,7 @@ import * as m from "motion/react-m";
 import type { PublicPlayer } from "../../convex/game/types";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
+import { Bulbs } from "./lives/Bulbs";
 
 export type CastMemberProps = {
   player: PublicPlayer;
@@ -19,6 +20,8 @@ export type CastMemberProps = {
   /** Runs this round: the name comes on velvet. */
   isMaster?: boolean;
   showName?: boolean;
+  /** Knockout modes: their bulbs, over the name. They take no height, so the row never grows. */
+  lives?: { left: number; total: number; isJuror?: boolean; popping?: boolean };
   className?: string;
   sizes?: string;
 };
@@ -42,6 +45,7 @@ export function CastMember({
   done = false,
   isMaster = false,
   showName = true,
+  lives,
   className,
   sizes,
 }: CastMemberProps) {
@@ -86,12 +90,32 @@ export function CastMember({
           </span>
         ) : null}
       </m.div>
+      {lives ? (
+        <span className="relative z-1 flex h-0 items-end">
+          <span
+            data-lives
+            className={cn(
+              "flex items-center rounded-full bg-ink/90 px-[0.45em] py-[0.2em] leading-none shadow-[0_0_0_1px_rgb(255_240_214/0.16)]",
+              lives.total > 3 ? "text-[clamp(0.6rem,9cqi,1.3rem)]" : "text-[clamp(0.75rem,11cqi,1.5rem)]",
+              showName ? "mb-3.5 @max-[5rem]:mb-1.5" : "mb-0.5",
+            )}
+          >
+            {lives.isJuror ? (
+              <span className="text-[max(0.75rem,0.9em)] font-semibold text-sand">júri</span>
+            ) : (
+              <Bulbs {...lives} />
+            )}
+          </span>
+        </span>
+      ) : null}
       {showName ? (
         <span
           data-name-tag
           className={cn(
             "relative z-1 -mt-3 flex max-w-full -rotate-1 items-center gap-1 rounded-[0.25rem] bg-paper px-1.5 py-0.5 text-sm font-bold leading-tight text-ink shadow-[0_0.12rem_0_var(--color-paper-deep)]",
             "@max-[5rem]:-mt-2.5 @max-[5rem]:px-1 @max-[5rem]:tracking-tight @min-[8rem]:px-2 @min-[8rem]:text-base",
+            // A small face has no room for the name and the bulbs both.
+            lives && "@max-[5rem]:-mt-1",
             isMe && "bg-tungsten shadow-[0_0.12rem_0_var(--color-tungsten-deep)]",
             isMaster && "bg-velvet text-paper shadow-[0_0.12rem_0_var(--color-velvet-deep)]",
           )}
