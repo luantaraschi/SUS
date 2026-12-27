@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import * as m from "motion/react-m";
 import { Fragment, useEffect, useRef } from "react";
-import type { LifeLoss, LivesEntry, PlayerId, ResultView } from "../../../../convex/game/types";
+import type { LifeLoss, LivesEntry, ResultView } from "../../../../convex/game/types";
 import { playSfx, say, setMusic } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
@@ -11,7 +11,8 @@ import { buzz, Puppet, stage } from "@/stage";
 import { useRound } from "../../GameProvider";
 import { Bulbs } from "../../lives/Bulbs";
 import { Actor } from "./Actor";
-import { listNames, nameOf, someone } from "./people";
+import { headlines, type Loser } from "./headlines";
+import { nameOf, someone } from "./people";
 import { ReadyBar } from "./ReadyBar";
 import { useBooth } from "./useBooth";
 import { Slip } from "./WorstShow";
@@ -19,8 +20,6 @@ import { Slip } from "./WorstShow";
 const FIRST_POP_MS = 900;
 /** Leaves the end of the stage in view, so it is clear that it is still there. */
 const PEEK_PX = 28;
-
-type Loser = LifeLoss & { left: number; popAt: number };
 
 /**
  * End of a round where lives are at stake: who lost a bulb and why, who is out
@@ -38,7 +37,7 @@ export function LivesShow({ result, startedAt }: { result: ResultView; startedAt
     .sort((one, other) => Number(isOld(other)) - Number(isOld(one)))
     .map((loss) => ({
       ...loss,
-      left: lives.find((entry) => entry.playerId === loss.playerId)?.left ?? 0,
+      left: lives.find((entry) => entry.playerId === loss.playerId)?.left ?? null,
       popAt: isOld(loss) ? 0 : FIRST_POP_MS + fresh.indexOf(loss) * every,
     }));
   const fallen = losers.filter((loser) => loser.left === 0);
@@ -190,47 +189,6 @@ export function LivesShow({ result, startedAt }: { result: ResultView; startedAt
   );
 }
 
-/** A new line in the note is where it may break, if it has to. */
-function headlines(input: {
-  result: ResultView;
-  only: Loser | null;
-  nameFor: (id: PlayerId) => string;
-  fallen: string[];
-  standing: number;
-  wroteNothing: boolean;
-}): { title: string; note: string } {
-  const { result, only, nameFor, fallen, standing, wroteNothing } = input;
-  if (result.outcome === "void") return { title: "Rodada anulada", note: "Essa não valeu.\nNinguém perde vida." };
-  const isAlone = standing === 1;
-  if (result.losses.length === 0) {
-    const note = isAlone
-      ? "E no palco só sobrou uma luz."
-      : result.isLastRound
-        ? "Três rodadas sem ninguém perder vida.\nO show acaba aqui."
-        : null;
-    if (result.hasFled) return { title: "Fugiu da raia!", note: note ?? "Quem ia perder a vida saiu da mesa.\nNinguém mais paga por isso." };
-    if (wroteNothing) return { title: "Deu branco geral!", note: note ?? "Ninguém escreveu, ninguém perde vida." };
-    return { title: "Ninguém apagou!", note: note ?? "Sem votos, sem pior.\nTodo mundo segue como estava." };
-  }
-  if (only) {
-    const why = { vote: "Deu o pior da rodada", lot: "Empatou até o fim, e a sorte escolheu", blank: "Deu branco na hora de escrever" }[only.reason];
-    const name = nameFor(only.playerId);
-    return only.left === 0
-      ? { title: `${name} foi pro júri!`, note: `${why}.\n${isAlone ? "No palco só sobrou uma luz." : "Era a última lâmpada."}` }
-      : { title: `${name} perdeu uma vida`, note: `${why}.\n${only.left === 1 ? "Só resta uma lâmpada" : `Ainda restam ${only.left}`}.` };
-  }
-  return {
-    title: `${result.losses.length} vidas a menos`,
-    note: isAlone
-      ? "E no palco só sobrou uma luz."
-      : fallen.length > 3
-        ? `${fallen.length} foram pro júri de uma vez só.`
-        : fallen.length > 0
-          ? `${listNames(fallen).replace(/^você/, "Você")} ${fallen.length > 1 ? "foram" : "foi"} pro júri.`
-          : "Ninguém saiu do palco ainda.",
-  };
-}
-
 function Reason({ loser }: { loser: Loser }) {
   const { round } = useRound();
   const text = round.answers.find((entry) => entry.playerId === loser.playerId)?.text;
@@ -248,10 +206,11 @@ function Fall({ loser, startedAt, isSettled, isSmall = false, className }: { los
   return (
     <div className={cn("relative flex flex-col items-center", className)}>
       <Bulbs
-        left={loser.left + (hasPopped ? 0 : 1)}
+        left={(loser.left ?? 0) + (hasPopped ? 0 : 1)}
         total={game.room.settings.lives}
         popping={isFresh && hasPopped}
-        className={isSmall ? "text-base sm:text-xl" : "text-[min(2.8rem,5.4dvh)] short:text-2xl"}
+        // Gone from the room, and the server no longer says how many were left.
+        className={cn(isSmall ? "text-base sm:text-xl" : "text-[min(2.8rem,5.4dvh)] short:text-2xl", loser.left === null && "invisible")}
       />
       {player ? (
         <div className="relative mt-1.5 w-full overflow-hidden">

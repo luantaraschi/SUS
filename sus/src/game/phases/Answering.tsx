@@ -58,6 +58,8 @@ function AnswerSheet({ question, isQuiz = false }: { question: string; isQuiz?: 
               question.length > 90
                 ? "text-[1.6rem] [@container(max-height:20rem)]:text-lg [@container(min-height:30rem)]:text-3xl sm:[@container(min-height:26rem)]:text-4xl"
                 : "text-[1.75rem] [@container(max-height:20rem)]:text-[1.35rem] [@container(min-height:26rem)]:text-4xl sm:[@container(min-height:26rem)]:text-6xl",
+              // The list of who is missing may take two lines under the paper.
+              isQuiz && delivered && "max-sm:[@container(max-height:30rem)]:text-[1.35rem]",
               "leading-none [@container(max-height:11rem)_and_(min-width:30rem)]:px-4! [@container(max-height:11rem)_and_(min-width:30rem)]:pb-0! [@container(max-height:11rem)_and_(min-width:30rem)]:pt-1! [@container(max-height:11rem)_and_(min-width:30rem)]:text-base!",
             )}
           >

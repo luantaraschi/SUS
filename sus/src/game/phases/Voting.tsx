@@ -129,7 +129,7 @@ export function Voting() {
       >
         {round.scale ? <ScaleSign scale={round.scale} slim className="hidden shrink-0 short:block short:py-1 short:[--ruler-h:1.75rem]" /> : null}
         {round.prompt ? <PromptSign prompt={round.prompt} slim className="hidden shrink-0 short:block" /> : null}
-        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", isTight && "short:h-26 short:min-h-20", round.prompt && "h-[clamp(5rem,18dvh,10rem)] sm:not-short:h-[clamp(7rem,20dvh,12rem)]", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52", orders && "lg:[@media(max-height:47.5rem)]:h-34 short:h-36")}>
+        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", isTight && "short:h-26 short:min-h-20", round.prompt && "h-[clamp(5rem,18dvh,10rem)] sm:not-short:h-[clamp(7rem,20dvh,12rem)]", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52", (orders || drawing) && "lg:[@media(max-height:47.5rem)]:h-34 short:h-36")}>
           <div className="relative h-full min-w-0 flex-1">
             {target ? (
               <Ballot

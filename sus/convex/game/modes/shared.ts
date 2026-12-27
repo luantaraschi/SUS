@@ -24,6 +24,9 @@ export const idsOf = (seats: Seat[]) => seats.map((seat) => seat.playerId);
 const seated = (table: Table) => table.seats.filter((seat) => !seat.isOut);
 export const voters = (table: Table) =>
   seated(table).filter((seat) => isVoter(seat) && !hasFallen(table, seat.playerId));
+/** Whoever was to answer. The answer stays on the table even if the person left it. */
+export const papersOf = (table: Pick<Table, "seats">) =>
+  table.seats.filter((seat) => seat.role !== "master" && seat.role !== "juror");
 
 export function impostorIds(table: Table): PlayerId[] {
   return idsOf(table.seats.filter((seat) => seat.role === "impostor"));
@@ -117,7 +120,7 @@ export const answering = (): PhaseSpec => ({
 });
 
 export const reveal = (): PhaseSpec => ({
-  duration: (table) => 2600 + 2400 * voters(table).length,
+  duration: (table) => 2600 + 2400 * papersOf(table).length,
   gate: "none",
   eligible: none,
   next: () => "discussion",
