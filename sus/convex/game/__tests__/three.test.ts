@@ -215,6 +215,24 @@ describe("bots", () => {
     }
   });
 
+  test("the bot that is the impostor plays without having read the order", async () => {
+    const game = await Game.open(TABLE, { modeId: "three", bots: 2, settings: { rounds: 1, gestures: 1 } });
+    await game.start();
+    const [sus, crew] = (await game.view("Ana")).players.filter((player) => player.isBot);
+    await game.rigImpostor(sus!.name, sus!.id);
+    const { _id, content } = await game.round();
+    const list = [{ kind: "face" as const, text: "quem viu a conta", fits: ["sleepy"] }];
+    await game.t.run((ctx) => ctx.db.patch("gameRounds", _id, { content: { ...content!, orders: { list, at: -1, told: 0 } } }));
+    await game.waitFor("order");
+    await game.readyAll(TABLE);
+    // The lowest roll is always in tune, for whoever knows what to be in tune with.
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    await game.wait(COUNT.go + 1000);
+    const faceOf = async (id: string) => (await game.view("Ana")).round!.orders!.gestures.find((gesture) => gesture.playerId === id)?.face;
+    expect(await faceOf(crew!.id)).toBe("sleepy");
+    expect(await faceOf(sus!.id)).toBe(FACE_IDS[0]);
+  });
+
   const seats = ["a", "b", "c", "d", "e"] as const;
   const spread = (order: OrderItem, knows: boolean) => {
     const seen = new Map<string, number>();
