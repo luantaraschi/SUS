@@ -39,6 +39,13 @@ different and nobody knows whose, not even the player holding it. Clues go
 around, suspicion follows, and the impostor finds out at the verdict with
 everybody else. If caught, they get one guess at the table's word.
 
+**De 0 a 10 (scale).** Everybody sees the same scale, say food from horrible to
+perfect, and everybody but the impostor gets a secret number on it. Each person
+gives an example worth that much: for a 7, a bus station coxinha. The impostor
+has a stretch of five numbers to go on, or nothing, and the table argues over
+whose example is off. A caught impostor steals the round by naming the exact
+number.
+
 ![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
 
 A match has 1 to 10 rounds and ends on a podium with awards and a rematch.
@@ -88,6 +95,10 @@ these has a test:
 - In sister words a written clue is checked against the speaker's own card, for
   everybody. Checking it against the table's word would tell the impostor that
   theirs is another one.
+- In the scale mode a clue that is only a number is refused for everybody, with
+  the same words. An example that contains the number is refused for the crew
+  only. An impostor who stumbles on it hears nothing, since a refusal would
+  confirm the number.
 - Any well-formed stroke is accepted, however odd. The live one travels in a
   query of its own, which says who is drawing and nothing about their role.
 
@@ -144,7 +155,7 @@ auth variables listed in [`sus/DEPLOYMENT.md`](sus/DEPLOYMENT.md).
 npm run typecheck
 npm run lint
 npm test                 # engine, view, content and client logic
-npm run e2e -- word 1    # word, question, master, draw or sister, and the number of rounds
+npm run e2e -- word 1    # word, question, master, draw, sister or scale, and the number of rounds
 ```
 
 The engine tests cover whole matches, people leaving at every phase and
@@ -152,7 +163,10 @@ hostile clients. The end-to-end script opens four Chrome windows and plays a
 match against the dev server. In word, draw and sister modes it also reads what
 the impostor's browser received and fails if the secret is there before the
 results. In sister mode it fails too if anything sent before the verdict tells
-the impostor apart, or if the sister word reaches the rest of the table.
+the impostor apart, or if the sister word reaches the rest of the table. In
+scale mode the secret is a digit, which shows up everywhere, so it checks field
+by field where the number is allowed to be. It also plays the last chance on the
+number picker.
 There is no CI workflow.
 
 ## Known limitations

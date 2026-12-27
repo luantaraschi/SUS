@@ -3,11 +3,12 @@
  *
  *   npx convex dev      (terminal 1)
  *   npm run dev         (terminal 2)
- *   npm run e2e -- word 1        mode (word, question, master, draw, sister), rounds
+ *   npm run e2e -- word 1        mode (word, question, master, draw, sister, scale), rounds
  *
  * Besides reaching the podium, it reads what the server sends to the impostor's
  * browser: the secret must never be there before the reveal. In the sister mode
  * nothing there may say who they are either, and the crew must not see the sister.
+ * In the scale mode the secret is a digit, so it looks at which field carries it.
  * Uses the installed Chrome. BASE_URL and SHOTS (a folder) are optional.
  */
 import { mkdirSync } from "node:fs";
@@ -17,13 +18,17 @@ const [mode = "word", rounds = "1"] = process.argv.slice(2);
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
 const NAMES = ["Ana", "Bia", "Caio", "Duda"];
-const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs" }[mode];
+const MODE_LABEL = { word: "Palavra", question: "Pergunta", master: "Mestre", draw: "Desenho", sister: "Irmãs", scale: "De 0 a 10" }[mode];
 /** In these the impostor must not know what the rest of the table was given. */
 const HAS_SECRET = mode === "word" || mode === "draw" || mode === "sister";
 /** No card says who the impostor is: everybody reads a word, and one of them differs. */
 const IS_UNAWARE = mode === "sister";
-/** Fits any word, so the server never turns it down. */
-const CLUE = "Isso tem história";
+/** The secret is a number, given on its own to the crew and as a stretch to the impostor. */
+const IS_NUMBER = mode === "scale";
+/** The crew votes for the impostor, so that the last chance is always played. */
+const CATCHES = IS_UNAWARE || IS_NUMBER;
+/** Fits any word, so the server never turns it down. In the scale mode it is an example. */
+const CLUE = IS_NUMBER ? "Pastel de feira" : "Isso tem história";
 /** Leaves the results: to the next round, or to the podium after the last one. */
 const ONWARD = /^Bora pr/;
 const DEADLINE = Date.now() + (60 + Number(rounds) * 110) * 1000;
@@ -104,6 +109,23 @@ async function drawTurn(player) {
   if (await tap(page, "Pronto!", 1500)) player.drew = true;
 }
 
+/** Points at a neighbour of the number, waits for the table to see it, then takes the right one. */
+async function pickNumber(player) {
+  const { page } = player;
+  const crew = everybody.find((one) => !one.isImpostor);
+  const right = Number(crew.word);
+  const wrong = right ? right - 1 : 1;
+  const step = (number) => page.locator("main").getByRole("radio", { name: new RegExp(`^${number}\\b`) });
+  await step(wrong).click({ timeout: 1500 });
+  const sawIt = () => viewsOf(crew).some(({ round }) => round.guess?.draft === String(wrong));
+  for (let tries = 0; tries < 20 && !sawIt(); tries++) await page.waitForTimeout(100);
+  if (!sawIt()) problems.push("the table never saw what the impostor was picking");
+  await shot(player, "escolhendo");
+  await shot(crew, "assistindo");
+  await step(right).click({ timeout: 1500 });
+  player.picked = await tap(page, /^É esse!$/, 1500);
+}
+
 /** Everything a person could do right now, once per phase and round. */
 async function act(player) {
   const { page, acted } = player;
@@ -126,9 +148,9 @@ async function act(player) {
   }
   await tap(page, "Já decorei", 150);
 
-  if (/pistas/i.test(phase)) {
+  if (/pistas|exemplos/i.test(phase)) {
     // One person writes it down, the others only say it.
-    const box = page.getByPlaceholder("Quer deixar por escrito?");
+    const box = page.getByPlaceholder(/^Quer (deixar por escrito|escrever o exemplo)\?$/);
     if (player.name === "Bia" && (await box.count()) && !(await box.inputValue({ timeout: 200 }))) await box.fill(CLUE, { timeout: 400 });
     await tap(page, "Falei!", 150);
   }
@@ -155,15 +177,17 @@ async function act(player) {
   }
   if (/votação|desempate/i.test(phase)) {
     const choice = page.getByRole("radio", { name: /^Votar em/ }).or(page.getByRole("button", { name: /^Votar em .*\./ }));
-    // Nobody knows who it is in the sister mode, but catching them is how the last chance gets checked.
-    const odd = IS_UNAWARE && !player.isImpostor && everybody.find((one) => one.isImpostor);
+    // Nobody at the table would know, but catching them is how the last chance gets checked.
+    const odd = CATCHES && !player.isImpostor && everybody.find((one) => one.isImpostor);
     const target = odd ? new RegExp(`^Votar em ${odd.name}`) : player.name === "Ana" ? /^Votar em Bia/ : /^Votar em (Ana|Caio|Duda)/;
     if (!(await page.getByText("Tá na urna", { exact: false }).count())) {
       await choice.filter({ hasNotText: "zzz" }).and(page.getByLabel(target)).first().click({ timeout: 400 }).catch(() => undefined);
       await tap(page, /^Votar em [^.]+$/);
     }
   }
-  if (/última chance/i.test(phase)) {
+  if (/última chance/i.test(phase) && IS_NUMBER) {
+    if (player.isImpostor && !player.picked) await pickNumber(player);
+  } else if (/última chance/i.test(phase)) {
     const box = page.locator("main input");
     if (await box.count()) {
       await box.first().fill("jabuticaba").catch(() => undefined);
@@ -183,10 +207,11 @@ async function act(player) {
 }
 
 /** Everything up to the frame that opens the results, where the secret becomes public. */
-function beforeResults({ frames }) {
+function framesBeforeResults({ frames }) {
   const reveal = frames.findIndex((frame) => frame.includes('"phase":"results"'));
-  return frames.slice(0, reveal < 0 ? undefined : reveal).join("");
+  return frames.slice(0, reveal < 0 ? undefined : reveal);
 }
+const beforeResults = (player) => framesBeforeResults(player).join("");
 
 function checkSecrets(players) {
   const crew = players.filter((player) => player.card && !player.isImpostor);
@@ -239,6 +264,63 @@ function checkUnaware(players) {
   if (!viewsOf(impostor).some(({ round }) => round.phase === "guess")) problems.push("the last chance never came");
 }
 
+/** What counts, times or places something ("result" is the server clock). A number anywhere else may be the secret. */
+const COUNTERS = new RegExp(
+  `^(${[
+    "result",
+    "room\\.(settings\\.\\w+|impostorCap|roundNumber|pack\\.count|notice\\.(id|at))",
+    "(me|players)\\.(score|wins|joinedAt)",
+    "round\\.(number|phaseSeq|phaseStartedAt|phaseEndsAt|impostorCount|callVote\\.needed|clues\\.lap)",
+    "round\\.(speaking|verdict\\.timeline)\\.\\w+",
+  ].join("|")})$`,
+);
+/** Where a digit is public, or belongs there: the card itself, what the impostor picks, names of packs and scales, "Falta 1 pessoa". */
+const MAY_HOLD = /^(my\.secret\.text|round\.guess\.draft|round\.category|round\.scale\.(topic|low|high)|room\.(pack\.title|readiness\.reason))$/;
+
+/** Every value inside, with the way to it: ["round.clues.text", "Pastel de feira"]. */
+function* leaves(value, path = []) {
+  if (value === null || typeof value !== "object") yield [path.join("."), value];
+  else for (const [key, inner] of Object.entries(value)) yield* leaves(inner, Array.isArray(value) ? path : [...path, key]);
+}
+
+/** A digit is everywhere, so this looks at the fields: which one carries the number, and whose card says what. */
+function checkNumber(players) {
+  const impostor = players.find((player) => player.isImpostor);
+  if (!impostor) return problems.push("could not tell the impostor from the crew");
+  const crew = players.filter((player) => player !== impostor);
+  const number = crew[0].word;
+  const hint = impostor.word;
+  const [, from, to] = /^Entre (\d+) e (\d+)$/.exec(hint ?? "") ?? [];
+  if (!/^(\d|10)$/.test(number ?? "")) return problems.push(`sanity: the card of the crew is not a number: ${number}`);
+  if (Number(to) - Number(from) !== 4 || Number(number) < Number(from) || Number(number) > Number(to)) problems.push(`odd hint for ${number}: ${hint}`);
+
+  const said = new RegExp(`\\b${number}\\b`);
+  let read = 0;
+  for (const player of players) {
+    const card = player === impostor ? `hint ${hint}` : `word ${number}`;
+    const report = (what) => problems.push(`SECRET LEAKED: ${player.name}${player === impostor ? ", the impostor," : ""} received ${what}`);
+    const messages = framesBeforeResults(player).filter((frame) => frame.startsWith("{")).map((frame) => JSON.parse(frame));
+    for (const { modifications = [], result, logLines } of messages) {
+      for (const sent of [{ result, logLines }, ...modifications.map(({ value }) => value)]) {
+        const secret = sent?.my?.secret;
+        if (secret && `${secret.kind} ${secret.text}` !== card) report(`the card "${secret.kind} ${secret.text}"`);
+        if (sent?.round?.result) report("the result");
+        for (const [path, value] of leaves(sent)) {
+          read += 1;
+          if (typeof value === "number" && !COUNTERS.test(path)) report(`a number in ${path}, which is not a known counter`);
+          if (typeof value === "string" && !MAY_HOLD.test(path) && (said.test(value) || value.includes(hint))) report(`"${value}" in ${path}`);
+        }
+      }
+    }
+    if (!viewsOf(player).some(({ my }) => my.secret)) problems.push(`sanity: ${player.name} never received a card`);
+    const { result } = viewsOf(player).at(-1).round;
+    if (result?.word !== number || result.hint !== hint) problems.push(`${player.name}'s results do not tell the number and the hint`);
+    if (result?.outcome !== "stolen" || result.guess?.text !== number) problems.push(`the number picked in the last chance did not count: ${JSON.stringify(result?.guess)}`);
+  }
+  log("number:", number, "| hint:", hint, "| values read before the results:", read);
+  if (!impostor.picked) problems.push("the last chance was not played through the number picker");
+}
+
 try {
   const players = await Promise.all(NAMES.map(openPlayer));
   const [host, ...guests] = players;
@@ -287,6 +369,7 @@ try {
       checked = true;
       checkSecrets(players);
       if (IS_UNAWARE) checkUnaware(players);
+      if (IS_NUMBER) checkNumber(players);
     }
     if (await host.page.getByRole("button", { name: /Revanche/ }).count()) break;
     await host.page.waitForTimeout(250);
@@ -296,8 +379,8 @@ try {
   await shot(host, "podium");
   await shot(guests[0], "podium");
   log("podium reached");
-  if (HAS_SECRET && !checked) problems.push("the secret was never checked");
-  if (/^(word|sister)$/.test(mode)) for (const player of players) if (!player.frames.some((frame) => frame.includes(CLUE))) problems.push(`${player.name} never read the written clue`);
+  if ((HAS_SECRET || IS_NUMBER) && !checked) problems.push("the secret was never checked");
+  if (/^(word|sister|scale)$/.test(mode)) for (const player of players) if (!player.frames.some((frame) => frame.includes(CLUE))) problems.push(`${player.name} never read the written clue`);
   if (mode === "draw") for (const player of players) if (!player.drew) problems.push(`${player.name} never drew`);
   const ids = await Promise.all(players.map(({ page }) => page.evaluate(() => localStorage.getItem("sus-session-id"))));
   players.forEach((player, index) => {

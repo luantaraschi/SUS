@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -10,15 +11,19 @@ import { Paper, PEN_WIDTH } from "@/game/drawing/Paper";
 import { inkPath, tidyInk } from "@/game/drawing/path";
 import { penOf } from "@/game/drawing/pens";
 import { pull, toGrid, type OpenStroke } from "@/game/drawing/stroke";
+import { Needle, Ruler, shiftTo } from "@/game/scale/Ruler";
+import { sayScale } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, type CastId } from "@/stage";
-import { Button, Sheet } from "@/ui";
+import { Button, IconButton, Sheet } from "@/ui";
 
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
-/** Six little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters];
-const TITLES = ["Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs"];
+/** Little scenes that teach by being played. One idea each. */
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen];
+const TITLES = [
+  "Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs", "No modo De 0 a 10",
+];
 
 export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [at, setAt] = useState(0);
@@ -45,29 +50,28 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
       wide
       className="px-0 py-0"
       footer={
-        <nav aria-label="Cenas" className="flex items-center justify-between gap-1">
-          <div className="-ml-3 flex min-w-0 flex-1">
+        <nav aria-label="Cenas" className="flex items-center justify-between gap-3">
+          {/* Stays focusable on the first scene, so the keyboard is not thrown out of the sheet. */}
+          <IconButton
+            label="Cena anterior"
+            aria-disabled={at === 0}
+            onClick={() => at > 0 && go(at - 1)}
+            className="bg-ink transition-[transform,opacity] aria-disabled:pointer-events-none aria-disabled:opacity-40"
+          >
+            <ArrowLeft className="size-5" strokeWidth={3} />
+          </IconButton>
+          {/* Too many to be touched on a small phone: they only show how far it goes. */}
+          <span aria-hidden className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
             {TITLES.map((title, i) => (
-              <button
+              <span
                 key={title}
-                type="button"
-                aria-label={title}
-                aria-current={i === at ? "step" : undefined}
-                onClick={() => {
-                  playSfx("tap");
-                  go(i);
-                }}
-                className="grid h-11 min-w-0 max-w-11 flex-1 place-items-center"
-              >
-                <span
-                  className={cn(
-                    "size-3.5 rounded-full transition-[transform,background-color] duration-300 ease-pop",
-                    i === at ? "scale-125 bg-tungsten" : "bg-ink shadow-[inset_0_0_0_2px_#8a5a5c]",
-                  )}
-                />
-              </button>
+                className={cn(
+                  "size-2.5 rounded-full transition-[transform,background-color] duration-300 ease-pop sm:size-3.5",
+                  i === at ? "scale-140 bg-tungsten sm:scale-125" : "bg-ink shadow-[inset_0_0_0_2px_#8a5a5c]",
+                )}
+              />
             ))}
-          </div>
+          </span>
           <Button className="shrink-0 px-4 sm:px-6" tone={isLast ? "tomato" : "tungsten"} onClick={() => (isLast ? onOpenChange(false) : go(at + 1))}>
             {isLast ? "Bora!" : "Próxima"}
           </Button>
@@ -603,6 +607,111 @@ function Sisters() {
           );
         })}
       </button>
+    </Frame>
+  );
+}
+
+/* 7. From 0 to 10: every example has a place on the ruler, and one is way off. */
+
+const FOOD = { topic: "Comida", low: "horrível", high: "perfeita" };
+const NUMBER = 7;
+const EXAMPLES: { id: CastId; example: string; worth: number; line: string }[] = [
+  { id: "onca", example: "Coxinha de rodoviária", worth: 7, line: "Coxinha de rodoviária? Um 7 honesto. Essa aí sabe o número." },
+  { id: "tamandua", example: "Chuchu sem sal", worth: 1, line: "Chuchu sem sal valendo 7? Quem não sabe o número chuta longe." },
+  { id: "tucano", example: "Pastel de feira", worth: 8, line: "Pastel de feira está mais para 8. Dá briga, mas passa." },
+];
+const isFar = (worth: number) => Math.abs(worth - NUMBER) > 1;
+
+function ZeroToTen() {
+  const [weighed, setWeighed] = useState<CastId | null>(null);
+  /** The needle has stopped on it. */
+  const [landed, setLanded] = useState<CastId[]>([]);
+  const last = EXAMPLES.find(({ id }) => id === weighed);
+  const isThere = last && landed.includes(last.id);
+  const isOver = EXAMPLES.some(({ id, worth }) => isFar(worth) && landed.includes(id));
+
+  return (
+    <Frame
+      title="Modo De 0 a 10"
+      line={
+        isThere
+          ? last.line
+          : last
+            ? "Vale quanto, hein?"
+            : "O número é 7, e só o SUS não sabe. Toque nos exemplos."
+      }
+    >
+      {isOver ? <GreenGlow /> : null}
+      <div
+        role="img"
+        aria-label={`${sayScale(FOOD)}. O número é ${NUMBER}.`}
+        className="absolute inset-x-3 top-2 mx-auto max-w-md lg:top-3 lg:max-w-lg"
+      >
+        <div className="felt felt-velvet px-3 pb-2 pt-1 text-paper [--radius-felt:0.8rem] lg:px-5">
+          <Ruler
+            mark={NUMBER}
+            above={
+              <m.span
+                className="absolute inset-0 grid justify-items-center"
+                initial={false}
+                animate={{ x: shiftTo(last?.worth ?? 0), opacity: last ? 1 : 0 }}
+                transition={{ x: { type: "spring", duration: 0.9, bounce: 0.35 }, opacity: { duration: 0.15 } }}
+                onAnimationComplete={() => {
+                  if (!last || isThere) return;
+                  playSfx(isFar(last.worth) ? "guessRight" : "ballotDrop");
+                  buzz(isFar(last.worth) ? [20, 40, 60] : 14);
+                  setLanded((list) => [...list, last.id]);
+                }}
+              >
+                <Needle tone={isThere && isFar(last.worth) ? "sus" : "truth"} />
+              </m.span>
+            }
+          />
+          <span className="mt-1.5 flex justify-between font-semibold leading-[1.1]">
+            <span>{FOOD.low}</span>
+            <span className="display text-xl leading-none lg:text-2xl">{FOOD.topic}</span>
+            <span>{FOOD.high}</span>
+          </span>
+        </div>
+      </div>
+      <Counter />
+      <ul className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-1 px-2">
+        {EXAMPLES.map(({ id, example, worth }, i) => (
+          <li key={id} className="w-1/3 max-w-36 sm:max-w-40 lg:max-w-46">
+            <button
+              type="button"
+              aria-label={`Medir o exemplo: ${example}`}
+              aria-pressed={weighed === id}
+              onClick={() => {
+                playSfx("tap");
+                setWeighed(id);
+              }}
+              className="relative block w-full"
+            >
+              <Puppet
+                seed={id}
+                pose={isFar(worth) && landed.includes(id) ? "flagra" : "base"}
+                eager
+                sizes="(min-width: 64rem) 208px, 160px"
+              />
+              {/* Held in front of the chest: the ruler needs the room above the heads. */}
+              <span className="absolute inset-x-0 -bottom-7 z-1 flex justify-center">
+                <m.span
+                  className={cn(
+                    "display grid min-h-15 w-[96%] place-items-center text-balance rounded-paper px-1.5 py-1.5 text-center text-lg leading-tight text-ink shadow-[0_0.15rem_0_rgb(26_15_18/0.6)] lg:text-xl",
+                    isFar(worth) && landed.includes(id) ? "bg-sus" : weighed === id ? "bg-tungsten" : "bg-paper",
+                  )}
+                  initial={{ y: 40, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1, rotate: [-2, 1.5, -1][i] }}
+                  transition={{ ...POP, delay: 0.2 + i * 0.15 }}
+                >
+                  {example}
+                </m.span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </Frame>
   );
 }
