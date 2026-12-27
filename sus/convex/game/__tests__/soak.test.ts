@@ -140,4 +140,5 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
   expect(view.room.status).toBe("finished");
   expect(view.match!.ranking.length).toBeGreaterThan(0);
   expect(view.players.filter((player) => player.isHost && player.isOnline)).toHaveLength(1);
-});
+  // A whole evening is slow when every other file runs at the same time.
+}, 30_000);

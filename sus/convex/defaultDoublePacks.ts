@@ -97,7 +97,7 @@ export const DEFAULT_DOUBLE_PACKS: PairPackDefinition[] = [
       ["Marta", "Cristiane"],
       ["Mbappé", "Haaland"],
       ["Modric", "Schweinsteiger"],
-      ["Iniesta", "Piqué"],
+      ["Iniesta", "Busquets"],
       ["Casillas", "Oliver Kahn|Kahn"],
       ["Neuer", "Courtois"],
       ["Luis Suárez|Suárez", "Cavani"],

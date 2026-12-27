@@ -124,26 +124,27 @@ function AnswerSheet({ question, isQuiz = false }: { question: string; isQuiz?: 
         void deliver();
       }}
     >
-      <div className="mx-auto flex h-full max-w-3xl flex-col justify-center gap-3 px-4 py-2 [@container(min-height:30rem)]:gap-5 sm:px-6">
+      <div className="mx-auto flex h-full max-w-3xl flex-col justify-center gap-3 px-4 py-2 [@container(min-height:30rem)]:gap-5 sm:px-6 [@container(max-height:11rem)_and_(min-width:30rem)]:max-w-none! [@container(max-height:11rem)_and_(min-width:30rem)]:flex-row! [@container(max-height:11rem)_and_(min-width:30rem)]:items-center! [@container(max-height:11rem)_and_(min-width:30rem)]:py-1!">
+        {/* Lying down with the keyboard up, the button moves to the side of the paper. */}
         <div
           ref={sheet}
-          className="paper flex min-h-0 shrink origin-bottom flex-col -rotate-[0.6deg] transition-transform duration-500 ease-stage starting:-translate-y-[70cqh] starting:-rotate-6 motion-reduce:transition-none motion-reduce:starting:translate-y-0"
+          className="paper [@container(max-height:11rem)_and_(min-width:30rem)]:max-h-full! [@container(max-height:11rem)_and_(min-width:30rem)]:flex-1! flex min-h-0 shrink origin-bottom flex-col -rotate-[0.6deg] transition-transform duration-500 ease-stage starting:-translate-y-[70cqh] starting:-rotate-6 motion-reduce:transition-none motion-reduce:starting:translate-y-0"
         >
           <h2
             className={cn(
               "display no-scrollbar min-h-0 overflow-y-auto px-5 pb-3 pt-5 wrap-anywhere",
-              "[@container(max-height:20rem)]:pb-1.5 [@container(max-height:20rem)]:pt-3 sm:px-9 sm:[@container(min-height:26rem)]:pt-8",
+              "[@container(max-height:20rem)]:pb-1.5 [@container(max-height:20rem)]:pt-2 sm:px-9 sm:[@container(min-height:26rem)]:pt-8",
               question.length > 90
                 ? "text-[1.6rem] [@container(max-height:20rem)]:text-lg [@container(min-height:30rem)]:text-3xl sm:[@container(min-height:26rem)]:text-4xl"
                 : "text-[1.75rem] [@container(max-height:20rem)]:text-[1.35rem] [@container(min-height:26rem)]:text-4xl sm:[@container(min-height:26rem)]:text-6xl",
-              "leading-none",
+              "leading-none [@container(max-height:11rem)_and_(min-width:30rem)]:px-4! [@container(max-height:11rem)_and_(min-width:30rem)]:pb-0! [@container(max-height:11rem)_and_(min-width:30rem)]:pt-1! [@container(max-height:11rem)_and_(min-width:30rem)]:text-base!",
             )}
           >
             {isQuiz ? <Asker /> : null}
             {question}
           </h2>
 
-          <div className="relative shrink-0 px-5 pb-4 [@container(max-height:20rem)]:pb-2 sm:px-9 sm:pb-7">
+          <div className="relative shrink-0 px-5 pb-4 [@container(max-height:20rem)]:pb-2 sm:px-9 sm:pb-7 [@container(max-height:11rem)_and_(min-width:30rem)]:px-4! [@container(max-height:11rem)_and_(min-width:30rem)]:pb-1!">
             <TextArea
               ref={field}
               label="Sua resposta"
@@ -169,7 +170,7 @@ function AnswerSheet({ question, isQuiz = false }: { question: string; isQuiz?: 
               className={cn(
                 "rounded-none bg-transparent px-0 py-0 text-xl font-semibold leading-8 caret-tomato shadow-none outline-none focus-visible:outline-none",
                 "bg-[repeating-linear-gradient(transparent_0_1.9rem,var(--color-paper-deep)_1.9rem_2rem)] bg-local",
-                "placeholder:font-medium placeholder:text-ink/60 [@container(max-height:20rem)]:h-[clamp(2rem,40cqh-3rem,4rem)] sm:text-2xl sm:leading-8",
+                "placeholder:font-medium placeholder:text-ink/60 [@container(max-height:20rem)]:h-[clamp(2rem,35cqh-3rem,4rem)] [@container(max-height:11rem)_and_(min-width:30rem)]:h-8! sm:text-2xl sm:leading-8",
               )}
             />
             <Ink length={draft.length} limit={limit} hidden={delivered} />
@@ -207,7 +208,7 @@ function AnswerSheet({ question, isQuiz = false }: { question: string; isQuiz?: 
               silent
               pending={sending}
               disabled={!text}
-              className="w-full sm:w-auto sm:min-w-80 [@container(max-height:20rem)]:min-h-13 [@container(max-height:20rem)]:text-2xl"
+              className="w-full sm:w-auto sm:min-w-80 [@container(max-height:11rem)_and_(min-width:30rem)]:w-auto! [@container(max-height:11rem)_and_(min-width:30rem)]:min-w-0! [@container(max-height:11rem)_and_(min-width:30rem)]:px-6! [@container(max-height:20rem)]:min-h-13 [@container(max-height:20rem)]:text-2xl"
             >
               {my.answer === null ? "Entregar" : "Entregar de novo"}
             </Button>
