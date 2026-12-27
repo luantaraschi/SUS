@@ -6,7 +6,7 @@ Jogo de dedução social em tempo real, em português, para grupos com um celula
 - `npx convex dev`: backend. Sem conta do Convex, `CONVEX_AGENT_MODE=anonymous npx convex dev` sobe um backend só nesta máquina. Precisa estar rodando para gerar `convex/_generated`, que é commitado.
 - `npm run dev`: cliente em `localhost:3000`.
 - `npm run typecheck`, `npm run lint`, `npm test`. No Node 24.19 para Windows, o processo dos testes `chaos` às vezes cai ("Worker exited unexpectedly") ou corrompe texto. É o Node: repita com o 22, `npx -y -p node@22 -c "node node_modules/vitest/vitest.mjs run"`. No 22 é raro, mas também acontece: rode de novo os arquivos que caíram.
-- `npm run e2e -- word 1` (`word`, `question`, `master`, `draw`, `sister` ou `scale`, e o número de rodadas): quatro navegadores jogam uma partida inteira contra o servidor de desenvolvimento. Usa o Chrome instalado. `BASE_URL` e `SHOTS=<pasta>` são opcionais.
+- `npm run e2e -- word 1` (`word`, `question`, `master`, `draw`, `sister`, `scale` ou `double`, e o número de rodadas): quatro navegadores jogam uma partida inteira contra o servidor de desenvolvimento. Usa o Chrome instalado. `BASE_URL` e `SHOTS=<pasta>` são opcionais.
 - `npm run build` roda `convex codegen` antes, então precisa do backend configurado. Na Vercel, sem credencial, usa o `_generated` commitado.
 
 ## Arquitetura

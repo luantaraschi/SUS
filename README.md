@@ -46,6 +46,12 @@ has a stretch of five numbers to go on, or nothing, and the table argues over
 whose example is off. A caught impostor steals the round by naming the exact
 number.
 
+**Sósia (double).** Everyone gets a name, and one person gets its double: one
+footballer and his eternal rival, coffee and tea. People take turns asking the
+whole table a question, typed or picked from a ready-made pile, and everybody
+answers for the name on their own card. Nobody knows whether the odd one out is
+them, the impostor included. If caught, they get one guess at the table's name.
+
 ![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
 
 A match has 1 to 10 rounds and ends on a podium with awards and a rematch.
