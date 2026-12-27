@@ -5,10 +5,12 @@ import type {
   PhaseId,
   PlayerId,
   PublicPlayer,
+  QuizView,
   RoundOutcome,
   RoundView,
 } from "../../../convex/game/types";
 import { encodeInk, type Point } from "../../../convex/game/ink";
+import { readingMs } from "../../../convex/game/quiz";
 import { hintText, type Scale } from "../../../convex/game/scale";
 import { CAST } from "@/stage/cast";
 import { modeInfo } from "../modes";
@@ -35,6 +37,8 @@ export type SceneOptions = {
   hint: boolean;
   /** Nobody wrote anything down. */
   outLoud: boolean;
+  /** Doubles: how many questions the round has. The open phases are on the last but one. */
+  questions: number;
   /** Zero to ten: where on the scale the secret is. */
   number: number;
   startedAt: number;
@@ -60,6 +64,29 @@ const CLUES = ["Quente", "Domingo", "Tem na praia", null, "Minha vó faz", "Gela
 const SISTER_CLUES = ["Férias", "Protetor", "Tem gente que faz xixi", null, "Boia", "Cloro"];
 
 const EXAMPLES = ["Coxinha de rodoviária", "Pastel de feira", "Pizza de ontem", null, "Lasanha da vó", "Miojo cru"];
+
+const NAMES_TOLD: Pick<Secret, "main" | "odd" | "right" | "wrong"> = { main: "Cristiano Ronaldo", odd: "Messi", right: "cr7", wrong: "neymar" };
+const LONG_NAMES_TOLD = { main: "Juninho Pernambucano", odd: "Lençóis Maranhenses", wrong: "a estátua da liberdade iluminada" };
+const ASKED = [
+  "Se fosse trabalhar de CLT, qual seria a profissão?",
+  "Em qual clube do Brasil jogaria?",
+  "Qual seria a desculpa para chegar atrasado?",
+  "O que levaria para uma ilha deserta?",
+  "Qual seria a frase na camiseta?",
+  "Se virasse um prato de restaurante, quanto custaria?",
+];
+const LONG_ASKED = "Se tivesse que se apresentar num programa de domingo com a família inteira na plateia, faria o quê?";
+const OFFERS = [
+  "Se cometesse um crime leve, qual seria?",
+  "Como iria na pelada de quinta com a gente?",
+  "Qual seria a senha do wi-fi?",
+  "Se largasse a bola, que esporte faria?",
+];
+const REPLIES = [
+  "Vendedor de consórcio", "Personal trainer", "Porteiro do turno da noite", "No que paga em dia", null, "Trânsito, né?",
+  "Protetor solar", "Aceito Pix", "O olho da cara", "Estagiário eterno", "Num time do Nordeste",
+];
+const LONG_REPLY = "Gerente regional de vendas de colchão ortopédico já";
 
 type Secret = {
   category: string | null;
@@ -89,6 +116,7 @@ const SECRETS: Record<ModeId, Secret> = {
   draw: { category: "Rabisco clássico", main: "Casa", odd: "Família", pack: { title: "Rabisco clássico", count: 80 }, draft: "cas", right: "casa", wrong: "igreja" },
   sister: { category: "Clássicas", main: "Praia", odd: "Piscina", pack: { title: "Clássicas", count: 120 }, clues: SISTER_CLUES, draft: "prai", right: "praia", wrong: "parque aquático" },
   scale: { category: "Clássicas", main: "7", odd: "Entre 4 e 8", pack: { title: "Clássicas", count: 60 }, clues: EXAMPLES, draft: "5", right: "7", wrong: "4" },
+  double: { category: "Jogadores de futebol", ...NAMES_TOLD, pack: { title: "Jogadores de futebol", count: 47 }, draft: "cristia" },
   question: QUESTIONS,
   master: QUESTIONS,
 };
@@ -139,6 +167,7 @@ export function buildScene(options: SceneOptions): GameView {
   const secret = {
     ...SECRETS[mode],
     ...(mode === "sister" && options.stress ? LONG_SISTERS : null),
+    ...(mode === "double" && options.stress ? LONG_NAMES_TOLD : null),
     ...(mode === "scale" ? { ...numbersFor(options), ...(options.stress && { clues: LONG_EXAMPLES }) } : null),
   };
   // Same rule as the server: an impostor who does not know is told "crew" until the reveal.
@@ -174,8 +203,9 @@ export function buildScene(options: SceneOptions): GameView {
     deal: 40_000,
     speaking: 600_000,
     drawing: 30_000,
-    answering: 90_000,
-    reveal: 2600 + 2400 * seated.length,
+    asking: 45_000,
+    answering: mode === "double" ? 45_000 : 90_000,
+    reveal: mode === "double" ? readingMs(seated.length) : 2600 + 2400 * seated.length,
     discussion: 120_000,
     voting: 60_000,
     runoff: 20_000,
@@ -183,6 +213,33 @@ export function buildScene(options: SceneOptions): GameView {
     guess: 25_000,
     results: 45_000,
   };
+
+  const isQuizOpen = phase === "asking" || phase === "answering" || phase === "reveal";
+  const askers = role === "spectator" || !options.done ? seated : [...seated.slice(1), seated[0]];
+  const asked = isQuizOpen ? Math.max(1, options.questions - 1) : options.questions;
+  const quiz: QuizView | null =
+    mode === "double" && phase !== "intro" && phase !== "deal"
+      ? {
+          total: options.questions,
+          turns: Array.from({ length: asked }, (_, turn) => {
+            const isLast = turn === asked - 1;
+            return {
+              number: turn + 1,
+              askerId: askers[(asked - 1 - turn) % askers.length],
+              text: phase === "asking" && isLast ? null : options.stress ? LONG_ASKED : ASKED[turn],
+              isHouse: turn === 2,
+              answers:
+                isLast && (phase === "asking" || phase === "answering")
+                  ? []
+                  : seated.map((playerId, index) => ({
+                      playerId,
+                      text: options.stress && index % 2 === 0 ? LONG_REPLY : REPLIES[(index * 3 + turn * 5) % REPLIES.length],
+                    })),
+            };
+          }),
+          offers: phase === "asking" && askers[0] === me.id ? OFFERS : [],
+        }
+      : null;
 
   const inRound = phase !== "lobby" && phase !== "podium";
   const round: RoundView | null = inRound
@@ -228,9 +285,10 @@ export function buildScene(options: SceneOptions): GameView {
                 palette: seated,
               }
             : null,
+        quiz,
         answers: isWord ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
         questionMain: !isWord && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? (isTold ? secret.main : role === "spectator" ? null : mine) : null,
-        callVote: phase === "speaking" || phase === "discussion" || (phase === "drawing" && options.calling) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
+        callVote: phase === "speaking" || phase === "discussion" || (isQuizOpen && quiz?.turns[0].answers.length) || (phase === "drawing" && options.calling) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
         candidateIds: phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
@@ -293,6 +351,7 @@ export function buildScene(options: SceneOptions): GameView {
         lastChance: true,
         laps: 2,
         drawLaps: 2,
+        questions: options.questions,
         turnTime: 30,
         discussionTime: 120,
         votingTime: 60,

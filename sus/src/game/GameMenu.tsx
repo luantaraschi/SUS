@@ -23,6 +23,7 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   deal: { label: "Seguir para a rodada", consequence: "A rodada começa mesmo que falte gente abrir o envelope." },
   speaking: { label: "Passar a vez", consequence: "Quem está com a palavra perde a vez, e o foco vai para a próxima pessoa." },
   drawing: { label: "Passar a vez", consequence: "O traço fica como está, e o lápis vai para a próxima pessoa." },
+  asking: { label: "Usar uma pergunta pronta", consequence: "O tempo de quem está perguntando acaba agora e entra uma pergunta da casa." },
   answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica sem resposta nesta rodada." },
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
@@ -32,6 +33,8 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   guess: { label: "Encerrar a última chance", consequence: "O palpite acaba agora, valendo o que foi enviado." },
   results: { label: "Seguir o show", consequence: "A mesa segue mesmo que falte gente confirmar." },
 };
+
+const SKIP_READING = { label: "Pular a leitura", consequence: "As respostas ficam guardadas para o debate, e a rodada segue." };
 
 /** What "now" is for the host: the turn while people speak, the phase otherwise. */
 const startOf = (round: RoundView) => round.speaking?.turnStartedAt ?? round.phaseStartedAt;
@@ -64,7 +67,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
 
   const others = players.filter((player) => player.id !== me.id);
   const playing = room.status === "playing" && round !== null;
-  const skip = round ? SKIP[round.phase] : null;
+  const skip = round ? (round.quiz && round.phase === "reveal" ? SKIP_READING : SKIP[round.phase]) : null;
 
   const ask = (next: Question) => {
     playSfx("tap");

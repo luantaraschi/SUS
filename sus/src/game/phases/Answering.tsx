@@ -6,9 +6,11 @@ import { LIMITS } from "../../../convex/game/types";
 import { playSfx } from "@/director/audio";
 import { useLastCall } from "@/director/clock";
 import { useGameMutation, useRound } from "@/game/GameProvider";
+import { useQuiz } from "@/game/quiz/useQuiz";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
 import { Button, TextArea } from "@/ui";
+import { PeekSecret } from "./opening/PeekSecret";
 import { EASE_FALL, play, thump } from "./table/fx";
 import { listNames } from "./table/text";
 import { useKeyboardRoom } from "./table/useKeyboardRoom";
@@ -19,12 +21,17 @@ const LAST_CALL_MS = 1500;
 
 export function Answering() {
   const { round, my, me } = useRound();
+  const { current } = useQuiz();
+  if (current) {
+    const question = current.text ?? "";
+    return round.gate.eligibleIds.includes(me.id) && my.secret ? <AnswerSheet question={question} isQuiz /> : <Watching question={question} isQuiz />;
+  }
   if (round.gate.eligibleIds.includes(me.id) && my.secret) return <AnswerSheet question={my.secret.text} />;
   return <Watching question={my.role === "master" ? (my.secret?.text ?? null) : null} />;
 }
 
 /** One sheet of paper: the question on top, the answer written under it. */
-function AnswerSheet({ question }: { question: string }) {
+function AnswerSheet({ question, isQuiz = false }: { question: string; isQuiz?: boolean }) {
   const { round, my } = useRound();
   const [send, sending] = useGameMutation(api.game.match.answer);
   const [setTyping] = useGameMutation(api.game.social.setTyping, { silent: true });
@@ -40,6 +47,9 @@ function AnswerSheet({ question }: { question: string }) {
   useKeyboardRoom(root);
 
   const text = draft.trim();
+  const limit = isQuiz ? LIMITS.shortAnswerLength : LIMITS.answerLength;
+  // Where the phase comes back, a late answer must not go to the next question.
+  const paper = isQuiz ? { text, seenAt: round.phaseStartedAt } : { text };
   const delivered = !editing;
 
   useEffect(() => {
@@ -55,7 +65,7 @@ function AnswerSheet({ question }: { question: string }) {
   );
 
   useLastCall(round.phaseEndsAt, LAST_CALL_MS, async () => {
-    if (text && my.answer === null && (await send({ text }))) {
+    if (text && my.answer === null && (await send(paper))) {
       setStamped(true);
       setEditing(false);
     }
@@ -64,7 +74,7 @@ function AnswerSheet({ question }: { question: string }) {
   async function deliver() {
     if (!text || sending) return;
     if (text === my.answer) return setEditing(false);
-    if (!(await send({ text }))) return;
+    if (!(await send(paper))) return;
     if (typedAt.current > 0) void setTyping({ typing: false });
     typedAt.current = 0;
     field.current?.blur();
@@ -129,6 +139,7 @@ function AnswerSheet({ question }: { question: string }) {
               "leading-none",
             )}
           >
+            {isQuiz ? <Asker /> : null}
             {question}
           </h2>
 
@@ -141,8 +152,8 @@ function AnswerSheet({ question }: { question: string }) {
               autoComplete="off"
               enterKeyHint="send"
               placeholder="Escreva sua resposta"
-              rows={3}
-              maxLength={LIMITS.answerLength}
+              rows={isQuiz ? 2 : 3}
+              maxLength={limit}
               value={draft}
               readOnly={delivered}
               onFocus={() => {
@@ -161,7 +172,7 @@ function AnswerSheet({ question }: { question: string }) {
                 "placeholder:font-medium placeholder:text-ink/60 [@container(max-height:20rem)]:h-16 sm:text-2xl sm:leading-8",
               )}
             />
-            <Ink length={draft.length} hidden={delivered} />
+            <Ink length={draft.length} limit={limit} hidden={delivered} />
             {delivered && stamped ? (
               <span
                 className="display pointer-events-none absolute bottom-4 right-5 -rotate-9 rounded-[0.35rem] border-4 border-velvet px-2.5 pb-1 pt-1.5 text-3xl text-velvet mix-blend-multiply sm:bottom-6 sm:right-9 sm:text-4xl"
@@ -201,16 +212,29 @@ function AnswerSheet({ question }: { question: string }) {
               {my.answer === null ? "Entregar" : "Entregar de novo"}
             </Button>
           )}
+          {isQuiz ? <PeekSecret /> : null}
         </div>
       </div>
     </form>
   );
 }
 
+/** Whose idea the question was. */
+function Asker() {
+  const { nameOf } = useRound();
+  const { current, isMine } = useQuiz();
+  if (!current) return null;
+  return (
+    <span className="mb-1.5 block font-sans text-base font-semibold leading-tight tracking-normal text-ink/75 sm:text-lg [@container(max-height:20rem)]:mb-0.5 [@container(max-height:20rem)]:text-sm">
+      {current.isHouse ? "A casa pergunta" : isMine ? "Você perguntou, e responde também" : `${nameOf(current.askerId)} pergunta`}
+    </span>
+  );
+}
+
 /** The counter: an ink stroke that runs across the paper as you write. */
-function Ink({ length, hidden }: { length: number; hidden: boolean }) {
-  const left = LIMITS.answerLength - length;
-  const near = left <= 40;
+function Ink({ length, limit, hidden }: { length: number; limit: number; hidden: boolean }) {
+  const left = limit - length;
+  const near = left <= Math.min(40, limit / 3);
   return (
     <div
       className={cn(
@@ -225,13 +249,13 @@ function Ink({ length, hidden }: { length: number; hidden: boolean }) {
             "block h-full origin-left rounded-full bg-ink transition-transform duration-200 ease-out",
             left === 0 && "bg-tomato",
           )}
-          style={{ transform: `scaleX(${length / LIMITS.answerLength})` }}
+          style={{ transform: `scaleX(${length / limit})` }}
         />
       </span>
       <span
         className={cn("w-14 text-right text-base tabular-nums text-ink/75", near && "font-bold", left === 0 && "text-velvet")}
       >
-        {length}/{LIMITS.answerLength}
+        {length}/{limit}
       </span>
     </div>
   );
@@ -250,7 +274,7 @@ function Missing({ className }: { className?: string }) {
 }
 
 /** Master and spectators: nothing to write, only a table to watch. */
-function Watching({ question }: { question: string | null }) {
+function Watching({ question, isQuiz = false }: { question: string | null; isQuiz?: boolean }) {
   const { round, my } = useRound();
   const { eligibleIds, doneIds } = round.gate;
   return (
@@ -281,7 +305,9 @@ function Watching({ question }: { question: string | null }) {
         <p className="max-w-md text-lg leading-snug text-sand [@container(max-height:16rem)]:hidden">
           {my.role === "master"
             ? "A mesa está respondendo à sua pergunta. Repare em quem demora."
-            : "Alguém recebeu uma pergunta diferente. Repare em quem demora."}
+            : isQuiz
+              ? "Cada um responde pelo nome do próprio cartão. Repare em quem demora."
+              : "Alguém recebeu uma pergunta diferente. Repare em quem demora."}
         </p>
         <Missing />
       </div>

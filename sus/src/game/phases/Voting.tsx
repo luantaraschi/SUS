@@ -11,6 +11,7 @@ import { Ledge } from "@/game/CastRow";
 import { useGameMutation, useRound } from "@/game/GameProvider";
 import { capitalize } from "@/game/modes";
 import { Paper } from "@/game/drawing/Paper";
+import { QuizSheetButton } from "@/game/quiz/QuizBoard";
 import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
@@ -306,7 +307,8 @@ function Idle({
 
 /** Everything said this round, without leaving the ballot. */
 function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isQuestion, hasWords, noun, talk, drawing } = useMaterial();
+  const { isQuestion, hasWords, noun, talk, drawing, quiz } = useMaterial();
+  if (quiz) return <QuizSheetButton key={target} start={target} />;
   if (drawing) {
     return (
       <>

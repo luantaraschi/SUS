@@ -33,7 +33,7 @@ export function sayCard({ lead, text, foot, ruler }: SecretCopy) {
 function writtenOn(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => string): SecretCopy | null {
   const text = my.secret?.text ?? "";
   const isQuestion = my.secret?.kind === "question";
-  const { cardFoot, susFoot, secret, susIsUnaware } = modeInfo(modeId);
+  const { cardLead, cardFoot, susFoot, secret, susIsUnaware } = modeInfo(modeId);
 
   if (my.role === "master") {
     if (!my.impostorIds?.length) return null;
@@ -46,6 +46,6 @@ function writtenOn(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => stri
   }
   if (my.role !== "crew" || !text) return null;
   // "The word is" would be a lie on one of the cards, and nobody knows on whose.
-  const lead = isQuestion ? "Sua pergunta" : susIsUnaware ? "Sua palavra" : `${capitalize(secret.the)} é`;
+  const lead = isQuestion ? "Sua pergunta" : susIsUnaware ? (cardLead ?? "Sua palavra") : `${capitalize(secret.the)} é`;
   return { lead, text, foot: cardFoot, isSus: false, isQuestion };
 }

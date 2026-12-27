@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
 import { Answering } from "./phases/Answering";
+import { Asking } from "./phases/Asking";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
 import { Drawing } from "./phases/Drawing";
@@ -56,9 +57,16 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
     slim: () => true,
     borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
   },
-  answering: { title: "Responda", Screen: Answering, cast: "ledge" },
+  asking: {
+    title: "Hora de perguntar",
+    Screen: Asking,
+    cast: "ledge",
+    slim: () => true,
+    borrows: ({ quiz }) => quiz?.turns.slice(-1).map(({ askerId }) => askerId) ?? [],
+  },
+  answering: { title: "Responda", Screen: Answering, cast: "ledge", slim: (round) => round.quiz !== null },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
-  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || round.quiz !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
   runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
   verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },

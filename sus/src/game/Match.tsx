@@ -11,7 +11,7 @@ import { GameContext, useGameState, useRound, type GameState } from "./GameProvi
 import { modeInfo, talkOf } from "./modes";
 import { PHASES } from "./registry";
 import { SocialLayer } from "./social/SocialLayer";
-import { titleFor } from "./titles";
+import { quizTitle, titleFor } from "./titles";
 import { TopBar } from "./TopBar";
 
 /** The frame around every phase: bar, screen, troupe. */
@@ -19,9 +19,11 @@ export function Match() {
   const { room, round, my, players, me } = useRound();
   const phase = PHASES[round.phase];
   const mode = modeInfo(room.modeId);
-  const title = titleFor(round.phase, my.role) ?? (round.phase === "speaking" ? talkOf(mode).title : phase.title);
+  const title = quizTitle(round.phase, round.quiz) ?? titleFor(round.phase, my.role) ?? (round.phase === "speaking" ? talkOf(mode).title : phase.title);
   const cue = PHASE_CUES[round.phase];
-  const line = cue.line && (mode.lines?.[cue.line] ?? cue.line);
+  // The same phases come back with every question. The announcer calls them once.
+  const isRepeat = (round.quiz?.turns.length ?? 0) > 1 && quizTitle(round.phase, round.quiz) !== null;
+  const line = isRepeat ? undefined : cue.line && (mode.lines?.[cue.line] ?? cue.line);
   useDirector({ ...cue, line }, round.phaseSeq, round.phaseStartedAt);
 
   const borrowed = phase.borrows?.(round) ?? [];

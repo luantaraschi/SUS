@@ -20,7 +20,7 @@
 }
 @media (max-width: 40rem) and (max-height: 44rem) and (min-height: 30.01rem) {
   .slim > li {
-    width: 3.4rem;
+    width: min(3.4rem, 100% / 6);
   }
   .slim [data-name-tag] {
     display: none;

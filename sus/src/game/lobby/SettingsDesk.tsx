@@ -95,6 +95,9 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
         onChange={(drawLaps) => changeSettings({ drawLaps })}
       />
     ),
+    questions: (
+      <Stepper label="Perguntas" hint={compact ? undefined : "Por rodada"} value={settings.questions} min={1} max={LIMITS.maxQuestions} onChange={(questions) => changeSettings({ questions })} />
+    ),
     turnTime: <TimeStepper label={desk.mode.turnLabel ?? ""} options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
     discussionTime: (
       <TimeStepper label="Debate" options={TIME_OPTIONS.discussionTime} value={settings.discussionTime} onChange={(discussionTime) => changeSettings({ discussionTime })} />
@@ -208,6 +211,7 @@ function Programme({ desk, people }: Props) {
     lastChance: ["Última chance", settings.lastChance ? "Vale" : "Não vale"],
     laps: ["Voltas", String(settings.laps)],
     drawLaps: ["Voltas até o voto", String(settings.drawLaps)],
+    questions: ["Perguntas", `${settings.questions} por rodada`],
     turnTime: [desk.mode.turnLabel ?? "", formatTime(settings.turnTime)],
     discussionTime: ["Debate", formatTime(settings.discussionTime)],
     votingTime: ["Votação", formatTime(settings.votingTime)],

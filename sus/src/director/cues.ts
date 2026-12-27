@@ -21,6 +21,7 @@ export const PHASE_CUES: Record<PhaseId, Cue> = {
   deal: { light: "suspense", camera: "close", music: "tension", line: "deal" },
   speaking: { light: "suspense", camera: "close", music: "tension", line: "speaking" },
   drawing: { light: "warm", camera: "close", music: "tension", line: "drawing" },
+  asking: { light: "suspense", camera: "close", music: "tension", line: "asking" },
   answering: { light: "warm", camera: "close", music: "tension", line: "answering" },
   reveal: { light: "suspense", camera: "close", music: "tension", line: "reveal" },
   discussion: { light: "warm", camera: "wide", music: "debate", line: "discussion", preload: "verdict" },

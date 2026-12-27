@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSfx } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
 import { useRound } from "@/game/GameProvider";
+import { QuizBoard } from "@/game/quiz/QuizBoard";
 import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
@@ -27,7 +28,19 @@ const BESIDE = "short:min-[36rem]:flex-row short:min-[36rem]:items-start short:m
 
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
-  const { drawing } = useMaterial();
+  const { drawing, quiz } = useMaterial();
+  if (quiz) {
+    return (
+      <div className="mx-auto flex h-full max-w-6xl flex-col gap-3 px-3 pb-2 short:gap-1.5 sm:px-6 lg:px-16">
+        <QuizBoard className="flex-1" />
+        <div className="mx-auto w-full max-w-xl shrink-0">
+          <CallVote>
+            <PeekSecret />
+          </CallVote>
+        </div>
+      </div>
+    );
+  }
   if (!drawing) return <Talk />;
   return (
     <DrawingBoard drawing={drawing} canGrow className="mx-auto h-full max-w-7xl px-3 pb-2 sm:px-6 lg:px-16 short:pr-18">

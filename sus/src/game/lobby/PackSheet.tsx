@@ -19,6 +19,7 @@ type Pack = { ref: PackRef; title: string; count: number };
 const NOTES: Partial<Record<ModeInfo["content"], string>> = {
   drawing: "Nada se repete na sala. Seus pacotes de palavras também servem para desenhar.",
   pair: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
+  double: "Nada se repete na sala. Aqui entram os seus pacotes do tipo Irmãs.",
   scale: "Nenhuma régua se repete na sala. Aqui entram os seus pacotes do tipo Escalas.",
 };
 

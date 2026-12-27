@@ -27,8 +27,17 @@ export function useMaterial() {
     const talk = talkOf(mode);
     const isQuestion = evidence === "answers";
     const drawing = evidence === "drawing" ? round.drawing : null;
+    const quiz = evidence === "quiz" ? (round.quiz?.turns.filter((turn) => turn.answers.length > 0) ?? []) : null;
     let lines: Line[];
-    if (isQuestion) {
+    if (quiz) {
+      lines = (quiz[0]?.answers ?? []).map(({ playerId }) => ({
+        id: playerId,
+        name: nameOf(game, playerId),
+        isMe: playerId === me.id,
+        said: quiz.flatMap((turn) => turn.answers.find((answer) => answer.playerId === playerId)?.text ?? []),
+        silence: "Deixou tudo em branco",
+      }));
+    } else if (isQuestion) {
       lines = round.answers.map((answer) => ({
         id: answer.playerId,
         name: nameOf(game, answer.playerId),
@@ -63,22 +72,25 @@ export function useMaterial() {
       isQuestion,
       /** Set when what the table argues over is the sheet. */
       drawing,
+      /** Set when there were several questions: those everybody heard the answers to. */
+      quiz,
       title: isQuestion ? round.questionMain : (round.scale?.topic ?? round.category),
       lines,
       lineOf: (id: PlayerId | null) => lines.find((line) => line.id === id),
       /** False when the whole table played out loud. */
       hasWords: lines.some((line) => line.said.length > 0),
       talk,
-      noun: isQuestion ? "respostas" : talk.many,
+      noun: isQuestion || quiz ? "respostas" : talk.many,
     };
   }, [game, round, me.id]);
 }
 
 /**
  * Private highlighter: lines marked during the debate are still marked in the
- * ballot. Lives in memory only, and only for the current round.
+ * ballot. Lives in memory only, and only for the current round. A mark is a
+ * player, or one answer of theirs where each gave several.
  */
-const NONE: ReadonlySet<PlayerId> = new Set();
+const NONE: ReadonlySet<string> = new Set();
 let markedRound: RoundId | null = null;
 let marked = NONE;
 const listeners = new Set<() => void>();
@@ -94,7 +106,7 @@ export function useMarks(roundId: RoundId) {
     () => (markedRound === roundId ? marked : NONE),
     () => NONE,
   );
-  const toggle = (id: PlayerId) => {
+  const toggle = (id: string) => {
     const next = new Set(markedRound === roundId ? marked : NONE);
     if (!next.delete(id)) next.add(id);
     markedRound = roundId;

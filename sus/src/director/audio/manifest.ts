@@ -14,9 +14,9 @@ export type MusicId = "lobby" | "tension" | "debate" | "vote" | "podium";
 
 export type LineId =
   | "welcome" | "round1" | "round2" | "round3" | "round4" | "round5" | "round6" | "round7"
-  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "answering" | "writing" | "reveal"
+  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "asking" | "answering" | "writing" | "reveal"
   | "discussion" | "voting" | "runoff" | "verdict" | "itWas" | "caught" | "innocent" | "escaped"
-  | "silent" | "guess" | "guessTheme" | "guessNumber" | "stolen" | "stolenTheme" | "stolenNumber" | "failed" | "podium" | "rematch";
+  | "silent" | "guess" | "guessTheme" | "guessNumber" | "guessName" | "stolen" | "stolenTheme" | "stolenNumber" | "stolenName" | "failed" | "podium" | "rematch";
 
 export type PreloadGroup = "lobby" | "round" | "verdict" | "podium";
 
@@ -121,7 +121,7 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
     music: ["tension", "debate"],
     lines: [
       "round1", "round2", "round3", "round4", "round5", "round6", "round7", "round8", "round9", "roundFinal",
-      "deal", "speaking", "drawing", "answering", "writing", "reveal", "discussion",
+      "deal", "speaking", "drawing", "asking", "answering", "writing", "reveal", "discussion",
     ],
   },
   verdict: {
@@ -132,7 +132,7 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
     music: ["vote"],
     lines: [
       "voting", "runoff", "verdict", "itWas", "caught", "innocent", "escaped", "silent", "guess", "guessTheme",
-      "guessNumber", "stolen", "stolenTheme", "stolenNumber", "failed",
+      "guessNumber", "guessName", "stolen", "stolenTheme", "stolenNumber", "stolenName", "failed",
     ],
   },
   podium: {

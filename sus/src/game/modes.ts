@@ -41,11 +41,11 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing" | "pair" | "scale";
+  content: "word" | "question" | "drawing" | "pair" | "scale" | "double";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
-  /** What the table argues over: clues said in turns, written answers, or the paper. */
-  evidence: "clues" | "answers" | "drawing";
+  /** What the table argues over: clues said in turns, written answers, the paper, or the answers to several questions. */
+  evidence: "clues" | "answers" | "drawing" | "quiz";
   /** What the SUS does not know, as the texts call it. */
   secret: { the: string; one: string; many: string; that: string };
   /** What a pack is counted in, when one item holds more than the secret. */
@@ -58,6 +58,8 @@ export type ModeInfo = {
   talk?: Talk;
   /** Name of the `turnTime` knob, in modes played one person at a time. */
   turnLabel?: string;
+  /** Over the secret on the card, where "Sua palavra" would not do. */
+  cardLead?: string;
   /** Foot of the card for whoever holds the real secret. */
   cardFoot: string;
   /** Foot of the SUS card, with something written on it and with nothing at all. */
@@ -166,6 +168,22 @@ const BY_ID = {
     },
     cardFoot: "Dê exemplos. O número, nunca.",
     susFoot: { hinted: "Está aí dentro. Fale com convicção.", blind: "Ouça os exemplos e faça as contas." },
+  },
+  double: {
+    id: "double",
+    name: "Sósia",
+    pitch: "Vocês inventam as perguntas e respondem pelo nome do cartão. Um dos nomes é outro.",
+    art: "/art/props/modo-sosia.webp",
+    content: "double",
+    settings: ["rounds", "impostors", "questions", "lastChance", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "quiz",
+    secret: { the: "o nome", one: "nome", many: "nomes", that: "esse" },
+    packUnit: { one: "par", many: "pares" },
+    susIsUnaware: true,
+    lines: { guess: "guessName", stolen: "stolenName" },
+    cardLead: "Saiu para você",
+    cardFoot: "Alguém recebeu o sósia. Vai que é você.",
+    susFoot: { hinted: "A mesa recebeu o sósia deste." },
   },
 } satisfies Record<ModeId, ModeInfo>;
 

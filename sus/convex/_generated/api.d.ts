@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as defaultContent from "../defaultContent.js";
+import type * as defaultDoublePacks from "../defaultDoublePacks.js";
 import type * as defaultDrawingPacks from "../defaultDrawingPacks.js";
 import type * as defaultPairPacks from "../defaultPairPacks.js";
 import type * as defaultScalePacks from "../defaultScalePacks.js";
@@ -18,6 +19,7 @@ import type * as defaultWordPacks from "../defaultWordPacks.js";
 import type * as feedback from "../feedback.js";
 import type * as game_access from "../game/access.js";
 import type * as game_api from "../game/api.js";
+import type * as game_asking from "../game/asking.js";
 import type * as game_bots from "../game/bots.js";
 import type * as game_caller from "../game/caller.js";
 import type * as game_cast from "../game/cast.js";
@@ -33,6 +35,7 @@ import type * as game_lobby from "../game/lobby.js";
 import type * as game_machine from "../game/machine.js";
 import type * as game_match from "../game/match.js";
 import type * as game_modes_definition from "../game/modes/definition.js";
+import type * as game_modes_double from "../game/modes/double.js";
 import type * as game_modes_draw from "../game/modes/draw.js";
 import type * as game_modes_index from "../game/modes/index.js";
 import type * as game_modes_master from "../game/modes/master.js";
@@ -43,6 +46,7 @@ import type * as game_modes_sister from "../game/modes/sister.js";
 import type * as game_modes_word from "../game/modes/word.js";
 import type * as game_moves from "../game/moves.js";
 import type * as game_presence from "../game/presence.js";
+import type * as game_quiz from "../game/quiz.js";
 import type * as game_roster from "../game/roster.js";
 import type * as game_scale from "../game/scale.js";
 import type * as game_seating from "../game/seating.js";
@@ -57,6 +61,7 @@ import type * as http from "../http.js";
 import type * as meta from "../meta.js";
 import type * as packs from "../packs.js";
 import type * as profiles from "../profiles.js";
+import type * as readyQuestions from "../readyQuestions.js";
 import type * as users from "../users.js";
 
 import type {
@@ -69,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   crons: typeof crons;
   defaultContent: typeof defaultContent;
+  defaultDoublePacks: typeof defaultDoublePacks;
   defaultDrawingPacks: typeof defaultDrawingPacks;
   defaultPairPacks: typeof defaultPairPacks;
   defaultScalePacks: typeof defaultScalePacks;
@@ -76,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   feedback: typeof feedback;
   "game/access": typeof game_access;
   "game/api": typeof game_api;
+  "game/asking": typeof game_asking;
   "game/bots": typeof game_bots;
   "game/caller": typeof game_caller;
   "game/cast": typeof game_cast;
@@ -91,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   "game/machine": typeof game_machine;
   "game/match": typeof game_match;
   "game/modes/definition": typeof game_modes_definition;
+  "game/modes/double": typeof game_modes_double;
   "game/modes/draw": typeof game_modes_draw;
   "game/modes/index": typeof game_modes_index;
   "game/modes/master": typeof game_modes_master;
@@ -101,6 +109,7 @@ declare const fullApi: ApiFromModules<{
   "game/modes/word": typeof game_modes_word;
   "game/moves": typeof game_moves;
   "game/presence": typeof game_presence;
+  "game/quiz": typeof game_quiz;
   "game/roster": typeof game_roster;
   "game/scale": typeof game_scale;
   "game/seating": typeof game_seating;
@@ -115,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   meta: typeof meta;
   packs: typeof packs;
   profiles: typeof profiles;
+  readyQuestions: typeof readyQuestions;
   users: typeof users;
 }>;
 
