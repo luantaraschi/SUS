@@ -14,6 +14,7 @@ import { internal } from "../_generated/api.js";
 import type { Doc, Id } from "../_generated/dataModel.js";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server.js";
 import type { PlayerDoc, RoomDoc } from "./access.js";
+import { openQuestion } from "./asking.js";
 import { drawContent, snapshotPack } from "./content.js";
 import { majorityOf } from "./core.js";
 import { fail } from "./errors.js";
@@ -34,6 +35,7 @@ import { seatRound, whyNotReady } from "./seating.js";
 import type { PhaseId, PlayerId, RoomSettings } from "./types.js";
 
 export const DEFAULT_DRAW_LAPS = 2;
+export const DEFAULT_QUESTIONS = 3;
 /** Hidden deadline for turns the host left without a clock. */
 const NO_CLOCK_SAFETY_MS = 5 * 60 * 1000;
 /** Worst case is every seat absent for every lap, so this is generous. */
@@ -43,7 +45,11 @@ export type LiveTable = Table & { room: RoomDoc };
 
 /** Rooms saved before a setting existed play with its default. */
 export function settingsOf(room: RoomDoc): RoomSettings {
-  return { ...room.settings, drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS };
+  return {
+    ...room.settings,
+    drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS,
+    questions: room.settings.questions ?? DEFAULT_QUESTIONS,
+  };
 }
 
 export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable | null> {
@@ -159,13 +165,14 @@ export async function enterPhase(
   const entered: Doc<"gameRounds"> = {
     ...dealt,
     candidateIds: [],
+    ...(spec.asks ? { quiz: await openQuestion(ctx, table.room, { ...table, round: dealt }) } : {}),
     ...spec.enter?.({ ...table, round: dealt }, now, Math.random),
     phase,
     phaseSeq: dealt.phaseSeq + 1,
     lastVisits: { ...dealt.lastVisits, [phase]: dealt.phaseSeq + 1 },
     step: 0,
     phaseStartedAt: now,
-    callVoteIds: [],
+    callVoteIds: spec.keepsCalls ? dealt.callVoteIds : [],
     isClosing: false,
   };
   const after: LiveTable = { ...table, round: entered };

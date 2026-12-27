@@ -1,5 +1,6 @@
 import type { ModeId } from "../types.js";
 import type { ModeDefinition } from "./definition.js";
+import { doubleMode } from "./double.js";
 import { drawMode } from "./draw.js";
 import { masterMode } from "./master.js";
 import { questionMode } from "./question.js";
@@ -15,4 +16,5 @@ export const MODES: Record<ModeId, ModeDefinition> = {
   draw: drawMode,
   sister: sisterMode,
   scale: scaleMode,
+  double: doubleMode,
 };

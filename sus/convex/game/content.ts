@@ -1,7 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
 import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
-import { DEFAULT_PAIR_PACKS } from "../defaultPairPacks.js";
+import { DEFAULT_DOUBLE_PACKS } from "../defaultDoublePacks.js";
+import { DEFAULT_PAIR_PACKS, type PairPackDefinition } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { DEFAULT_SCALE_PACKS } from "../defaultScalePacks.js";
 import { drawUnused } from "./core.js";
@@ -9,11 +10,13 @@ import { drawNumber, hintText, joinPoles, polesOf } from "./scale.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale";
+export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale" | "double";
 
-/** What a pack people wrote must hold to serve a kind: any word can be drawn. */
-export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] =>
-  kind === "drawing" ? "word" : kind;
+/** What a pack people wrote must hold to serve a kind: any word can be drawn, any pair has a double. */
+export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] => {
+  if (kind === "drawing") return "word";
+  return kind === "double" ? "pair" : kind;
+};
 
 export type ContentItem = {
   main: string;
@@ -40,20 +43,23 @@ const wordPack = (pack: { key: string; title: string; icon: string; items: WordS
   })),
 });
 
+const pairPack = (pack: PairPackDefinition) => ({
+  key: pack.key,
+  title: pack.title,
+  icon: pack.icon,
+  items: pack.items.map(({ a, b }) => ({
+    main: a.word,
+    alt: b.word,
+    aliases: a.aliases ?? [],
+    altAliases: b.aliases ?? [],
+  })),
+});
+
 const CATALOG: Record<ContentKind, ContentPack[]> = {
   word: DEFAULT_WORD_PACKS.map(wordPack),
   drawing: DEFAULT_DRAWING_PACKS.map(wordPack),
-  pair: DEFAULT_PAIR_PACKS.map((pack) => ({
-    key: pack.key,
-    title: pack.title,
-    icon: pack.icon,
-    items: pack.items.map(({ a, b }) => ({
-      main: a.word,
-      alt: b.word,
-      aliases: a.aliases ?? [],
-      altAliases: b.aliases ?? [],
-    })),
-  })),
+  pair: DEFAULT_PAIR_PACKS.map(pairPack),
+  double: DEFAULT_DOUBLE_PACKS.map(pairPack),
   // The item is the scale. The number on it is drawn with each round.
   scale: DEFAULT_SCALE_PACKS.map((pack) => ({
     key: pack.key,
@@ -181,6 +187,13 @@ export async function drawContent(
   // Somebody who knows the pack must not know which sister belongs to the table.
   if (kind === "pair" && item.alt && Math.random() < 0.5) {
     return { main: item.alt, alt: item.main, aliases: [...(item.altAliases ?? [])], category };
+  }
+  if (kind === "double" && item.alt) {
+    // Both sides keep their other names: a text is held against the card of whoever writes it.
+    const [own, odd] = [[...item.aliases], [...(item.altAliases ?? [])]];
+    return Math.random() < 0.5
+      ? { main: item.alt, alt: item.main, aliases: odd, altAliases: own, category }
+      : { main: item.main, alt: item.alt, aliases: own, altAliases: odd, category };
   }
   return { main: item.main, alt: item.alt, aliases: [...item.aliases], category };
 }

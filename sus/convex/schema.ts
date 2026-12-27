@@ -6,6 +6,7 @@ import {
   packRefValidator,
   phaseIdValidator,
   podiumValidator,
+  quizValidator,
   roleValidator,
   roomStatusValidator,
   roundContentValidator,
@@ -36,6 +37,8 @@ export default defineSchema({
     dealCount: v.number(),
     /** Content already drawn, oldest first. */
     usedItems: v.array(v.string()),
+    /** Ready questions already offered, by their place in `readyQuestions.ts`, oldest first. */
+    usedQuestions: v.optional(v.array(v.number())),
     rematchIds: v.array(v.id("gamePlayers")),
     bannedSessions: v.array(v.string()),
     /** Last match written to gameHistory. */
@@ -98,6 +101,8 @@ export default defineSchema({
     /** Everybody voted and the clock was cut to the last seconds. */
     isClosing: v.optional(v.boolean()),
     speaking: v.union(speakingValidator, v.null()),
+    /** Only in modes where people ask each other. */
+    quiz: v.optional(quizValidator),
     verdict: v.union(verdictValidator, v.null()),
     guessDraft: v.string(),
     voided: v.boolean(),

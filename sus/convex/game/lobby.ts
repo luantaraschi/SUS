@@ -15,7 +15,7 @@ import { customKindOf, defaultPack, describeOfficial, findOfficialPack } from ".
 import { removePerson } from "./departures.js";
 import { fail } from "./errors.js";
 import { MODES } from "./modes/index.js";
-import { DEFAULT_DRAW_LAPS, maybeAdvance } from "./machine.js";
+import { DEFAULT_DRAW_LAPS, DEFAULT_QUESTIONS, maybeAdvance } from "./machine.js";
 import { markAlive } from "./presence.js";
 import { isTablePlayer, peopleIn } from "./roster.js";
 import { cleanText, nameKey, normalizeText } from "./text.js";
@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
   lastChance: true,
   laps: 1,
   drawLaps: DEFAULT_DRAW_LAPS,
+  questions: DEFAULT_QUESTIONS,
   turnTime: 30,
   discussionTime: 120,
   votingTime: 45,
@@ -372,6 +373,7 @@ export const updateSettings = mutation({
     }
     if (patch.laps !== undefined) next.laps = clampInt(patch.laps, 1, LIMITS.maxLaps);
     if (patch.drawLaps !== undefined) next.drawLaps = clampInt(patch.drawLaps, 1, LIMITS.maxDrawLaps);
+    if (patch.questions !== undefined) next.questions = clampInt(patch.questions, 1, LIMITS.maxQuestions);
     if (patch.hintLevel !== undefined) next.hintLevel = patch.hintLevel;
     if (patch.lastChance !== undefined) next.lastChance = patch.lastChance;
     if (patch.turnTime !== undefined) {

@@ -9,7 +9,7 @@ import { joinPoles, POLE_LENGTH, polesOf } from "./game/scale.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
 const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"));
-const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
+const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"), v.literal("double"));
 
 export type PackOption = {
   key: string;

@@ -281,9 +281,10 @@ describe("acting out of turn", () => {
     draw: ["intro", "deal", "drawing", "discussion", "voting"],
     sister: ["intro", "deal", "speaking", "discussion", "voting"],
     scale: ["intro", "deal", "speaking", "discussion", "voting"],
+    double: ["intro", "deal", "asking", "answering", "reveal", "discussion", "voting"],
   } as const;
 
-  test.each(["word", "question", "master", "draw", "sister", "scale"] as const)("%s: every move in the wrong phase", async (modeId) => {
+  test.each(["word", "question", "master", "draw", "sister", "scale", "double"] as const)("%s: every move in the wrong phase", async (modeId) => {
     const game = await Game.open(FIVE, { modeId, settings: { drawLaps: 1, turnTime: 20 } });
     await game.start();
     const target = await game.id("Caio");
@@ -301,6 +302,9 @@ describe("acting out of turn", () => {
         game.t.mutation(api.game.match.vote, { ...who, targetId: target })
       );
       await refused(null, () => game.t.mutation(api.game.match.guess, { ...who, text: "x" }));
+      // Not theirs to ask even in the phase for it, and swapping is quiet outside of it.
+      if (phase !== "asking") await refused(null, () => game.t.mutation(api.game.match.ask, { ...who, text: "x" }));
+      if (phase !== "asking") await game.t.mutation(api.game.match.swapQuestions, who);
       await refused("writing", () => game.t.mutation(api.game.match.note, { ...who, text: "x" }));
       await refused(null, () =>
         game.t.mutation(api.game.match.writeQuestions, { ...who, main: "a", impostor: "b" })

@@ -43,9 +43,10 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
     const mayKnowMain =
       (view.me && !impostors.includes(name) && view.my?.role !== "spectator") ||
       (!isWord && questionIsOut);
-    // A number shows up inside dates and ids: there, look for the whole value.
+    // A number shows up inside dates and ids, and a name inside a ready question:
+    // there, look for the whole value.
     const secret = JSON.stringify(content.main);
-    if (!mayKnowMain) expect(text).not.toContain(content.scale ? secret : secret.slice(1, -1));
+    if (!mayKnowMain) expect(text).not.toContain(content.scale || view.round.quiz ? secret : secret.slice(1, -1));
     if (content.alt && !impostors.includes(name)) {
       expect(view.my?.secret?.text).not.toBe(content.alt);
     }
@@ -102,6 +103,8 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
             clue: "pista",
             ink: encodeInk([[100, 100], [300, 260]]),
           }),
+        ask: () => game.t.mutation(api.game.match.ask, { ...who, text: "Serve para quê" }),
+        swap: () => game.t.mutation(api.game.match.swapQuestions, who),
         guess: () => game.t.mutation(api.game.match.guess, { ...who, text: "palpite" }),
         call: () => game.call(name),
         write: () =>
@@ -113,7 +116,9 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
         skip: () => game.t.mutation(api.game.match.hostSkip, who),
         restart: () => game.t.mutation(api.game.match.restartRound, who),
       };
-      const keys = Object.keys(moves) as (keyof typeof moves)[];
+      const keys = (Object.keys(moves) as (keyof typeof moves)[]).filter(
+        (move) => modeId === "double" || (move !== "ask" && move !== "swap")
+      );
       const key = keys[Math.floor(random() * keys.length)]!;
       if (key === "restart" && !chance(0.05)) continue;
       // Refusals are fine as long as they are ours, written for people.

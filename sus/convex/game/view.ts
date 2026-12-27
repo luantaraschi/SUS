@@ -29,12 +29,14 @@ import type {
   PhaseId,
   PlayerId,
   PublicPlayer,
+  QuizView,
   RoomView,
   RoundView,
   SpeakingView,
 } from "./types.js";
 
 /** Listed by what they show, so a new phase hides the answers until told otherwise. */
+const QUIZ_OPEN: readonly PhaseId[] = ["asking", "answering", "reveal"];
 const ANSWERS_SHOWN: readonly PhaseId[] = [
   "reveal",
   "discussion",
@@ -92,6 +94,7 @@ function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
       lastChance: settings.lastChance,
       laps: settings.laps,
       drawLaps: settings.drawLaps,
+      questions: settings.questions,
       turnTime: settings.turnTime,
       discussionTime: settings.discussionTime,
       votingTime: settings.votingTime,
@@ -143,7 +146,9 @@ function scaleView(table: LiveTable): RoundView["scale"] {
 
 function answersView(table: LiveTable): Answer[] {
   if (!ANSWERS_SHOWN.includes(table.round.phase)) return [];
-  if (!MODES[table.round.modeId].phases.answering) return [];
+  const { answering, asking } = MODES[table.round.modeId].phases;
+  // With several questions, each one carries its own: see `quizView`.
+  if (!answering || asking) return [];
   const texts = new Map(
     table.submissions
       .filter((entry) => entry.kind === "answer")
@@ -152,6 +157,43 @@ function answersView(table: LiveTable): Answer[] {
   return table.seats
     .filter((seat) => seat.role !== "master")
     .map((seat) => ({ playerId: seat.playerId, text: texts.get(seat.playerId) ?? null }));
+}
+
+/**
+ * The questions are public, and the answers to one come out together when it is
+ * read. One the ballot cut short is dropped: its answers were never shown.
+ */
+function quizView(table: LiveTable, meId: PlayerId): QuizView | null {
+  const { quiz, phase } = table.round;
+  if (!quiz) return null;
+  const last = quiz.turns.length - 1;
+  const answersTo = (number: number): Answer[] => {
+    const texts = new Map(
+      table.submissions
+        .filter((entry) => entry.kind === "answer" && entry.lap === number)
+        .map((entry) => [entry.playerId, entry.text ?? null])
+    );
+    return table.seats.map((seat) => ({ playerId: seat.playerId, text: texts.get(seat.playerId) ?? null }));
+  };
+  const asker = seatOf(table, quiz.turns[last]?.askerId ?? null);
+  const isAsking = Boolean(specOf(table).asks) && asker?.playerId === meId && !asker.isOut;
+  return {
+    total: quiz.total,
+    turns: quiz.turns.flatMap((turn, index) =>
+      turn.isRead || (index === last && QUIZ_OPEN.includes(phase))
+        ? [
+            {
+              number: index + 1,
+              askerId: turn.askerId,
+              text: turn.text,
+              isHouse: turn.isHouse,
+              answers: turn.isRead ? answersTo(index + 1) : [],
+            },
+          ]
+        : []
+    ),
+    offers: isAsking ? [...quiz.turns[last]!.offers] : [],
+  };
 }
 
 function resultView(table: LiveTable, result: RoundResult): RoundView["result"] {
@@ -230,6 +272,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
     speaking: speakingView(table),
     drawing: drawingView(table),
     answers: answersView(table),
+    quiz: quizView(table, meId),
     questionMain: questionView(table, meId),
     callVote: calls ? { byIds: calls.byIds, needed: calls.needed } : null,
     candidateIds: round.candidateIds.filter(isHere),
@@ -275,6 +318,9 @@ function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
   const votes = mine.filter((entry) => entry.kind === "vote");
   const vote = votes.find((entry) => entry.phaseSeq === round.phaseSeq);
   const lastVote = specOf(table).gate === "vote" ? vote : votes.at(-1);
+  // With several questions in a round, only the one on the table: the paper opens blank.
+  const answers = mine.filter((entry) => entry.kind === "answer");
+  const answer = round.quiz ? answers.find((entry) => entry.phaseSeq === round.phaseSeq) : answers[0];
   const isUnaware =
     seat.role === "impostor" && MODES[round.modeId].impostorIsUnaware && !isRevealed(table);
   // Null again when that person left: this is how the voter learns to choose again.
@@ -283,7 +329,7 @@ function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
     role: isUnaware ? "crew" : seat.role,
     secret: seat.secret ? { kind: seat.secret.kind, text: seat.secret.text } : null,
     isReady: mine.some((entry) => entry.kind === "ready" && entry.phaseSeq === round.phaseSeq),
-    answer: mine.find((entry) => entry.kind === "answer")?.text ?? null,
+    answer: answer?.text ?? null,
     voteTargetId: isVoid ? null : (lastVote?.targetId ?? null),
     impostorIds:
       seat.role === "master"

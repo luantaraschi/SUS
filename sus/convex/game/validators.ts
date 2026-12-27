@@ -20,6 +20,8 @@ export const settingsValidator = v.object({
   laps: v.number(),
   /** Rooms opened before the draw mode do not have it. */
   drawLaps: v.optional(v.number()),
+  /** Nor before the double mode. */
+  questions: v.optional(v.number()),
   turnTime: v.number(),
   discussionTime: v.number(),
   votingTime: v.number(),
@@ -48,6 +50,8 @@ export const roundContentValidator = v.object({
   main: v.string(),
   alt: v.union(v.string(), v.null()),
   aliases: v.array(v.string()),
+  /** Other names of `alt`, where a text is held against the card of whoever writes it. */
+  altAliases: v.optional(v.array(v.string())),
   category: v.union(v.string(), v.null()),
   scale: v.optional(v.object({ topic: v.string(), low: v.string(), high: v.string() })),
 });
@@ -55,6 +59,21 @@ export const roundContentValidator = v.object({
 export const ballotValidator = v.object({
   voterId: v.id("gamePlayers"),
   targetId: v.id("gamePlayers"),
+});
+
+/** Questions asked in turns. The answers are submissions, with the number of the question as lap. */
+export const quizValidator = v.object({
+  total: v.number(),
+  turns: v.array(
+    v.object({
+      askerId: v.id("gamePlayers"),
+      offers: v.array(v.string()),
+      text: v.union(v.string(), v.null()),
+      isHouse: v.boolean(),
+      /** The answers were read out. A question cut short by the ballot never is. */
+      isRead: v.boolean(),
+    })
+  ),
 });
 
 export const speakingValidator = v.object({

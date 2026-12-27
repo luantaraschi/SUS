@@ -30,11 +30,11 @@ export type Table = {
 };
 
 export type RoundPatch = Partial<
-  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result">
+  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "quiz" | "verdict" | "guessDraft" | "result">
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
-export type BotAct = "clue" | "stroke" | "answer" | "vote" | "guess";
+export type BotAct = "clue" | "stroke" | "ask" | "answer" | "vote" | "guess";
 
 export type PhaseSpec = {
   /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
@@ -50,10 +50,14 @@ export type PhaseSpec = {
   graceMs?: number;
   /** Players act one at a time, following `round.speaking`. Says what each turn leaves. */
   turns?: "clue" | "stroke";
+  /** One person writes a question for the table. The engine picks who, and deals them ready ones. */
+  asks?: true;
   /** Where a majority asking for the ballot goes. */
   callVoteTo?: PhaseId;
   /** When the ballot may be called. Left out, any time during the phase. */
   callVoteOpen?: (table: Table) => boolean;
+  /** Who already asked for it in the phase before still counts, where phases are short. */
+  keepsCalls?: true;
   /** The outcome is settled: people leaving no longer voids the round. */
   decided?: boolean;
   /**
@@ -81,6 +85,13 @@ export type ModeDefinition = {
    * anything about the secret.
    */
   clueProblem?: (clue: string, seat: Seat) => string | null;
+  /**
+   * Why a question or an answer is refused, in Portuguese, or null. It may only
+   * depend on the text and on the card of whoever writes.
+   */
+  answerProblem?: (text: string, seat: Seat, content: RoundContent) => string | null;
+  /** Letters an answer may have, where the usual limit is too long. */
+  answerLength?: number;
   /** The impostor plays as crew, and finds out with everybody else at the reveal. */
   impostorIsUnaware: boolean;
   isQuestionPublic: (phase: PhaseId) => boolean;

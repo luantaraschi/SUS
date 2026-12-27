@@ -8,7 +8,7 @@
 import type { Id } from "../_generated/dataModel.js";
 import type { Scale } from "./scale.js";
 
-export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale", "double"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [
@@ -17,6 +17,7 @@ export const PHASE_IDS = [
   "deal",
   "speaking",
   "drawing",
+  "asking",
   "answering",
   "reveal",
   "discussion",
@@ -43,9 +44,13 @@ export const LIMITS = {
   maxImpostors: 3,
   maxLaps: 3,
   maxDrawLaps: 5,
+  maxQuestions: 6,
   nameLength: 16,
   answerLength: 140,
   questionLength: 160,
+  /** Double mode: a question between friends, and answers that fit a dozen on a phone. */
+  askLength: 100,
+  shortAnswerLength: 50,
   clueLength: 32,
   guessLength: 40,
   chatLength: 100,
@@ -80,6 +85,8 @@ export type RoomSettings = {
   laps: number;
   /** Draw mode: laps before the table may call the ballot. */
   drawLaps: number;
+  /** Double mode: questions asked and answered before the debate. */
+  questions: number;
   turnTime: number;
   discussionTime: number;
   votingTime: number;
@@ -134,6 +141,27 @@ export type PointReason =
   | "splitTable"; // master divided the table
 
 export type PointEntry = { playerId: PlayerId; reason: PointReason; points: number };
+
+/** Double mode: one question of the round. */
+export type QuizTurn = {
+  /** 1-based. */
+  number: number;
+  askerId: PlayerId;
+  /** Null while it is being written. */
+  text: string | null;
+  /** The asker ran out of time or left, and a ready question went in. */
+  isHouse: boolean;
+  /** Empty until they are read out, then one per person dealt in. */
+  answers: Answer[];
+};
+
+export type QuizView = {
+  total: number;
+  /** Everything read out so far, plus the question on the table. */
+  turns: QuizTurn[];
+  /** Ready questions to tap. Only for whoever is asking, empty for everybody else. */
+  offers: string[];
+};
 
 export type SpeakingView = {
   order: PlayerId[];
@@ -220,6 +248,8 @@ export type RoundView = {
   } | null;
   /** Present from "reveal" on (question modes). */
   answers: Answer[];
+  /** Questions people ask each other, in the mode that has them. Null before the first. */
+  quiz: QuizView | null;
   /**
    * The real question, public from "discussion" on. In master mode, until the
    * verdict is revealed, everybody reads the question they were given (the
