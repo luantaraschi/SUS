@@ -264,8 +264,8 @@ function Clues({ className }: { className?: string }) {
   const { scale, number } = round;
   const slips = useMemo<Slip[]>(() => {
     if (scale && round.clues.length === 0) {
-      const { topic, scale: ends, line } = exampleTurn(number, scale.topic);
-      return [{ id: "sample", quiet: true, body: <ClueText name={`Se fosse ${topic}, ${ends}:`} text={line} /> }];
+      const { number: worth, topic, scale: ends, line } = exampleTurn(number, scale.topic);
+      return [{ id: "sample", quiet: true, body: <ClueText name={`Um ${worth} em ${topic}, ${ends}:`} text={line} /> }];
     }
     return round.clues.map((clue) => ({
       id: `${clue.lap}-${clue.playerId}`,

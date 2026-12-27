@@ -36,7 +36,7 @@ export function ScaleSign({ scale, slim = false, className }: { scale: Scale; sl
         className={cn(
           "display display-shadow text-center text-balance wrap-anywhere",
           slim ? "mb-1 text-[1.35rem] sm:text-3xl short:text-xl" : "mb-1.5 text-3xl sm:mb-2.5 sm:text-5xl short:text-2xl",
-          scale.topic.length > 26 && (slim ? "text-lg sm:text-2xl" : "text-2xl sm:text-4xl"),
+          scale.topic.length > 26 && (slim ? "text-lg sm:text-2xl short:text-base" : "text-2xl sm:text-4xl"),
         )}
       >
         {scale.topic}

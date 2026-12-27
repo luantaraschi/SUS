@@ -3,11 +3,11 @@
  * It hangs where the examples will, until somebody has spoken, and is never
  * about the scale being played: the topics are written as in the catalogue.
  */
-const EXAMPLE_TURNS: { topic: string; scale: string; line: string }[] = [
-  { topic: "Comida", scale: "de horrível a perfeita", line: "Miojo cru é um 2" },
-  { topic: "Superpoder", scale: "de inútil a supremo", line: "Achar tampa de caneta é um 1" },
-  { topic: "Animal", scale: "de fofo a assustador", line: "Ganso bravo é um 9" },
-  { topic: "Cheiro", scale: "de nojento a delicioso", line: "Café passado na hora é um 8" },
+const EXAMPLE_TURNS: { number: number; topic: string; scale: string; line: string }[] = [
+  { number: 2, topic: "Comida", scale: "de horrível a perfeita", line: "Miojo cru" },
+  { number: 1, topic: "Superpoder", scale: "de inútil a supremo", line: "Achar tampa de caneta" },
+  { number: 9, topic: "Animal", scale: "de fofo a assustador", line: "Ganso bravo" },
+  { number: 8, topic: "Cheiro", scale: "de nojento a delicioso", line: "Café passado na hora" },
 ];
 
 /** The same one for the whole table: a tip on one phone only would look like a secret. */

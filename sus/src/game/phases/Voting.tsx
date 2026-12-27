@@ -98,10 +98,11 @@ export function Voting() {
         className={cn(
           "relative z-3 mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-2.5 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:gap-4 sm:pb-6",
           "short:mx-0 short:w-[42%] short:justify-center",
+          round.scale && "short:gap-1.5 short:pb-1.5 short:pt-1",
         )}
       >
-        {round.scale ? <ScaleSign scale={round.scale} slim className="hidden short:block" /> : null}
-        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
+        {round.scale ? <ScaleSign scale={round.scale} slim className="hidden shrink-0 short:block short:py-1 short:[--ruler-h:1.75rem]" /> : null}
+        <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", round.scale && "short:h-26 short:min-h-20", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
           <div className="relative h-full min-w-0 flex-1">
             {target ? (
               <Ballot
@@ -120,7 +121,7 @@ export function Voting() {
             ref={urn}
             votes={doneIds.filter((id) => id !== me.id).length}
             total={{ done: inBox, all: eligibleIds.length }}
-            className="w-28 sm:w-44 short:w-28"
+            className={cn("w-28 sm:w-44 short:w-28", round.scale && "short:w-20")}
           />
         </div>
 
@@ -228,7 +229,8 @@ function Row({
 
 /** What is written on the ballot: the name, and what that person said. */
 function Choice({ id }: { id: PlayerId }) {
-  const { nameOf } = useRound();
+  const { nameOf, round } = useRound();
+  const isTight = round.scale !== null;
   const { lineOf, drawing } = useMaterial();
   const line = lineOf(id);
   const words = line?.said.join(" · ") ?? "";
@@ -254,12 +256,13 @@ function Choice({ id }: { id: PlayerId }) {
   }
   return (
     <div className="flex h-full flex-col text-left">
-      <p className="display truncate text-3xl text-velvet sm:text-5xl short:text-3xl">{nameOf(id)}</p>
+      <p className={cn("display shrink-0 truncate text-3xl text-velvet sm:text-5xl short:text-3xl", isTight && "short:text-2xl short:leading-none")}>{nameOf(id)}</p>
       {line ? (
         <p
           className={cn(
             "mt-1 min-h-0 overflow-hidden text-base font-medium leading-snug wrap-anywhere line-clamp-5 sm:mt-2 sm:text-xl short:line-clamp-4 short:mt-0 short:text-base short:leading-tight",
             words.length <= 50 && "text-2xl leading-tight sm:text-4xl short:text-xl",
+            isTight && "short:line-clamp-2 short:text-base short:leading-[1.05]",
             !words && "italic text-ink/70",
           )}
         >
@@ -281,6 +284,8 @@ function Idle({
   savedName: string | null;
   everyone: boolean;
 }) {
+  // On a phone lying down the scale takes half of this side.
+  const isTight = useRound().round.scale !== null;
   const title = savedName ? `Seu voto: ${savedName}` : isRunoff ? "Deu empate" : canVote ? "Quem é o SUS?" : "A mesa decide";
   const detail = savedName
     ? everyone
@@ -292,9 +297,9 @@ function Idle({
         ? "Última chance de decidir. Se empatar de novo, o SUS escapa."
         : "Toque em quem você quer pôr na luz.";
   return (
-    <div className="flex h-full flex-col justify-center gap-2">
-      <p className="display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl">{title}</p>
-      <p className="text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight">{detail}</p>
+    <div className={cn("flex h-full flex-col justify-center gap-2", isTight && "short:gap-0.5")}>
+      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl")}>{title}</p>
+      <p className={cn("text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight", isTight && "short:text-sm short:leading-tight")}>{detail}</p>
     </div>
   );
 }

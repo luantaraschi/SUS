@@ -92,7 +92,7 @@ export function Guess() {
       </div>
       <SusGlow on className="top-1/4 short:hidden" />
       {/* The house is dark. Not `dim`, which is see-through: they stand in front of the light. */}
-      <div className="relative z-2 -mt-[clamp(1rem,5dvh,3.5rem)] short:hidden">
+      <div className="pointer-events-none relative z-2 -mt-[clamp(1rem,5dvh,3.5rem)] short:hidden">
         <div aria-hidden className="absolute inset-x-0 -top-4 bottom-0 bg-linear-to-t from-ink from-25% to-transparent" />
         <CastRow players={crowd} meId={me.id} slim={drawing !== null || (scale !== null && crowd.length > 6)} propsFor={() => ({ className: "brightness-60" })} />
       </div>
