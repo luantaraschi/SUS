@@ -60,7 +60,7 @@ export function ThreeTwoOne() {
       </p>
       <ul className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-1 px-2">
         {DINERS.map(({ id, face }, index) => (
-          <li key={id} className="w-1/3 max-w-40 lg:max-w-44">
+          <li key={id} className="w-1/3 max-w-40 lg:max-w-44 lg:[@media(max-height:52rem)]:max-w-32">
             <button
               type="button"
               disabled={!isHeld}
@@ -73,7 +73,7 @@ export function ThreeTwoOne() {
               }}
               className="block w-full"
             >
-              <span className="mx-auto mb-1 block size-15 sm:size-18 lg:size-24">
+              <span className="mx-auto mb-1 block size-15 sm:size-18 lg:size-24 lg:[@media(max-height:52rem)]:size-15">
                 {isHeld || beat === BEATS.length - 1 ? (
                   <m.span className="block" initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: vote === id ? 6 : 0 }} transition={{ ...POP, delay: index * 0.04 }}>
                     <FaceMask face={face} className="size-full" />

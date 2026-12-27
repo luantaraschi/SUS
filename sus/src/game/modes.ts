@@ -216,7 +216,7 @@ const BY_ID = {
     evidence: "orders",
     secret: { the: "a ordem", one: "ordem", many: "ordens", that: "essa" },
     isSentence: true,
-    needs: "Joguem se vendo: na mesma sala ou em vídeo.",
+    needs: "Joguem cara a cara, ou em vídeo.",
     cardFoot: "Guarde a cara para o já.",
     susFoot: { hinted: "No já, vá com convicção." },
   },

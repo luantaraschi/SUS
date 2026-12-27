@@ -118,9 +118,9 @@ export function Frame({ title, children, line }: { title: string; children: Reac
       <div className="relative min-h-0 flex-1 overflow-hidden bg-ink bg-[url(/art/stage/palco-paisagem.webp)] bg-cover bg-[50%_88%]">
         {children}
       </div>
-      <div className="relative z-1 h-27 shrink-0 px-6 pt-4">
+      <div className="relative z-1 h-27 shrink-0 px-6 pt-4 max-[23.4rem]:h-29 max-[21rem]:h-31 max-[23.4rem]:px-5 max-[23.4rem]:pt-3">
         <h3 className="display text-2xl text-tungsten">{title}</h3>
-        <p aria-live="polite" className="mt-1 text-lg leading-snug">
+        <p aria-live="polite" className="mt-1 text-lg leading-snug max-[23.4rem]:text-base">
           {line}
         </p>
       </div>

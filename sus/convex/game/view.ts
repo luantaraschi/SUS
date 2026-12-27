@@ -21,7 +21,7 @@ import {
   type LiveTable,
 } from "./machine.js";
 import { MODES } from "./modes/index.js";
-import { seatOf } from "./modes/shared.js";
+import { papersOf, seatOf } from "./modes/shared.js";
 import { orderText, type FaceId } from "./orders.js";
 import { peopleIn } from "./roster.js";
 import { currentImpostorCap, whyNotReady } from "./seating.js";
@@ -209,8 +209,7 @@ function answersView(table: LiveTable): Answer[] {
       .filter((entry) => !duel || entry.phaseSeq === lastVisits?.duel)
       .map((entry) => [entry.playerId, entry.text ?? null])
   );
-  return table.seats
-    .filter((seat) => seat.role !== "master" && seat.role !== "juror")
+  return papersOf(table)
     .filter((seat) => !duel || duel.playerIds.includes(seat.playerId))
     .map((seat) => ({ playerId: seat.playerId, text: texts.get(seat.playerId) ?? null }));
 }

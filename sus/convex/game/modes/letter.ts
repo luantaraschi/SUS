@@ -155,7 +155,6 @@ export const letterMode: ModeDefinition = {
     answering,
     reveal: {
       ...reveal(),
-      duration: (table) => 2600 + 2400 * contenders(table).length,
       next: (table) => (answered(table).length > 1 ? "discussion" : "results"),
     },
     discussion: discussion(),

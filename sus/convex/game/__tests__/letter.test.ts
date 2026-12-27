@@ -3,6 +3,7 @@ import { picksFor } from "../bots.js";
 import { lettersFor, officialPacks } from "../content.js";
 import { COMMON_LETTERS, lettersOf, pickProblem } from "../letter.js";
 import { knockoutAwards, rankByLives, type KnockoutRound } from "../lives.js";
+import { readingMs } from "../quiz.js";
 import { SILLY_PICKS } from "../sillyPicks.js";
 import type { PlayerId, RoomSettings } from "../types.js";
 import { comeBack, leave } from "./chaos.helper.js";
@@ -52,6 +53,30 @@ async function lose(game: Game, worst: string, standing: string[], jurors: strin
   for (const name of [...standing, ...jurors]) await game.vote(name, name === worst ? other : worst);
   await game.waitFor("results");
 }
+
+describe("the reading", () => {
+  test.each(["letter", "question", "double"] as const)("in %s lasts as long as the papers on screen, whoever left meanwhile", async (modeId) => {
+    const names = [...TABLE, "Edu"];
+    const game = await Game.open(names, { modeId });
+    await game.start();
+    if (modeId === "letter") await write(game);
+    else {
+      await game.waitFor("deal");
+      // The impostor walking out would void the round.
+      await game.rigImpostor("Ana");
+      await game.waitFor("answering");
+    }
+    await game.answer("Bia", "Pizza da Bia");
+    await leave(game, "Bia", "Edu");
+    for (const name of ["Ana", "Caio"]) await game.answer(name, `Pizza da ${name}`);
+    await game.waitFor("reveal");
+    const round = (await game.view("Ana")).round!;
+    const papers = round.quiz ? round.quiz.turns.at(-1)!.answers.length : round.answers.length;
+    expect(papers).toBe(5);
+    const lasts = round.phaseEndsAt! - round.phaseStartedAt;
+    expect(lasts).toBeGreaterThanOrEqual(modeId === "double" ? readingMs(papers) : 2600 + 2400 * papers);
+  });
+});
 
 describe("the letter", () => {
   test.each([
