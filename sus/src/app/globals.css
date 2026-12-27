@@ -69,6 +69,8 @@
 @custom-variant short (@media (max-height: 30rem));
 /* A phone lying down or a small laptop: wide, but with no height to spare. */
 @custom-variant lowdesk (@media ((max-height: 30rem) or ((max-height: 46rem) and (min-width: 64rem))));
+/* Phones in landscape, where there is hardly any height left once the bars of the browser are in. */
+@custom-variant flat (@media (max-height: 27rem) and (min-width: 36rem));
 
 @layer base {
   html {

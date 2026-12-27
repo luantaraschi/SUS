@@ -7,8 +7,9 @@ export type SecretCopy = {
   lead: string;
   text: string;
   foot: string;
-  /** The only thing that turns the card green. */
+  /** The only thing that turns the card green, where the mode lets it. */
   isSus: boolean;
+  /** Set as a sentence instead of as one big word. */
   isQuestion: boolean;
   /** The city: a last line, under a rule, with what this person learned so far. */
   news?: string;
@@ -37,7 +38,7 @@ export function sayCard({ lead, text, foot, news, ruler }: SecretCopy) {
 function writtenOn(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => string): SecretCopy | null {
   const text = my.secret?.text ?? "";
   const isQuestion = my.secret?.kind === "question";
-  const { cardFoot, susFoot, secret, susIsUnaware } = modeInfo(modeId);
+  const { cardLead, cardFoot, susFoot, secret, susIsUnaware, isSentence = false } = modeInfo(modeId);
 
   if (my.role === "master") {
     if (!my.impostorIds?.length) return null;
@@ -46,10 +47,10 @@ function writtenOn(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => stri
   }
   if (my.role === "impostor") {
     const foot = text ? susFoot.hinted : (susFoot.blind ?? "");
-    return { lead: "Você é o SUS", text: text || "Sem dica", foot, isSus: true, isQuestion };
+    return { lead: "Você é o SUS", text: text || "Sem dica", foot, isSus: !isSentence, isQuestion: isQuestion || isSentence };
   }
   if (my.role !== "crew" || !text) return null;
   // "The word is" would be a lie on one of the cards, and nobody knows on whose.
-  const lead = isQuestion ? "Sua pergunta" : susIsUnaware ? "Sua palavra" : `${capitalize(secret.the)} é`;
-  return { lead, text, foot: cardFoot, isSus: false, isQuestion };
+  const lead = isQuestion ? "Sua pergunta" : susIsUnaware ? (cardLead ?? "Sua palavra") : `${capitalize(secret.the)} é`;
+  return { lead, text, foot: cardFoot, isSus: false, isQuestion: isQuestion || isSentence };
 }

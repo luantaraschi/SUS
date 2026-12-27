@@ -7,6 +7,7 @@ import {
   packRefValidator,
   phaseIdValidator,
   podiumValidator,
+  quizValidator,
   roleValidator,
   roomStatusValidator,
   roundContentValidator,
@@ -37,6 +38,8 @@ export default defineSchema({
     dealCount: v.number(),
     /** Content already drawn, oldest first. */
     usedItems: v.array(v.string()),
+    /** Ready questions already offered, by their place in `readyQuestions.ts`, oldest first. */
+    usedQuestions: v.optional(v.array(v.number())),
     rematchIds: v.array(v.id("gamePlayers")),
     bannedSessions: v.array(v.string()),
     /** Last match written to gameHistory. */
@@ -105,6 +108,8 @@ export default defineSchema({
     /** Only in the mode with a city, from the first night on. */
     city: v.optional(cityValidator),
     speaking: v.union(speakingValidator, v.null()),
+    /** Only in modes where people ask each other. */
+    quiz: v.optional(quizValidator),
     verdict: v.union(verdictValidator, v.null()),
     guessDraft: v.string(),
     voided: v.boolean(),
@@ -217,11 +222,11 @@ export default defineSchema({
   customPacks: defineTable({
     authorId: v.id("users"),
     title: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme")),
+    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme"), v.literal("order")),
     items: v.array(
       v.object({
-        content: v.string(), // word, question, theme or topic of a scale
-        hint: v.string(),    // hint, impostorQuestion, sister word or both ends of the scale; empty for a theme
+        content: v.string(), // word, question, theme, topic of a scale or order
+        hint: v.string(),    // hint, impostorQuestion, sister word, both ends of the scale or kind of gesture; empty for a theme
       })
     ),
     createdAt: v.number(),

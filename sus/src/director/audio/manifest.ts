@@ -22,10 +22,11 @@ type Letter =
 export type LineId =
   | LetterLine | "spin" | "duel" | "votingWorst" | "runoffWorst" | "bulbOut" | "eliminated" | "spared" | "lastStanding"
   | "welcome" | "round1" | "round2" | "round3" | "round4" | "round5" | "round6" | "round7"
-  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "answering" | "writing" | "reveal"
+  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "asking" | "answering" | "writing" | "reveal"
   | "discussion" | "voting" | "runoff" | "verdict" | "itWas" | "caught" | "innocent" | "escaped"
   | "cityIntro" | "citySleeps" | "cityWakes" | "cityCalm" | "cityLost" | "cityOut" | "cityStay" | "cityWon" | "killersWon"
-  | "silent" | "guess" | "guessTheme" | "guessNumber" | "stolen" | "stolenTheme" | "stolenNumber" | "failed" | "podium" | "rematch";
+  | "silent" | "guess" | "guessTheme" | "guessNumber" | "guessName" | "stolen" | "stolenTheme" | "stolenNumber" | "stolenName" | "failed" | "podium" | "rematch"
+  | "order" | "three" | "two" | "one" | "now" | "told";
 
 export type PreloadGroup = "lobby" | "round" | "verdict" | "podium";
 
@@ -136,11 +137,13 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
       "tap", "curtainOpen", "curtainClose", "spotlight", "envelopeOpen", "envelopeClose", "ready", "turnMine",
       "turnPass", "clue", "stroke", "typing", "answerFlip", "callVote", "tick", "tickUrgent", "tomato",
       "applause", "letterReel", "nightFall", "sunUp", "haunt", "laugh", "gasp",
+      "laugh",
     ],
     music: ["tension", "debate"],
     lines: [
       "round1", "round2", "round3", "round4", "round5", "round6", "round7", "round8", "round9", "roundFinal",
-      "deal", "speaking", "drawing", "answering", "writing", "reveal", "discussion", "spin",
+      "deal", "speaking", "drawing", "asking", "answering", "writing", "reveal", "discussion", "spin",
+      "order", "three", "two", "one", "now", "told",
       "cityIntro", "citySleeps", "cityWakes", "cityCalm", "cityLost",
     ],
   },
@@ -152,7 +155,7 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
     music: ["vote"],
     lines: [
       "voting", "runoff", "verdict", "itWas", "caught", "innocent", "escaped", "silent", "guess", "guessTheme",
-      "guessNumber", "stolen", "stolenTheme", "stolenNumber", "failed", "duel", "votingWorst", "runoffWorst",
+      "guessNumber", "guessName", "stolen", "stolenTheme", "stolenNumber", "stolenName", "failed", "duel", "votingWorst", "runoffWorst",
       "bulbOut", "eliminated", "spared", "lastStanding", "cityOut", "cityStay", "cityWon", "killersWon",
     ],
   },

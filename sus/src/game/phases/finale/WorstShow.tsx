@@ -2,7 +2,7 @@
 
 import * as m from "motion/react-m";
 import { useEffect, useRef } from "react";
-import type { LossReason, PlayerId, RoundView, VerdictView } from "../../../../convex/game/types";
+import type { LossReason, PlayerId, VerdictView } from "../../../../convex/game/types";
 import { duck, playSfx, say, setMusic } from "@/director/audio";
 import { serverNow, useBeats, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
@@ -11,7 +11,7 @@ import { useRound } from "../../GameProvider";
 import { Bulbs } from "../../lives/Bulbs";
 import { nameOf, someone } from "./people";
 import { useBooth } from "./useBooth";
-import { Count, Counter, Ellipsis, leadersOf, Vacant, type Act } from "./VerdictShow";
+import { Count, Counter, Ellipsis, Vacant, type Act } from "./VerdictShow";
 
 /** The breaker in lightsOut.mp3 falls 450 ms in; the roll closes 2420 ms in. */
 const BREAKER_MS = 450;
@@ -34,13 +34,14 @@ const HOPS = [3300, 3120, 2940, 2760, 2570, 2370, 2150, 1910, 1640, 1330, 960, 5
 export function WorstShow({ verdict, startedAt }: { verdict: VerdictView; startedAt: number }) {
   const game = useRound();
   const { round, me } = game;
-  const { ballots, accusedId, how, timeline } = verdict;
+  const { ballots, accusedId, drawIds, how, timeline } = verdict;
   const { firstBallotAt, ballotEvery, suspenseAt, revealAt } = timeline;
   const total = ballots.length;
   const answerAt = revealAt + DARK_MS;
-  const isLot = accusedId !== null && how === "lot";
+  // Who it falls on only arrives with the answer.
+  const isLot = drawIds.length > 0;
   // With nothing to read out, the scene opens on what it is about.
-  const opensAt = total === 0 && accusedId !== null ? 0 : suspenseAt;
+  const opensAt = total === 0 && (accusedId !== null || isLot) ? 0 : suspenseAt;
 
   const step = useTimeline(startedAt, [
     ...ballots.map((_, index) => firstBallotAt + index * ballotEvery),
@@ -65,7 +66,6 @@ export function WorstShow({ verdict, startedAt }: { verdict: VerdictView; starte
   const isLoss = isLit && Boolean(seat?.lost);
   const left = seat ? seat.left + (isLoss && !hasPopped ? 1 : 0) : 0;
   const isOut = isLoss && seat?.left === 0;
-  const tied = isLot ? tiedIn(round, ballots) : [];
 
   useBeats(startedAt, [
     { at: firstBallotAt - 700, run: () => total > 0 && playSfx("ballotDrop") },
@@ -124,6 +124,7 @@ export function WorstShow({ verdict, startedAt }: { verdict: VerdictView; starte
   const isMine = accusedId === me.id;
   const words = wordsFor({
     how,
+    draw: isLot ? { hasJury: (round.duel?.number ?? 0) > 1 } : null,
     name: accusedId ? (isMine ? "você" : nameOf(game, accusedId)) : null,
     isMine,
     isLit,
@@ -135,17 +136,17 @@ export function WorstShow({ verdict, startedAt }: { verdict: VerdictView; starte
 
   return (
     <div className="relative h-full overflow-hidden">
-      {opensAt > 0 ? <Count ballots={ballots} read={read} act={act} accusedId={accusedId} taken={isLot ? tied : undefined} /> : null}
+      {opensAt > 0 ? <Count ballots={ballots} read={read} act={act} accusedId={accusedId} taken={isLot ? drawIds : undefined} /> : null}
 
       {closing ? (
         <div className="absolute inset-0 flex flex-col justify-end">
           {isLot ? (
-            <Lot tied={tied} accusedId={accusedId} isLit={isLit} hasPopped={hasPopped} left={left} isOut={isOut && hasPopped} answerAt={startedAt + answerAt} />
+            <Lot tied={drawIds} accusedId={accusedId} isLit={isLit} hasPopped={hasPopped} left={left} isOut={isOut && hasPopped} answerAt={startedAt + answerAt} />
           ) : accusedId ? (
             <Culprit accusedId={accusedId} text={text} isLit={isLit} hasPopped={hasPopped && isLoss} left={left} isOut={isOut && hasPopped} />
           ) : null}
           <Counter>
-            <p className={cn("display display-shadow whitespace-nowrap short:text-3xl", words.lead.length > 18 ? "text-[min(9.4vw,2.6rem)] sm:text-6xl" : "text-[min(11vw,3rem)] sm:text-6xl")}>{words.lead}</p>
+            <p className={cn("display display-shadow whitespace-nowrap short:text-3xl", words.lead.length > 16 ? "text-[min(9.4vw,2.6rem)] sm:text-6xl" : "text-[min(11vw,3rem)] sm:text-6xl")}>{words.lead}</p>
             <div className="grid h-[clamp(4.4rem,13dvh,8rem)] place-items-center short:h-12">
               {isLit ? (
                 <m.p
@@ -188,6 +189,8 @@ export function WorstShow({ verdict, startedAt }: { verdict: VerdictView; starte
 
 function wordsFor(input: {
   how: LossReason | null;
+  /** Drawn after two duels, or at once when there was nobody to judge one. */
+  draw: { hasJury: boolean } | null;
   name: string | null;
   isMine: boolean;
   isLit: boolean;
@@ -195,9 +198,10 @@ function wordsFor(input: {
   left: number | null;
   isLastLight: boolean;
 }) {
-  const { how, name, isMine, isLit, isLoss, left, isLastLight } = input;
+  const { how, draw, name, isMine, isLit, isLoss, left, isLastLight } = input;
+  if (draw && !isLit) return { lead: draw.hasJury ? "Três empates. Sorteio!" : "Sem júri: sorteio!", answer: "", comment: "" };
   if (!name) return { lead: "Quem deu o pior foi", answer: "ninguém!", comment: "Sem voto, ninguém perde vida." };
-  const lead = how === "lot" ? (isLit ? "A sorte apagou" : "Três empates. Sorteio!") : how === "blank" ? "Deu branco em" : "Quem deu o pior foi";
+  const lead = draw ? "A sorte apagou" : how === "blank" ? "Deu branco em" : "Quem deu o pior foi";
   return { lead, answer: `${name}!`, comment: comment() };
 
   function comment() {
@@ -208,14 +212,6 @@ function wordsFor(input: {
     if (left === 1) return isMine ? "Só resta uma lâmpada. Capricha!" : "Só resta uma lâmpada.";
     return isMine ? `Você ainda tem ${left} lâmpadas.` : `Ainda restam ${left} lâmpadas.`;
   }
-}
-
-/** Who the lot is drawn between. The server knows; the table can work it out. */
-function tiedIn(round: RoundView, ballots: VerdictView["ballots"]): PlayerId[] {
-  const duelists = round.duel?.playerIds ?? [];
-  if (ballots.length > 0) return duelists.filter((id) => leadersOf(ballots).includes(id));
-  const blanks = duelists.filter((id) => !round.answers.find((entry) => entry.playerId === id)?.text);
-  return blanks.length > 1 ? blanks : duelists;
 }
 
 const POOL = "radial-gradient(closest-side, rgb(255 190 80 / 0.34), transparent)";
@@ -310,7 +306,7 @@ export function Slip({ text, className, themeClassName }: { text: string | null;
   );
 }
 
-/** Three draws in a row: the light runs from one to the other until it gives up on somebody. */
+/** Nothing else to settle it with: the light runs from one to the other until it gives up on somebody. */
 function Lot({
   tied,
   accusedId,
@@ -321,7 +317,7 @@ function Lot({
   answerAt,
 }: {
   tied: PlayerId[];
-  accusedId: PlayerId;
+  accusedId: PlayerId | null;
   isLit: boolean;
   hasPopped: boolean;
   left: number;
@@ -331,9 +327,8 @@ function Lot({
   const game = useRound();
   const { lives } = game.room.settings;
   const hop = useTimeline(answerAt - HOPS[0], HOPS.map((before) => HOPS[0] - before));
-  // Counted from the end, so that the last hop lands on whoever it is.
-  const ahead = (Math.max(0, tied.indexOf(accusedId)) + HOPS.length - hop + 1) % Math.max(1, tied.length);
-  const onId = isLit ? accusedId : hop > 0 ? tied[ahead] : null;
+  // The light does not know where it stops either, until the server says.
+  const onId = isLit ? accusedId : hop > 0 ? tied[(hop - 1) % tied.length] : null;
   const perRow = tied.length > 6 ? Math.ceil(tied.length / 2) : tied.length;
   const isCrowd = tied.length > 3;
 
@@ -344,7 +339,9 @@ function Lot({
         const isOn = id === onId;
         const isIt = isLit && id === accusedId;
         const text = game.round.answers.find((entry) => entry.playerId === id)?.text ?? null;
-        const before = game.round.lives?.find((entry) => entry.playerId === id)?.left ?? 0;
+        // The loss gets here a second before the light stops: the bulb must not tell.
+        const seat = game.round.lives?.find((entry) => entry.playerId === id);
+        const before = seat ? seat.left + (seat.lost ? 1 : 0) : 0;
         return (
           <li key={id} className="relative flex flex-col items-center px-1" style={{ width: `min(${isCrowd ? 11 : 19}rem, ${100 / Math.max(2, perRow)}%)` }}>
             <span

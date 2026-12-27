@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { playSfx } from "@/director/audio";
+import { isOrderKind, orderText, susOrder } from "../../../convex/game/orders";
 import { polesOf } from "../../../convex/game/scale";
 import { errorText } from "@/game/GameProvider";
 import { cn } from "@/lib/cn";
@@ -59,7 +60,7 @@ const COPY: Record<PackKind, Copy> = {
     one: "par",
     many: "pares",
     atLeast: "um par",
-    modes: "Serve no modo Irmãs.",
+    modes: "Serve nos modos Irmãs e Sósia.",
     hint: "Um par de palavras por linha, com uma barra no meio. O sorteio decide qual das duas vai para a mesa.",
     placeholder: "Praia / Piscina\nSogra / Cunhada\nBoteco / Padaria",
     empty: "Escreva ou cole a lista. Cada linha vira duas irmãs: uma vai para a mesa, a outra para o impostor.",
@@ -84,6 +85,16 @@ const COPY: Record<PackKind, Copy> = {
     placeholder: "Melhor desculpa para faltar\nMelhor lanche da madrugada\nMelhor apelido de cachorro",
     empty: "Escreva ou cole a lista. Cada linha vira um tema, e a letra sai na hora.",
     second: null,
+  },
+  order: {
+    one: "ordem",
+    many: "ordens",
+    atLeast: "uma ordem",
+    modes: "Serve no modo Três, dois, um!",
+    hint: "Uma por linha. Comece com Aponte, Careta ou Dedos, dois pontos e o resto da ordem.",
+    placeholder: "Aponte: quem chega sempre atrasado\nCareta: quem viu a conta do bar\nDedos: quantos cafés você já tomou hoje",
+    empty: "Escreva ou cole a lista. Cada linha vira uma ordem, e o impostor só fica sabendo o tipo do gesto.",
+    second: "Impostor",
   },
 };
 
@@ -196,6 +207,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
               { value: "pair", label: "Irmãs" },
               { value: "scale", label: "Escalas" },
               { value: "theme", label: "Temas" },
+              { value: "order", label: "Ordens" },
             ]}
             className="max-sm:grid max-sm:grid-cols-2 max-sm:[&>[role=radio]:last-of-type]:col-span-2"
           />
@@ -289,7 +301,7 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
               <span className="display w-7 shrink-0 text-right text-xl leading-7 tabular-nums text-ink/65">{line.line}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <span className={cn("block font-bold leading-7", kind !== "question" && "text-lg", line.problem && "line-through decoration-2 decoration-tomato-deep")}>
-                  {line.content || line.hint}
+                  {kind === "order" && isOrderKind(line.hint) ? orderText({ kind: line.hint, text: line.content }) : line.content || line.hint}
                 </span>
                 {line.problem ? (
                   <button
@@ -305,7 +317,7 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
                       <Poles hint={line.hint} />
                     ) : line.hint ? (
                       <>
-                        <span className="font-semibold">{second}:</span> {line.hint}
+                        <span className="font-semibold">{second}:</span> {kind === "order" && isOrderKind(line.hint) ? susOrder(line.hint) : line.hint}
                       </>
                     ) : (
                       "Impostor sem dica"

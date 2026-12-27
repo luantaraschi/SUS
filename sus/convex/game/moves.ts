@@ -4,6 +4,7 @@
  */
 import type { MutationCtx } from "../_generated/server.js";
 import type { Doc } from "../_generated/dataModel.js";
+import { patchQuestion } from "./asking.js";
 import { fail } from "./errors.js";
 import { currentSpeaker, nextTurn, specOf, type LiveTable } from "./machine.js";
 import type { Seat } from "./modes/definition.js";
@@ -22,7 +23,7 @@ export async function record(
   table: LiveTable,
   playerId: PlayerId,
   kind: Kind,
-  fields: { text?: string; targetId?: PlayerId }
+  fields: { text?: string; targetId?: PlayerId; lap?: number }
 ): Promise<void> {
   const existing = table.submissions.find(
     (entry) =>
@@ -108,12 +109,38 @@ export async function sendAnswer(
     if (sent) return;
     fail("Agora não é hora de responder.");
   }
-  requireEligible(table, playerId);
+  const seat = requireEligible(table, playerId);
   if (!text) fail("Escreva uma resposta.");
+  checkAnswer(table, seat, text);
+  // Where questions come one after the other, the answer says which one it is for.
+  const { quiz } = table.round;
+  await record(ctx, table, playerId, "answer", { text, ...(quiz ? { lap: quiz.turns.length } : {}) });
+}
+
+function checkAnswer(table: LiveTable, seat: Seat, text: string) {
   const { content, modeId } = table.round;
-  const problem = content && MODES[modeId].answerProblem?.(text, content);
+  const problem = content && MODES[modeId].answerProblem?.(text, seat, content);
   if (problem) fail(problem);
-  await record(ctx, table, playerId, "answer", { text });
+}
+
+export async function askQuestion(
+  ctx: MutationCtx,
+  table: LiveTable,
+  playerId: PlayerId,
+  text: string
+): Promise<void> {
+  const { quiz } = table.round;
+  const turn = quiz?.turns.at(-1);
+  if (!specOf(table).asks || !quiz || !turn) {
+    // The second tap lands on the phase the first one opened.
+    if (turn?.askerId === playerId && turn.text === text) return;
+    fail("Agora não é hora de perguntar.");
+  }
+  const seat = requireEligible(table, playerId);
+  if (!text) fail("Escreva a pergunta, ou escolha uma pronta.");
+  // The ready ones never look at anybody's card, so neither does this.
+  if (!turn.offers.includes(text)) checkAnswer(table, seat, text);
+  await patchQuestion(ctx, table.round._id, quiz, { text });
 }
 
 export async function speak(

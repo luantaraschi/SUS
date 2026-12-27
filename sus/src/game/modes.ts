@@ -41,13 +41,13 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. Null when there is nothing to choose. */
-  content: "word" | "question" | "drawing" | "pair" | "scale" | "theme" | null;
+  content: "word" | "question" | "drawing" | "pair" | "scale" | "theme" | "double" | "order" | null;
   /** What takes the place of the pack in the lobby, for a mode without one. */
   playbill?: { title: string; note: string };
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
-  /** What the table argues over: clues said in turns, written answers, or the paper. */
-  evidence: "clues" | "answers" | "drawing";
+  /** What the table argues over: clues said in turns, written answers, the paper, the answers to several questions, or what each one did. */
+  evidence: "clues" | "answers" | "drawing" | "quiz" | "orders";
   /** What the SUS does not know, as the texts call it. */
   secret: { the: string; one: string; many: string; that: string; villain?: string };
   /** What a pack is counted in, when one item holds more than the secret. */
@@ -66,10 +66,16 @@ export type ModeInfo = {
   talk?: Talk;
   /** Name of the `turnTime` knob, in modes played one person at a time. */
   turnLabel?: string;
+  /** Over the secret on the card, where "Sua palavra" would not do. */
+  cardLead?: string;
   /** Foot of the card for whoever holds the real secret. */
   cardFoot: string;
   /** Foot of the SUS card, with something written on it and with nothing at all. */
   susFoot: { hinted: string; blind?: string };
+  /** The secret is a whole sentence, read shoulder to shoulder: the SUS gets no colour of their own. */
+  isSentence?: true;
+  /** What the table needs besides a phone each, said to the host next to the button that starts it. */
+  needs?: string;
   /** Shown before the answers are read out, by modes that have that phase. */
   revealTeaser?: string;
 };
@@ -204,6 +210,36 @@ const BY_ID = {
     roundName: { one: "cidade", many: "cidades" },
     cardFoot: "Bico calado até o fim.",
     susFoot: { hinted: "Bico calado até o fim." },
+  },
+  double: {
+    id: "double",
+    name: "Sósia",
+    pitch: "Vocês inventam as perguntas e respondem pelo nome do cartão. Um dos nomes é outro.",
+    art: "/art/props/modo-sosia.webp",
+    content: "double",
+    settings: ["rounds", "impostors", "questions", "lastChance", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "quiz",
+    secret: { the: "o nome", one: "nome", many: "nomes", that: "esse" },
+    packUnit: { one: "par", many: "pares" },
+    susIsUnaware: true,
+    lines: { guess: "guessName", stolen: "stolenName" },
+    cardLead: "Saiu para você",
+    cardFoot: "Alguém recebeu o sósia. Vai que é você.",
+    susFoot: { hinted: "A mesa recebeu o sósia deste." },
+  },
+  three: {
+    id: "three",
+    name: "Três, dois, um!",
+    pitch: "No já, todo mundo faz o mesmo gesto. O SUS nem sabe qual e improvisa na hora.",
+    art: "/art/props/modo-tres.webp",
+    content: "order",
+    settings: ["rounds", "impostors", "gestures", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "orders",
+    secret: { the: "a ordem", one: "ordem", many: "ordens", that: "essa" },
+    isSentence: true,
+    needs: "Joguem se vendo: na mesma sala ou em vídeo.",
+    cardFoot: "Guarde a cara para o já.",
+    susFoot: { hinted: "No já, vá com convicção." },
   },
 } satisfies Record<ModeId, ModeInfo>;
 

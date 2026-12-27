@@ -34,16 +34,18 @@ export type Table = {
 };
 
 export type RoundPatch = Partial<
-  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result" | "duel" | "city">
+  Pick<Doc<"gameRounds">, "candidateIds" | "content" | "speaking" | "quiz" | "verdict" | "guessDraft" | "result" | "duel" | "city">
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
-export type BotAct = "clue" | "stroke" | "answer" | "vote" | "guess" | "pick";
+export type BotAct = "clue" | "stroke" | "ask" | "answer" | "vote" | "guess" | "pick" | "gesture";
 
 export type PhaseSpec = {
   /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
   duration: (table: Table) => number | null;
   gate: GateView["kind"];
+  /** When the gate starts to count. Left out, from the start of the phase. */
+  gateOpen?: (table: Table) => boolean;
   /** Who the phase waits for. Frozen on entry. */
   eligible: (table: Table) => PlayerId[];
   next: (table: Table) => PhaseId | "end";
@@ -66,10 +68,14 @@ export type PhaseSpec = {
   redeals?: boolean;
   /** Players act one at a time, following `round.speaking`. Says what each turn leaves. */
   turns?: "clue" | "stroke";
+  /** One person writes a question for the table. The engine picks who, and deals them ready ones. */
+  asks?: true;
   /** Where a majority asking for the ballot goes. */
   callVoteTo?: PhaseId;
   /** When the ballot may be called. Left out, any time during the phase. */
   callVoteOpen?: (table: Table) => boolean;
+  /** Who already asked for it in the phase before still counts, where phases are short. */
+  keepsCalls?: true;
   /** The outcome is settled: people leaving no longer voids the round. */
   decided?: boolean;
   /**
@@ -79,8 +85,15 @@ export type PhaseSpec = {
   revealAt?: (table: Table) => number;
   /** What to write then. Left out, that the verdict is out. Leaving earlier writes it too. */
   tell?: (round: Table["round"]) => RoundPatch;
+  /** Entering hands the secrets out again, from the content as `enter` left it. */
+  deals?: boolean;
   /** Same delay for every role, so a bot's timing says nothing. */
-  bots?: { act: BotAct; delay: (table: Table) => [min: number, max: number] };
+  bots?: {
+    act: BotAct;
+    delay: (table: Table) => [min: number, max: number];
+    /** Left out, whoever the phase waits for. */
+    who?: (table: Table) => PlayerId[];
+  };
 };
 
 export type ModeDefinition = {
@@ -100,6 +113,8 @@ export type ModeDefinition = {
   /** Replaces the rule about how many people, and of which side, a round needs to go on. */
   canGoOn?: (table: Table) => boolean;
   firstPhase: PhaseId;
+  /** How much of a pack one round takes. Left out, one item. */
+  itemsPerRound?: (settings: Doc<"gameRooms">["settings"]) => number;
   /** Entering this phase draws the content (if nobody wrote it) and hands out secrets. */
   dealAt: PhaseId;
   phases: Partial<Record<PhaseId, PhaseSpec>>;
@@ -110,8 +125,13 @@ export type ModeDefinition = {
    * anything about the secret.
    */
   clueProblem?: (clue: string, seat: Seat) => string | null;
-  /** Why an answer is refused, in Portuguese, or null. The same for everybody. */
-  answerProblem?: (answer: string, content: RoundContent) => string | null;
+  /**
+   * Why a question or an answer is refused, in Portuguese, or null. It may only
+   * depend on the text and on the card of whoever writes.
+   */
+  answerProblem?: (text: string, seat: Seat, content: RoundContent) => string | null;
+  /** Letters an answer may have, where the usual limit is too long. */
+  answerLength?: number;
   /** The impostor plays as crew, and finds out with everybody else at the reveal. */
   impostorIsUnaware: boolean;
   isQuestionPublic: (phase: PhaseId) => boolean;

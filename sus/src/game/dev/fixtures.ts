@@ -6,10 +6,13 @@ import type {
   PlayerId,
   LifeLoss,
   PublicPlayer,
+  QuizView,
   RoundOutcome,
   RoundView,
 } from "../../../convex/game/types";
 import { encodeInk, type Point } from "../../../convex/game/ink";
+import { readingMs } from "../../../convex/game/quiz";
+import { COUNT, FACE_IDS, orderText, susOrder, type OrderItem, type OrderKind } from "../../../convex/game/orders";
 import { hintText, type Scale } from "../../../convex/game/scale";
 import { CAST } from "@/stage/cast";
 import { modeInfo } from "../modes";
@@ -43,8 +46,14 @@ export type SceneOptions = {
   duel: number;
   /** Letter mode: the last two standing. */
   final: boolean;
+  /** Doubles: how many questions the round has. The open phases are on the last but one. */
+  questions: number;
   /** Zero to ten: where on the scale the secret is. */
   number: number;
+  /** Three, two, one: what the order at hand asks for. */
+  kind: OrderKind;
+  /** How many bots sit at the end of the table. */
+  bots: number;
   startedAt: number;
   /** The server only tells who it was at `revealAt`; Scene flips this then. */
   revealed: boolean;
@@ -68,6 +77,29 @@ const CLUES = ["Quente", "Domingo", "Tem na praia", null, "Minha vó faz", "Gela
 const SISTER_CLUES = ["Férias", "Protetor", "Tem gente que faz xixi", null, "Boia", "Cloro"];
 
 const EXAMPLES = ["Coxinha de rodoviária", "Pastel de feira", "Pizza de ontem", null, "Lasanha da vó", "Miojo cru"];
+
+const NAMES_TOLD: Pick<Secret, "main" | "odd" | "right" | "wrong"> = { main: "Cristiano Ronaldo", odd: "Messi", right: "cr7", wrong: "neymar" };
+const LONG_NAMES_TOLD = { main: "Juninho Pernambucano", odd: "Lençóis Maranhenses", wrong: "a estátua da liberdade iluminada" };
+const ASKED = [
+  "Se fosse trabalhar de CLT, qual seria a profissão?",
+  "Em qual clube do Brasil jogaria?",
+  "Qual seria a desculpa para chegar atrasado?",
+  "O que levaria para uma ilha deserta?",
+  "Qual seria a frase na camiseta?",
+  "Se virasse um prato de restaurante, quanto custaria?",
+];
+const LONG_ASKED = "Se tivesse que se apresentar num programa de domingo com a família inteira na plateia, faria o quê?";
+const OFFERS = [
+  "Se cometesse um crime leve, qual seria?",
+  "Como iria na pelada de quinta com a gente?",
+  "Qual seria a senha do wi-fi?",
+  "Se largasse a bola, que esporte faria?",
+];
+const REPLIES = [
+  "Vendedor de consórcio", "Personal trainer", "Porteiro do turno da noite", "No que paga em dia", null, "Trânsito, né?",
+  "Protetor solar", "Aceito Pix", "O olho da cara", "Estagiário eterno", "Num time do Nordeste",
+];
+const LONG_REPLY = "Gerente regional de vendas de colchão ortopédico já";
 
 type Secret = {
   category: string | null;
@@ -99,9 +131,18 @@ const SECRETS: Record<ModeId, Secret> = {
   scale: { category: "Clássicas", main: "7", odd: "Entre 4 e 8", pack: { title: "Clássicas", count: 60 }, clues: EXAMPLES, draft: "5", right: "7", wrong: "4" },
   letter: { category: "De tudo um pouco", main: "Melhor esportista do mundo", odd: "", pack: { title: "De tudo um pouco", count: 30 }, draft: "", right: "", wrong: "" },
   city: { category: null, main: "", odd: "", pack: { title: "", count: 0 }, draft: "", right: "", wrong: "" },
+  double: { category: "Jogadores de futebol", ...NAMES_TOLD, pack: { title: "Jogadores de futebol", count: 47 }, draft: "cristia" },
   question: QUESTIONS,
   master: QUESTIONS,
+  three: { category: "Clássicas", main: "", odd: "", pack: { title: "Clássicas", count: 51 }, draft: "", right: "", wrong: "" },
 };
+const ORDERS: Record<OrderKind, OrderItem> = {
+  point: { kind: "point", text: "quem chega sempre atrasado" },
+  face: { kind: "face", text: "quem viu a conta do bar" },
+  fingers: { kind: "fingers", text: "quantos cafés você já tomou hoje" },
+};
+/** As long as a pack lets them be. */
+const LONG_ORDER = "quem promete chegar em cinco minutos e ainda está saindo do chuveiro";
 const SCALE: Scale = { topic: "Comida", low: "horrível", high: "perfeita" };
 /** As long as a pack lets them be: one word that never breaks, and a whole phrase. */
 const LONG_SISTERS = { main: "Otorrinolaringologista", odd: "Churrasco de domingo na laje da vizinha", wrong: "a festa de aniversário do meu primo Caio" };
@@ -142,7 +183,7 @@ export function buildScene(options: SceneOptions): GameView {
     name: options.stress ? LONG_NAMES[index % LONG_NAMES.length] : NAMES[index % NAMES.length],
     avatar: { seed: CAST[index % CAST.length].id, imageUrl: null },
     isHost: options.host ? index === 0 : index === 1,
-    isBot: index === count - 1 && count > 3,
+    isBot: index >= count - options.bots && count > 3,
     isSpectator: role === "spectator" && index === 0,
     isOnline: index !== 4,
     score: [7, 5, 5, 4, 3, 3, 2, 1, 1, 0, 0, 0][index] ?? 0,
@@ -152,9 +193,19 @@ export function buildScene(options: SceneOptions): GameView {
   const me = players[0];
   const isWord = modeInfo(mode).evidence !== "answers";
   const { susIsUnaware } = modeInfo(mode);
+  // The kind on screen is always the second of the round.
+  const kinds: OrderKind[] = [options.kind === "point" ? "fingers" : "point", options.kind, options.kind === "face" ? "fingers" : "face"];
+  // As many as a room may ask for.
+  if (options.stress) kinds.push("point", "face");
+  const list = kinds.map((kind) => ({ ...ORDERS[kind], ...(options.stress && { text: LONG_ORDER }) }));
+  const isPlaying = phase === "order" || phase === "count";
+  const toldCount = isPlaying ? (phase === "count" && options.revealed ? 2 : 1) : list.length;
+  const current = list[isPlaying ? 1 : 2];
   const secret = {
     ...SECRETS[mode],
+    ...(mode === "three" ? { main: orderText(current), odd: susOrder(current.kind) } : null),
     ...(mode === "sister" && options.stress ? LONG_SISTERS : null),
+    ...(mode === "double" && options.stress ? LONG_NAMES_TOLD : null),
     ...(mode === "scale" ? { ...numbersFor(options), ...(options.stress && { clues: LONG_EXAMPLES }) } : null),
   };
   // Same rule as the server: an impostor who does not know is told "crew" until the reveal.
@@ -220,10 +271,13 @@ export function buildScene(options: SceneOptions): GameView {
     intro: 3600,
     writing: 150_000,
     deal: 40_000,
+    order: 20_000,
+    count: COUNT.end,
     speaking: 600_000,
     drawing: 30_000,
-    answering: 90_000,
-    reveal: 2600 + 2400 * seated.length,
+    asking: 45_000,
+    answering: mode === "double" ? 45_000 : 90_000,
+    reveal: mode === "double" ? readingMs(seated.length) : 2600 + 2400 * seated.length,
     night: 30_000,
     dawn: 15_000,
     discussion: 120_000,
@@ -234,6 +288,33 @@ export function buildScene(options: SceneOptions): GameView {
     guess: 25_000,
     results: town ? 90_000 : isKnockout ? 25_000 : 45_000,
   };
+
+  const isQuizOpen = phase === "asking" || phase === "answering" || phase === "reveal";
+  const askers = role === "spectator" || !options.done ? seated : [...seated.slice(1), seated[0]];
+  const asked = isQuizOpen ? Math.max(1, options.questions - 1) : options.questions;
+  const quiz: QuizView | null =
+    mode === "double" && phase !== "intro" && phase !== "deal"
+      ? {
+          total: options.questions,
+          turns: Array.from({ length: asked }, (_, turn) => {
+            const isLast = turn === asked - 1;
+            return {
+              number: turn + 1,
+              askerId: askers[(asked - 1 - turn) % askers.length],
+              text: phase === "asking" && isLast ? null : options.stress ? LONG_ASKED : ASKED[turn],
+              isHouse: turn === 2,
+              answers:
+                isLast && (phase === "asking" || phase === "answering")
+                  ? []
+                  : seated.map((playerId, index) => ({
+                      playerId,
+                      text: options.stress && index % 2 === 0 ? LONG_REPLY : REPLIES[(index * 3 + turn * 5) % REPLIES.length],
+                    })),
+            };
+          }),
+          offers: phase === "asking" && askers[0] === me.id ? OFFERS : [],
+        }
+      : null;
 
   const inRound = phase !== "lobby" && phase !== "podium";
   const round: RoundView | null = inRound
@@ -259,7 +340,7 @@ export function buildScene(options: SceneOptions): GameView {
         masterId,
         participantIds: participants,
         gate: {
-          kind: phase === "night" ? "pick" : phase === "answering" || phase === "duel" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "results" ? "ready" : "none",
+          kind: phase === "night" ? "pick" : phase === "answering" || phase === "duel" ? "answer" : phase === "voting" || phase === "runoff" ? "vote" : phase === "deal" || phase === "order" || (phase === "count" && options.revealed) || phase === "results" ? "ready" : "none",
           eligibleIds: isKnockout && phase === "answering" ? standing : isKnockout && phase === "duel" ? duelists : (town?.living ?? seated),
           doneIds: phase === "night" ? done.filter((id) => id === me.id) : done,
           doneCount: done.length,
@@ -289,13 +370,34 @@ export function buildScene(options: SceneOptions): GameView {
                 palette: seated,
               }
             : null,
+        quiz,
+        orders:
+          mode === "three"
+            ? {
+                index: isPlaying ? 2 : 3,
+                total: list.length,
+                kind: current.kind,
+                told: list.slice(0, toldCount).map((order) => ({ kind: order.kind, text: orderText(order) })),
+                gestures: players
+                  .filter((player) => player.isBot && !player.isSpectator)
+                  .flatMap((player, index) =>
+                    list.slice(0, phase === "count" ? 2 : toldCount).map(({ kind }, lap) => ({
+                      playerId: player.id,
+                      lap: lap + 1,
+                      targetId: kind === "point" ? seated[(index * 2 + 1) % (seated.length - options.bots || 1)] : null,
+                      face: kind === "face" ? FACE_IDS[index % FACE_IDS.length] : null,
+                      fingers: kind === "fingers" ? (index * 3 + 2) % 11 : null,
+                    })),
+                  ),
+              }
+            : null,
         answers: isKnockout ? (phase === "answering" || phase === "duel" ? [] : picks) : isWord ? [] : seated.map((playerId, index) => ({ playerId, text: options.stress && index % 2 === 0 ? LONG_ANSWER : ANSWERS[index % ANSWERS.length] })),
         questionMain: !isWord && !isKnockout && phase !== "answering" && phase !== "reveal" && phase !== "writing" ? (isTold ? secret.main : role === "spectator" ? null : mine) : null,
-        callVote: phase === "speaking" || phase === "discussion" || (phase === "drawing" && options.calling) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
+        callVote: phase === "speaking" || phase === "discussion" || (isQuizOpen && quiz?.turns[0].answers.length) || (phase === "drawing" && options.calling) || phase === "order" || (phase === "count" && options.revealed) ? { byIds: seated.slice(1, 3), needed: Math.floor(seated.length / 2) + 1 } : null,
         candidateIds: town && (phase === "voting" || phase === "night") ? town.living : isKnockout ? (phase === "duel" || phase === "runoff" ? duelists : phase === "voting" ? picks.filter((pick) => pick.text).map((pick) => pick.playerId) : []) : phase === "runoff" ? seated.slice(1, 3) : phase === "voting" ? seated : [],
         verdict:
           phase === "verdict"
-            ? { isRevealed: options.revealed, ballots: town ? town.ballots.flatMap(({ voterId, targetId }) => (targetId ? [{ voterId, targetId }] : [])) : isKnockout ? knockoutBallots : ballots, accusedId: town ? town.outId : isKnockout ? worstId : accusedId, how: isKnockout ? how : null, accusedIsImpostor: town === null && caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
+            ? { isRevealed: options.revealed, ballots: town ? town.ballots.flatMap(({ voterId, targetId }) => (targetId ? [{ voterId, targetId }] : [])) : isKnockout ? knockoutBallots : ballots, accusedId: town ? town.outId : isKnockout ? (how === "lot" && !options.revealed ? null : worstId) : accusedId, how: isKnockout && (how !== "lot" || options.revealed) ? how : null, drawIds: isKnockout && how === "lot" ? duelists : [], accusedIsImpostor: town === null && caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
         guess: phase === "guess" ? { guesserId: impostorId, draft: options.done ? "" : secret.draft } : null,
         result:
@@ -307,8 +409,9 @@ export function buildScene(options: SceneOptions): GameView {
                 accusedId: isKnockout ? worstId : accusedId,
                 ballots: isKnockout ? knockoutBallots : ballots,
                 losses,
-                word: isWord && !town ? secret.main : null,
-                hint: isWord && !town && (options.hint || susIsUnaware) ? secret.odd : null,
+                hasFled: isKnockout && options.outcome === "spared" && options.missed,
+                word: isWord && !town && mode !== "three" ? secret.main : null,
+                hint: isWord && !town && mode !== "three" && (options.hint || susIsUnaware) ? secret.odd : null,
                 questionMain: isWord || isKnockout ? null : secret.main,
                 questionImpostor: isWord || isKnockout ? null : secret.odd,
                 guess:
@@ -357,6 +460,8 @@ export function buildScene(options: SceneOptions): GameView {
         laps: 2,
         drawLaps: 2,
         lives: 3,
+        questions: options.questions,
+        gestures: 3,
         turnTime: 30,
         discussionTime: 120,
         votingTime: 60,
@@ -375,7 +480,7 @@ export function buildScene(options: SceneOptions): GameView {
       ? {
           role: role === "impostor" && !isTold ? "crew" : role,
           secret:
-            town || isKnockout || role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint)
+            town || isKnockout || role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint && mode !== "three")
               ? null
               : { kind: !isWord ? "question" : role === "impostor" && !susIsUnaware ? "hint" : "word", text: mine },
           isReady: options.done,

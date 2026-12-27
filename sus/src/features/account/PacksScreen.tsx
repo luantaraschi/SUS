@@ -35,6 +35,7 @@ const SHELF: Record<PackKind, { mode: ModeId; one: string; many: string; sample:
   pair: { mode: "sister", one: "par", many: "pares", sample: (items) => items.slice(0, 3).map(({ content, hint }) => `${content} e ${hint}`).join(", ") },
   theme: { mode: "letter", one: "tema", many: "temas", sample: (items) => items.slice(0, 4).map(({ content }) => content).join(", ") },
   scale: { mode: "scale", one: "escala", many: "escalas", sample: (items) => items.slice(0, 4).map(({ content }) => content).join(", ") },
+  order: { mode: "three", one: "ordem", many: "ordens", sample: (items) => items.slice(0, 3).map(({ content }) => content).join(", ") },
 };
 
 const BLANK: PackDraft = { packId: null, title: "", kind: "word", text: "" };

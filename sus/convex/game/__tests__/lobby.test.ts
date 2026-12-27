@@ -304,6 +304,22 @@ test("a pack of scales needs a topic and both ends", async () => {
   expect((await game.view("Bia")).round!.scale).toEqual({ topic: "Comida", low: "ruim", high: "boa" });
 });
 
+test("a pack of orders needs the kind of gesture, and the order fits the card", async () => {
+  const game = await Game.open(["Ana"]);
+  const { as } = await signUp(game, "Ana");
+  const save = (content: string, hint: string) =>
+    as.mutation(api.packs.savePack, { title: "Ordens", mode: "order", items: [{ content, hint }] });
+  await expect(save("", "point")).rejects.toThrow("Falta a ordem no item 1.");
+  for (const hint of ["", "pular", "constructor"]) await expect(save("quem ri", hint)).rejects.toThrow("apontar, de careta ou de dedos");
+  await expect(save("a".repeat(71), "face")).rejects.toThrow("até 70 letras");
+  await save("a".repeat(70), "fingers");
+  // The same words, once for each gesture, are two orders. Twice for one gesture, they are one.
+  const text = "quem viu a conta";
+  const items = ["point", "face", "face"].map((hint) => ({ content: text, hint }));
+  const id: Id<"customPacks"> = await as.mutation(api.packs.savePack, { title: "Contas", mode: "order", items });
+  expect((await game.t.run((ctx) => ctx.db.get("customPacks", id)))!.items.map(({ hint }) => hint)).toEqual(["point", "face"]);
+});
+
 describe("accounts", () => {
   test("history follows the login, and linking claims guest matches", async () => {
     const game = await Game.open(["Ana", "Bia", "Caio"], { settings: { rounds: 1 } });

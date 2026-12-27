@@ -67,7 +67,7 @@ export function speechOf(standings: Standing[], isKnockout: boolean, meId?: stri
   if (!isKnockout || winners.length === 0) return { title: headline(winners, meId), note: subline(winners, standings.filter((entry) => entry.isWinner).length) };
   const { player, score } = winners[0];
   if (score === 0) return { title: "Apagou tudo!", note: "Ninguém ficou de pé. O palco está no escuro." };
-  if (winners.length > 1) return { title: "Ninguém se apaga!", note: "Três rodadas sem perder vida, e a luz ficou dividida." };
+  if (winners.length > 1) return { title: "Ninguém se apaga!", note: "Ninguém perdeu a última lâmpada, e a luz ficou dividida." };
   const isMe = player.id === meId;
   const victory = `${Math.max(1, player.wins)}ª vitória da noite`;
   // Three calm rounds also end it, with other people still standing.

@@ -32,6 +32,8 @@ export function useAnswerSheet<Field extends HTMLElement>(isFit: (text: string) 
   const typedAt = useRef(0);
 
   const text = draft.trim();
+  // Where the phase comes back, a late answer must not go to the next question.
+  const paper = round.quiz || round.prompt ? { text, seenAt: round.phaseStartedAt } : { text };
 
   // Say "not typing" on the way out, whatever the way.
   useEffect(
@@ -42,7 +44,7 @@ export function useAnswerSheet<Field extends HTMLElement>(isFit: (text: string) 
   );
 
   useLastCall(round.phaseEndsAt, LAST_CALL_MS, async () => {
-    if (isFit(text) && my.answer === null && (await send({ text }))) {
+    if (isFit(text) && my.answer === null && (await send(paper))) {
       setStamped(true);
       setEditing(false);
     }
@@ -51,7 +53,7 @@ export function useAnswerSheet<Field extends HTMLElement>(isFit: (text: string) 
   async function deliver() {
     if (!text || sending) return;
     if (text === my.answer) return setEditing(false);
-    if (!(await send({ text }))) return;
+    if (!(await send(paper))) return;
     if (typedAt.current > 0) void setTyping({ typing: false });
     typedAt.current = 0;
     field.current?.blur();

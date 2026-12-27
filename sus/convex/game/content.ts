@@ -1,21 +1,26 @@
 import type { Doc, Id } from "../_generated/dataModel.js";
 import type { MutationCtx } from "../_generated/server.js";
 import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
-import { DEFAULT_PAIR_PACKS } from "../defaultPairPacks.js";
+import { DEFAULT_ORDER_PACKS } from "../defaultOrderPacks.js";
+import { DEFAULT_DOUBLE_PACKS } from "../defaultDoublePacks.js";
+import { DEFAULT_PAIR_PACKS, type PairPackDefinition } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { DEFAULT_SCALE_PACKS } from "../defaultScalePacks.js";
 import { DEFAULT_THEME_PACKS } from "../defaultThemePacks.js";
 import { drawUnused } from "./core.js";
 import { COMMON_LETTERS, lettersOf } from "./letter.js";
+import { DEFAULT_GESTURES, drawOrders, isOrderKind, type OrderItem } from "./orders.js";
 import { drawNumber, hintText, joinPoles, polesOf } from "./scale.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale" | "theme";
+export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale" | "theme" | "double" | "order";
 
-/** What a pack people wrote must hold to serve a kind: any word can be drawn. */
-export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] =>
-  kind === "drawing" ? "word" : kind;
+/** What a pack people wrote must hold to serve a kind: any word can be drawn, any pair has a double. */
+export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] => {
+  if (kind === "drawing") return "word";
+  return kind === "double" ? "pair" : kind;
+};
 
 export type ContentItem = {
   main: string;
@@ -26,6 +31,8 @@ export type ContentItem = {
   altAliases?: readonly string[];
   /** Themes: an answer for each letter the theme can take. */
   examples?: readonly string[];
+  /** Gestures that suit an order. Only the bots care. */
+  fits?: readonly string[];
 };
 export type ContentPack = { key: string; title: string; icon: string; items: ContentItem[] };
 
@@ -44,26 +51,36 @@ const wordPack = (pack: { key: string; title: string; icon: string; items: WordS
   })),
 });
 
+const pairPack = (pack: PairPackDefinition) => ({
+  key: pack.key,
+  title: pack.title,
+  icon: pack.icon,
+  items: pack.items.map(({ a, b }) => ({
+    main: a.word,
+    alt: b.word,
+    aliases: a.aliases ?? [],
+    altAliases: b.aliases ?? [],
+  })),
+});
+
 const CATALOG: Record<ContentKind, ContentPack[]> = {
   word: DEFAULT_WORD_PACKS.map(wordPack),
   drawing: DEFAULT_DRAWING_PACKS.map(wordPack),
-  pair: DEFAULT_PAIR_PACKS.map((pack) => ({
-    key: pack.key,
-    title: pack.title,
-    icon: pack.icon,
-    items: pack.items.map(({ a, b }) => ({
-      main: a.word,
-      alt: b.word,
-      aliases: a.aliases ?? [],
-      altAliases: b.aliases ?? [],
-    })),
-  })),
+  pair: DEFAULT_PAIR_PACKS.map(pairPack),
+  double: DEFAULT_DOUBLE_PACKS.map(pairPack),
   // The item is the scale. The number on it is drawn with each round.
   scale: DEFAULT_SCALE_PACKS.map((pack) => ({
     key: pack.key,
     title: pack.title,
     icon: pack.icon,
     items: pack.items.map(({ topic, ...poles }) => ({ main: topic, alt: joinPoles(poles), aliases: [] })),
+  })),
+  // `alt` is the kind of gesture, which is what the impostor gets.
+  order: DEFAULT_ORDER_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map(({ kind, text, fits }) => ({ main: text, alt: kind, aliases: [], fits })),
   })),
   theme: DEFAULT_THEME_PACKS.map((pack) => ({
     key: pack.key,
@@ -179,6 +196,7 @@ export async function drawContent(
     const snapshot = await snapshotOf(ctx, room._id);
     items = snapshot?.items.map((item) => ({ ...item, aliases: [] })) ?? [];
   }
+  if (kind === "order") return await drawRoundOfOrders(ctx, room, items);
   const keyOf = (item: ContentItem) => normalizeText(item.main);
   const item =
     drawUnused(items, keyOf, room.usedItems, Math.random) ??
@@ -207,5 +225,29 @@ export async function drawContent(
   if (kind === "pair" && item.alt && Math.random() < 0.5) {
     return { main: item.alt, alt: item.main, aliases: [...(item.altAliases ?? [])], category };
   }
+  if (kind === "double" && item.alt) {
+    // Both sides keep their other names: a text is held against the card of whoever writes it.
+    const [own, odd] = [[...item.aliases], [...(item.altAliases ?? [])]];
+    return Math.random() < 0.5
+      ? { main: item.alt, alt: item.main, aliases: odd, altAliases: own, category }
+      : { main: item.main, alt: item.alt, aliases: own, altAliases: odd, category };
+  }
   return { main: item.main, alt: item.alt, aliases: [...item.aliases], category };
+}
+
+const ordersIn = (items: readonly ContentItem[]): OrderItem[] =>
+  items.flatMap(({ main, alt, fits }) => (alt && isOrderKind(alt) ? [{ kind: alt, text: main, fits }] : []));
+
+/** Every order of the round comes out at once. They are handed out one by one. */
+async function drawRoundOfOrders(ctx: MutationCtx, room: Doc<"gameRooms">, items: readonly ContentItem[]) {
+  const count = room.settings.gestures ?? DEFAULT_GESTURES;
+  const own = ordersIn(items);
+  const pack = own.length > 0 ? own : ordersIn(defaultPack("order").items);
+  const { orders, keys } = drawOrders(pack, count, room.usedItems, Math.random);
+  await ctx.db.patch("gameRooms", room._id, {
+    usedItems: [...room.usedItems.filter((key) => !keys.includes(key)), ...keys].slice(-USED_ITEMS_LIMIT),
+  });
+  const list = orders.map(({ kind, text, fits }) => ({ kind, text, ...(fits && { fits: [...fits] }) }));
+  // The secrets are in the list, so there is no single one to keep here.
+  return { main: "", alt: null, aliases: [], category: room.pack.title, orders: { list, at: -1, told: 0 } };
 }

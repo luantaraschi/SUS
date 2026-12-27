@@ -5,11 +5,12 @@ import { auth } from "./auth.js";
 import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
 import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { isOrderKind, ORDER_LENGTH } from "./game/orders.js";
 import { joinPoles, POLE_LENGTH, polesOf } from "./game/scale.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme"));
-const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme"), v.literal("order"));
+const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"), v.literal("double"));
 
 export type PackOption = {
   key: string;
@@ -130,6 +131,17 @@ const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
       return isLong ? `Cada ponta do ${where} pode ter até ${POLE_LENGTH} letras.` : null;
     },
   },
+  order: {
+    // One to spare here too.
+    contentLimit: ORDER_LENGTH + 1,
+    hintLimit: PACK_LIMITS.wordLength,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta a ordem no ${where}.`;
+      if (!isOrderKind(hint)) return `Diga se o ${where} é de apontar, de careta ou de dedos.`;
+      const isLong = Array.from(content).length > ORDER_LENGTH;
+      return isLong ? `A ordem do ${where} pode ter até ${ORDER_LENGTH} letras.` : null;
+    },
+  },
 };
 
 /**
@@ -167,7 +179,8 @@ export const savePack = mutation({
       if (!content && !hint) continue;
       const problem = rule.problem(content, hint, `item ${index + 1}`);
       if (problem) fail(problem);
-      const key = normalizeText(content);
+      // The same words make one order to point and another to pull a face.
+      const key = normalizeText(args.mode === "order" ? `${hint} ${content}` : content);
       // Either sister may go to the table, so the same two swapped are the same pair.
       const sister = normalizeText(hint);
       if (seen.has(key) || (args.mode === "pair" && seen.has(`${sister}/${key}`))) continue;

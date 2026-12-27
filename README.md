@@ -60,6 +60,18 @@ only comes out at the end. Until then the ones who left are ghosts: they see
 every role, talk among themselves and haunt the stage, with no way to pass on
 what they know.
 
+**Sósia (double).** Everyone gets a name, and one person gets its double: one
+footballer and his eternal rival, coffee and tea. People take turns asking the
+whole table a question, typed or picked from a ready-made pile, and everybody
+answers for the name on their own card. Nobody knows whether the odd one out is
+them, the impostor included. If caught, they get one guess at the table's name.
+
+**Três, dois, um! (three).** For people who can see each other. Everybody reads
+the same order in secret, like "make the face of someone who just saw the bill",
+except the impostor, who only knows it is a face, a finger to point or a number
+to show. The phones count down together, the whole table does it at once, and
+only then the order is read out. After a few of those, the table votes.
+
 ![Drawing mode: my turn, watching a live stroke, the ballot and the result](docs/desenho.webp)
 
 A match has 1 to 10 rounds, or as many as it takes in Lanterna, and ends on a
@@ -114,6 +126,9 @@ these has a test:
   the same words. An example that contains the number is refused for the crew
   only. An impostor who stumbles on it hears nothing, since a refusal would
   confirm the number.
+- In three, two, one the order leaves the server when the countdown is over, not
+  before with a time to show it. Until then the impostor's browser has only the
+  kind of gesture, which everybody can see.
 - Any well-formed stroke is accepted, however odd. The live one travels in a
   query of its own, which says who is drawing and nothing about their role.
 
@@ -170,7 +185,7 @@ auth variables listed in [`sus/DEPLOYMENT.md`](sus/DEPLOYMENT.md).
 npm run typecheck
 npm run lint
 npm test                 # engine, view, content and client logic
-npm run e2e -- word 1    # word, question, master, draw, sister, scale, letter or city, and the number of rounds
+npm run e2e -- word 1    # word, question, master, draw, sister, scale, letter, city, double or three, and the number of rounds
 ```
 
 The engine tests cover whole matches, people leaving at every phase and
@@ -184,7 +199,9 @@ by field where the number is allowed to be. It also plays the last chance on the
 number picker. In letter mode it plays a duel, a blank sheet and two jurors, and
 fails if anybody receives an answer before the table reads them all. In city mode
 two bots join, and it fails if a living browser receives any role but its own, a
-word the ghosts said, or a night screen that differs from the others.
+word the ghosts said, or a night screen that differs from the others. In three,
+two, one it times when each order reached the impostor's browser, which can't be
+before the countdown is over.
 
 There is no CI workflow.
 

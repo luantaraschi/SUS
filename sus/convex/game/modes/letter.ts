@@ -8,6 +8,7 @@ import {
   discussion,
   idsOf,
   intro,
+  isAbsent,
   readingTime,
   results,
   reveal,
@@ -50,9 +51,20 @@ function tiedAfter(table: Table): PlayerId[] {
   return here.filter((id) => leaders.includes(id));
 }
 
+/** With only the tied around to vote on each other, a duel would tie as well. */
 function settle(table: Table): PhaseId {
+  const tied = tiedAfter(table);
   const duels = table.round.duel?.number ?? 0;
-  return tiedAfter(table).length > 1 && duels < MAX_DUELS ? "duel" : "verdict";
+  const hasJudge = voters(table).some((seat) => !isAbsent(seat) && !tied.includes(seat.playerId));
+  return tied.length > 1 && duels < MAX_DUELS && hasJudge ? "duel" : "verdict";
+}
+
+/** The round ended with nobody to blame because whoever it was about to be is gone. */
+function hasFled(table: Table): boolean {
+  const { voided, verdict: read, candidateIds } = table.round;
+  if (voided) return false;
+  if (read) return read.accusedId !== null && stillHere(table, [read.accusedId]).length === 0;
+  return candidateIds.length > 1 && stillHere(table, candidateIds).length < 2;
 }
 
 const wroteAll = (table: Table) => {
@@ -118,6 +130,7 @@ const verdict: PhaseSpec = {
         accusedId: tied.length > 0 ? pickOne(tied, random) : null,
         accusedIsImpostor: false,
         how: isLot ? "lot" : phase === "duel" ? "blank" : "vote",
+        drawIds: isLot ? tied : [],
         timeline: timelineFor(ballots.length),
       },
     };
@@ -172,13 +185,14 @@ export const letterMode: ModeDefinition = {
             points: [],
             losses,
             duelIds: table.round.duel?.playerIds ?? [],
+            hasFled: hasFled(table),
           },
         };
       },
     },
   },
   secretFor: () => null,
-  answerProblem: (text, content) => (content.letter ? pickProblem(text, content.letter) : null),
+  answerProblem: (text, _seat, content) => (content.letter ? pickProblem(text, content.letter) : null),
   impostorIsUnaware: false,
   isQuestionPublic: () => false,
   unveil: () => ({ word: null, hint: null, questionMain: null, questionImpostor: null }),

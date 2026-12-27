@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, type MutationCtx } from "../_generated/server.js";
+import { swapOffers } from "./asking.js";
 import { requireHost, requirePlayer, type Caller } from "./caller.js";
 import { fail } from "./errors.js";
 import { saveHistory } from "./finish.js";
@@ -20,8 +21,10 @@ import {
 } from "./machine.js";
 import { decodeInk } from "./ink.js";
 import { hasFallen, isOutOfCity } from "./city.js";
+import { MODES } from "./modes/index.js";
 import { isVoter, seatOf } from "./modes/shared.js";
 import {
+  askQuestion,
   castVote,
   drawStroke,
   pickSomebody,
@@ -32,6 +35,7 @@ import {
   tryGuess,
 } from "./moves.js";
 import { peopleIn } from "./roster.js";
+import { asQuestion } from "./quiz.js";
 import { whyNotReady } from "./seating.js";
 import { cleanText, normalizeText } from "./text.js";
 import { LIMITS } from "./types.js";
@@ -76,6 +80,7 @@ export const ready = mutation({
     const table = await loadTable(ctx, caller.room);
     // A late or repeated tap is not worth an error.
     if (!table || specOf(table).gate !== "ready" || isStale(table, args.seenAt)) return null;
+    if (!(specOf(table).gateOpen?.(table) ?? true)) return null;
     requireEligible(table, caller.player._id);
     await record(ctx, table, caller.player._id, "ready", {});
     await maybeAdvance(ctx, caller.room._id);
@@ -140,12 +145,42 @@ async function chooseImpostor(
 }
 
 export const answer = mutation({
-  args: { ...callerArgs, text: v.string() },
+  /** `seenAt` matters where the phase comes back: a late answer must not go to the next question. */
+  args: { ...callerArgs, text: v.string(), seenAt: phaseSeenAt },
   handler: async (ctx, args): Promise<null> => {
     const caller = await requirePlayer(ctx, args);
     const table = await requireTable(ctx, caller);
-    await sendAnswer(ctx, table, caller.player._id, cleanText(args.text, LIMITS.answerLength));
+    if (isStale(table, args.seenAt)) return null;
+    const limit = MODES[table.round.modeId].answerLength ?? LIMITS.answerLength;
+    await sendAnswer(ctx, table, caller.player._id, cleanText(args.text, limit));
     await maybeAdvance(ctx, caller.room._id);
+    return null;
+  },
+});
+
+/** A question for the whole table, written or tapped, from whoever has the turn. */
+export const ask = mutation({
+  args: { ...callerArgs, text: v.string(), seenAt: phaseSeenAt },
+  handler: async (ctx, args): Promise<null> => {
+    const caller = await requirePlayer(ctx, args);
+    const table = await requireTable(ctx, caller);
+    if (isStale(table, args.seenAt)) return null;
+    const text = asQuestion(cleanText(args.text, LIMITS.askLength), LIMITS.askLength);
+    await askQuestion(ctx, table, caller.player._id, text);
+    await maybeAdvance(ctx, caller.room._id);
+    return null;
+  },
+});
+
+/** Four other ready questions. */
+export const swapQuestions = mutation({
+  args: { ...callerArgs, seenAt: phaseSeenAt },
+  handler: async (ctx, args): Promise<null> => {
+    const caller = await requirePlayer(ctx, args);
+    const table = await loadTable(ctx, caller.room);
+    if (!table || !specOf(table).asks || isStale(table, args.seenAt)) return null;
+    requireEligible(table, caller.player._id);
+    await swapOffers(ctx, caller.room, table.round);
     return null;
   },
 });

@@ -256,7 +256,7 @@ describe("a tie", () => {
       await votes(game, { Ana: "Bia", Bia: "Ana", Caio: "Bia", Duda: "Ana" });
       await game.waitFor(number === 1 ? "duel" : "verdict");
     }
-    expect((await game.view("Ana")).round!.verdict!.how).toBe("lot");
+    expect((await game.round()).verdict!.how).toBe("lot");
     await game.waitFor("results");
     const { Ana, Bia, ...rest } = await lives(game);
     expect([Ana, Bia].sort()).toEqual([2, 3]);
@@ -269,6 +269,7 @@ describe("a tie", () => {
     await leave(game, "Bia");
     expect(await game.phase()).toBe("results");
     expect(await lives(game)).toEqual({ Ana: 3, Caio: 3, Duda: 3 });
+    expect((await game.view("Ana")).round!.result!.hasFled).toBe(true);
   });
 });
 
@@ -300,6 +301,99 @@ describe("the match", () => {
     ]);
     expect(players.find((player) => player.name === "Ana")!.wins).toBe(1);
     expect(players.filter((player) => player.wins > 0)).toHaveLength(1);
+  });
+
+  /** One bulb each and two of the four already in the jury. */
+  async function final(settings: Partial<RoomSettings> = {}) {
+    const game = await open({ lives: 1, ...settings });
+    await lose(game, "Duda", TABLE);
+    await game.readyAll(TABLE);
+    await write(game);
+    await lose(game, "Caio", ["Ana", "Bia", "Caio"], ["Duda"]);
+    await game.readyAll(TABLE);
+    await write(game);
+    return game;
+  }
+
+  test.each([
+    ["leave", leave],
+    ["lose the signal", async (game: Game, ...names: string[]) => await game.drop(...names)],
+  ])("the final goes on when the jurors %s, and with nobody to judge a tie goes to the draw", async (_, go) => {
+    const game = await final();
+    await game.answer("Ana", "Pizza");
+    await game.answer("Bia", "Pastel");
+    await game.waitFor("discussion");
+    await go(game, "Caio", "Duda");
+    await game.waitFor("voting");
+    await votes(game, { Ana: "Bia", Bia: "Ana" });
+    await game.waitFor("verdict");
+    const { verdict, duel } = (await game.view("Ana")).round!;
+    expect(duel).toBeNull();
+    // The draw is told, and who it fell on is not, until the light stops.
+    expect(verdict).toMatchObject({ how: null, accusedId: null, isRevealed: false });
+    expect([...verdict!.drawIds].sort()).toEqual([await game.id("Ana"), await game.id("Bia")].sort());
+    await game.wait(verdict!.timeline.revealAt + 1000);
+    expect((await game.view("Ana")).round!.verdict).toMatchObject({ how: "lot", isRevealed: true });
+    await game.waitFor("results");
+    await game.readyAll(["Ana", "Bia"]);
+    const { room, players } = await game.view("Ana");
+    expect(room.status).toBe("finished");
+    expect(players.filter((player) => player.wins === 1)).toHaveLength(1);
+  });
+
+  test("a new round starts with two standing and no jury", async () => {
+    const game = await open({ lives: 2 }, ["Ana", "Bia", "Caio"]);
+    await leave(game, "Caio");
+    expect(await game.phase()).toBe("answering");
+    await lose(game, "Bia", ["Ana", "Bia"]);
+    await game.waitFor("results");
+    await game.readyAll(["Ana", "Bia"]);
+    expect((await game.room()).status).toBe("playing");
+    expect((await game.round()).number).toBe(2);
+  });
+
+  test("whoever drops in the final plays blank, and the match still ends", async () => {
+    const game = await final();
+    await leave(game, "Caio", "Duda");
+    game.online.delete("Bia");
+    await game.answer("Ana", "Pizza");
+    await game.waitFor("results");
+    expect((await game.round()).result).toMatchObject({ outcome: "dropped", losses: [{ reason: "blank" }] });
+    await game.readyAll(["Ana"]);
+    expect((await game.room()).status).toBe("finished");
+    expect((await game.view("Ana")).me!.wins).toBe(1);
+  });
+
+  test("everybody gone, the match closes by itself", async () => {
+    const game = await final();
+    game.online.clear();
+    for (let minutes = 0; (await game.room()).status === "playing"; minutes += 1) {
+      expect(minutes).toBeLessThan(10);
+      await game.wait(60_000);
+    }
+  });
+
+  test("no signal when the match starts is no reason to be out of it", async () => {
+    const game = await Game.open([...TABLE, "Edu"], { modeId: "letter" });
+    await game.drop("Edu");
+    await game.start();
+    await write(game);
+    expect(await lives(game)).toMatchObject({ Edu: 3 });
+    await comeBack(game, "Edu");
+    await game.answer("Edu", "Pastel");
+    expect((await game.view("Edu")).my!.role).toBe("crew");
+  });
+
+  test("a round somebody walked out of says so, and is not a calm one", async () => {
+    const game = await open();
+    await toBallot(game, TABLE);
+    await votes(game, { Ana: "Bia", Bia: "Ana", Caio: "Bia", Duda: "Bia" });
+    await game.waitFor("verdict");
+    await leave(game, "Bia");
+    await game.waitFor("results");
+    expect((await game.view("Ana")).round!.result).toMatchObject({ outcome: "spared", hasFled: true });
+    await game.readyAll(["Ana", "Caio", "Duda"]);
+    expect((await game.round()).calmRounds).toBe(0);
   });
 
   test("dropping saves nobody: the seat stays and the blanks keep costing", async () => {

@@ -30,6 +30,10 @@ export function livesLeft({ seats, losses }: Lost): Map<PlayerId, number> {
   );
 }
 
+/** Somebody with lives to lose left in the middle of the round. */
+export const hasWalkedOut = (seats: readonly { isOut: boolean; lives?: number }[]): boolean =>
+  seats.some((seat) => seat.isOut && (seat.lives ?? 0) > 0);
+
 const standing = (table: Lost) => [...livesLeft(table).values()].filter((left) => left > 0).length;
 
 /** Whoever of the contenders handed something in on the latest visit to `phase`. */
@@ -70,7 +74,7 @@ export function lossesOf(table: Table, isDecided: boolean): LifeLoss[] {
 /** Asked in the results, when the round is settled. */
 export function isKnockoutOver(table: Table): boolean {
   const losses = lossesOf(table, true);
-  const calm = losses.length > 0 ? 0 : (table.round.calmRounds ?? 0) + 1;
+  const calm = losses.length > 0 || hasWalkedOut(table.seats) ? 0 : (table.round.calmRounds ?? 0) + 1;
   return calm >= CALM_LIMIT || standing({ seats: table.seats, losses }) <= 1;
 }
 
