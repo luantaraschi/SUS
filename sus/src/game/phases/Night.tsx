@@ -50,15 +50,15 @@ export function Night() {
                   isPicked={isAwake && target === owner.id}
                   label={`Marcar a casa de ${owner.id === me.id ? "você" : owner.name}`}
                   onPick={isAwake && !fallen ? () => choose(owner.id) : undefined}
-                  badge={role ? <RoleChip role={role} /> : null}
+                  badge={role ? <RoleChip role={role} isTight={seat < 96} /> : null}
                   callers={
                     callers.length > 0 ? (
-                      <span className="absolute -right-1 top-[18%] z-1 flex flex-col gap-0.5">
+                      <span className={cn("absolute -right-1 z-1 flex flex-col gap-0.5", seat < 72 ? "top-[calc(2%+1.05rem)]" : "top-[18%]")}>
                         {callers.slice(0, 4).map(({ voterId }) => {
                           const voter = player(voterId);
                           const isKiller = beyond?.roles.find((entry) => entry.playerId === voterId)?.role === "impostor";
                           return voter ? (
-                            <span key={voterId} className={cn("block size-7 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)] sm:size-9", isKiller ? "bg-tomato" : "bg-paper")}>
+                            <span key={voterId} className={cn("block size-7 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)] sm:size-9", isKiller ? "bg-tomato" : "bg-paper", seat < 72 && "size-6 sm:size-6")}>
                               <Puppet seed={voter.avatar.seed} imageUrl={voter.avatar.imageUrl} idle={false} sizes="36px" />
                               <span className="sr-only">{voter.name} marcou esta casa</span>
                             </span>
@@ -111,10 +111,10 @@ function usePick() {
 
 function Strip({ target, isAwake, isBeside }: { target: PlayerId | null; isAwake: boolean; isBeside: boolean }) {
   const { round, my, me, nameOf } = useRound();
-  const { eligibleIds, doneIds } = round.gate;
+  const { eligibleIds, doneCount } = round.gate;
   const isGhost = my.city?.isGhost ?? false;
-  const everyone = doneIds.length >= eligibleIds.length;
-  const count = `${doneIds.length} de ${eligibleIds.length} já marcaram.`;
+  const everyone = doneCount >= eligibleIds.length;
+  const count = `${doneCount} de ${eligibleIds.length} já marcaram.`;
   const words = !isAwake
     ? isGhost
       ? { title: "Você vê tudo", detail: "Cada carinha está na porta que marcou." }

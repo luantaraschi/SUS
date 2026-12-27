@@ -86,7 +86,7 @@ export function CityFinale({ result, startedAt }: { result: ResultView; startedA
           initial={{ opacity: 0, x: 36 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ type: "spring", stiffness: 240, damping: 28 }}
-          className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-center-safe px-4 py-2"
+          className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-center-safe px-4 py-2 [@media(max-height:23rem)]:py-0.5"
         >
           {page.kind === "winner" ? (
             <Winner result={result} truth={truth} startedAt={pageAt} isLive={from.at === startedAt} />
@@ -121,17 +121,22 @@ export function CityFinale({ result, startedAt }: { result: ResultView; startedA
   );
 }
 
-function titleOf({ outcome, city }: ResultView) {
+function titleOf({ outcome, city, impostorIds }: ResultView, participantIds: PlayerId[]) {
   if (outcome === "cityWon") return { title: "A cidade venceu!", note: "Não sobrou assassino por aqui." };
   if (outcome === "killersWon") return { title: "Os assassinos venceram!", note: "Já são tantos quanto o resto da cidade." };
-  if ((city?.nights.length ?? 0) >= 12) return { title: "Ninguém venceu!", note: "Doze noites e nada. A cidade cansou." };
+  const nights = city?.nights ?? [];
+  if (nights.length >= 12) return { title: "Ninguém venceu!", note: "Doze noites e nada. A cidade cansou." };
+  if (nights.length === 0 && !impostorIds.some((id) => participantIds.includes(id))) return { title: "Cidade sem crime", note: "Os assassinos saíram antes da primeira noite. Ninguém pontua." };
+  if (nights.length >= 3 && nights.slice(-3).every((night) => !night.attackedId && !night.protectedId && !night.seenId)) {
+    return { title: "A cidade apagou", note: "Três noites sem ninguém marcar uma casa. Ninguém pontua." };
+  }
   return { title: "Cidade vazia", note: "Saiu gente demais para continuar. Ninguém pontua." };
 }
 
 function Winner({ result, truth, startedAt, isLive }: { result: ResultView; truth: CityTruth; startedAt: number; isLive: boolean }) {
   const game = useRound();
   const isOut = useTimeline(startedAt, [UNMASK_MS]) > 0;
-  const { title, note } = titleOf(result);
+  const { title, note } = titleOf(result, game.round.participantIds);
   const killers = truth.roles.filter(({ role }) => role === "impostor").map(({ playerId }) => playerId);
   const names = killers.map((id) => (id === game.me.id && killers.length === 1 ? "Você" : nameOf(game, id)));
   const { outcome } = result;
@@ -153,11 +158,11 @@ function Winner({ result, truth, startedAt, isLive }: { result: ResultView; trut
 
   return (
     <>
-      <h2 className={cn("display display-shadow text-center text-balance text-[min(3.4rem,12.5vw)] sm:text-7xl short:text-4xl", outcome === "cityWon" && "text-tungsten")}>{title}</h2>
+      <h2 className={cn("display display-shadow text-center text-balance text-[min(3.4rem,12.5vw)] sm:text-7xl short:text-3xl", outcome === "cityWon" && "text-tungsten")}>{title}</h2>
       <p className="mb-2 mt-1 text-center text-lg text-sand sm:text-xl short:hidden">{note}</p>
       <div className="relative w-full max-w-2xl">
         <SusGlow on={isOut} pool className="-inset-x-[20%] -bottom-1/3 -top-1/4" />
-        <div className="relative flex h-[min(38vh,60vw,100dvh-28rem)] items-end justify-center overflow-hidden short:h-[30vh]">
+        <div className="relative flex h-[min(38vh,60vw,100dvh-28rem)] items-end justify-center overflow-hidden short:h-[21vh]">
           {killers.map((id, index) => {
             const player = someone(game, id);
             return (
@@ -174,8 +179,8 @@ function Winner({ result, truth, startedAt, isLive }: { result: ResultView; trut
       <p
         aria-live="polite"
         className={cn(
-          "felt display relative z-1 w-[min(100%,34rem)] -rotate-1 px-5 pb-3 pt-2.5 text-center text-balance text-3xl sm:text-4xl short:pb-2 short:pt-1.5 short:text-2xl",
-          killers.length > 2 && "text-2xl short:text-lg",
+          "felt display relative z-1 w-[min(100%,34rem)] -rotate-1 px-5 pb-3 pt-2.5 text-center text-balance text-3xl sm:text-4xl short:w-auto short:max-w-full short:pb-1.5 short:pt-1 short:text-xl",
+          killers.length > 2 && "text-2xl short:text-lg short:leading-tight",
           isOut ? "felt-sus text-ink" : "felt-dark text-paper",
         )}
       >
@@ -202,8 +207,8 @@ function WhoWasWho({ truth }: { truth: CityTruth }) {
   const roles = [...truth.roles].sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role));
   return (
     <>
-      <h2 className="display display-shadow mb-3 text-center text-5xl sm:text-6xl short:mb-1 short:text-2xl">Quem era quem</h2>
-      <ul className={cn("grid w-full max-w-3xl gap-x-2 gap-y-3 short:gap-y-1", roles.length > 8 ? "grid-cols-4 sm:grid-cols-6" : roles.length > 6 ? "grid-cols-4" : "grid-cols-3", roles.length > 8 ? "short:grid-cols-6" : "short:grid-cols-8")}>
+      <h2 className={cn("display display-shadow mb-3 text-center text-5xl sm:text-6xl short:mb-1 short:text-2xl", roles.length > 8 && "[@media(max-height:23rem)]:sr-only")}>Quem era quem</h2>
+      <ul className={cn("grid w-full max-w-3xl gap-x-2 gap-y-3 short:gap-y-1", roles.length > 8 ? "grid-cols-4 sm:grid-cols-6" : roles.length > 6 ? "grid-cols-4" : "grid-cols-3", roles.length > 8 ? "short:grid-cols-6 [@media(max-height:23rem)]:grid-cols-4" : "short:grid-cols-8")}>
         {roles.map(({ playerId, role }, index) => (
           <m.li
             key={playerId}
@@ -211,11 +216,14 @@ function WhoWasWho({ truth }: { truth: CityTruth }) {
             initial={{ rotateY: 90, opacity: 0 }}
             animate={{ rotateY: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 220, damping: 20, delay: 0.25 + index * 0.16 }}
-            className="flex min-w-0 flex-col items-center"
+            // A dozen people on the smallest phone lying down: the name goes beside the face.
+            className={cn("flex min-w-0 flex-col items-center", roles.length > 8 && "[@media(max-height:23rem)]:flex-row [@media(max-height:23rem)]:gap-1")}
           >
-            <Face id={playerId} isGone={fallen.some((entry) => entry.playerId === playerId)} className={cn("w-[min(100%,17dvh)] sm:w-[min(100%,8.5rem)]", roles.length > 8 ? "short:w-[9dvh]" : "short:w-[min(100%,20dvh)]")} />
-            <span className="relative -mt-2 max-w-full truncate rounded-[0.25rem] bg-paper px-1.5 py-0.5 text-sm font-bold leading-tight text-ink sm:text-base">{nameOf(game, playerId)}</span>
-            <RoleChip role={role} isOver className="mt-1 max-w-none short:px-1.5" />
+            <Face id={playerId} isGone={fallen.some((entry) => entry.playerId === playerId)} className={cn("w-[min(100%,17dvh)] sm:w-[min(100%,8.5rem)]", roles.length > 8 ? "short:w-[9dvh] [@media(max-height:23rem)]:w-9" : "short:w-[min(100%,20dvh)]")} />
+            <span className={cn("flex min-w-0 max-w-full flex-col items-center", roles.length > 8 && "[@media(max-height:23rem)]:items-start")}>
+              <span className={cn("relative -mt-2 max-w-full truncate rounded-[0.25rem] bg-paper px-1.5 py-0.5 text-sm font-bold leading-tight text-ink sm:text-base", roles.length > 8 && "[@media(max-height:23rem)]:mt-0")}>{nameOf(game, playerId)}</span>
+              <RoleChip role={role} isOver className={cn("mt-1 max-w-none short:px-1.5", roles.length > 8 && "[@media(max-height:23rem)]:mt-0")} />
+            </span>
           </m.li>
         ))}
       </ul>
@@ -265,14 +273,14 @@ function NightPage({ night, truth, startedAt }: { night: CityNight; truth: CityT
       <div className="fixed inset-x-0 bottom-0 top-19 -z-1">
         <NightSky />
       </div>
-      <h2 className="display display-shadow mb-3 text-center text-5xl sm:text-6xl short:mb-1 short:text-2xl">Noite {night.night}</h2>
+      <h2 className="display display-shadow mb-3 text-center text-5xl sm:text-6xl short:mb-1 short:text-2xl [@media(max-height:23rem)]:text-xl [@media(max-height:23rem)]:leading-none">Noite {night.night}</h2>
       <ol className="grid w-full max-w-xl gap-2.5 short:max-w-4xl short:grid-cols-2 short:gap-1.5">
         {beats.map(({ key, who, text, tone }, index) => (
           <li
             key={key}
             aria-hidden={index >= shown}
             className={cn(
-              "flex min-h-17 items-center gap-3 rounded-felt px-3 py-1.5 short:py-0 transition-[transform,opacity] duration-400 ease-pop motion-reduce:transition-none short:min-h-12",
+              "flex min-h-17 items-center gap-3 rounded-felt px-3 py-1.5 short:py-0 transition-[transform,opacity] duration-400 ease-pop motion-reduce:transition-none short:min-h-12 [@media(max-height:23rem)]:min-h-10",
               tone === "bad" ? "bg-tomato text-ink" : tone === "good" ? "bg-tungsten text-ink" : "bg-backstage-high text-paper",
               index >= shown && "translate-y-5 opacity-0",
             )}
@@ -285,7 +293,7 @@ function NightPage({ night, truth, startedAt }: { night: CityNight; truth: CityT
                 <img src={key === "day" ? "/art/city/sol.webp" : "/art/city/lua.webp"} alt="" width={360} height={360} className="mb-2 block w-12" />
               )}
             </span>
-            <p className="min-w-0 flex-1 text-lg font-medium leading-tight wrap-anywhere sm:text-xl short:text-base">{text}</p>
+            <p className="min-w-0 flex-1 text-lg font-medium leading-tight wrap-anywhere sm:text-xl short:text-base [@media(max-height:23rem)]:text-sm">{text}</p>
           </li>
         ))}
       </ol>
@@ -301,7 +309,7 @@ function Board({ result, startedAt, onReplay }: { result: ResultView; startedAt:
   return (
     <div className="w-full max-w-2xl">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="display display-shadow text-3xl sm:text-4xl">{titleOf(result).title}</h2>
+        <h2 className="display display-shadow text-3xl sm:text-4xl">{titleOf(result, game.round.participantIds).title}</h2>
         <button type="button" onClick={onReplay} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-paper px-1 text-base font-semibold text-sand underline decoration-tungsten decoration-2 underline-offset-4 hover:text-paper">
           <RotateCcw className="size-4" strokeWidth={3} aria-hidden /> Rever
         </button>

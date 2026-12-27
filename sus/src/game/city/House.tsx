@@ -65,7 +65,7 @@ export function House({
           >
             {player.name}
           </span>
-          {badge ? <span className={cn("absolute inset-x-0 z-1 flex justify-center", fallen ? "top-[56%]" : "top-[2%]")}>{badge}</span> : null}
+          {badge ? <span className={cn("absolute inset-x-0 z-1 flex justify-center", fallen ? "bottom-[calc(3%+1.3rem)] sm:bottom-[calc(3%+1.6rem)]" : "top-[2%]")}>{badge}</span> : null}
           {callers}
         </div>
         {onPick ? <button type="button" aria-pressed={isPicked} aria-label={label} onClick={onPick} className="absolute inset-0 rounded-felt" /> : null}

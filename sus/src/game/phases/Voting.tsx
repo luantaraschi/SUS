@@ -66,6 +66,8 @@ export function Voting() {
   // My own vote only counts once the paper is in the box.
   const inBox = casting === "first" ? doneIds.filter((id) => id !== me.id).length : doneIds.length;
   const target = picked && (picked === NOBODY || round.candidateIds.includes(picked)) ? picked : null;
+  // Not in the runoff: the stage rests there.
+  const canHaunt = my.city?.isGhost === true && !isRunoff;
   const targetName = target === NOBODY ? "ninguém" : nameOf(target);
 
   function pick(id: Target) {
@@ -145,7 +147,7 @@ export function Voting() {
             ref={urn}
             votes={doneIds.filter((id) => id !== me.id).length}
             total={{ done: inBox, all: eligibleIds.length }}
-            className={cn("w-28 sm:w-44 short:w-28", isTight && "short:w-20", round.prompt && "h-[min(100%,7.5rem)] w-auto sm:h-full sm:w-auto short:h-full short:w-auto")}
+            className={cn("w-28 sm:w-44 short:w-28", isTight && "short:w-20", round.city && "short:w-22 short:text-[0.8rem]", round.prompt && "h-[min(100%,7.5rem)] w-auto sm:h-full sm:w-auto short:h-full short:w-auto")}
           />
         </div>
 
@@ -162,14 +164,14 @@ export function Voting() {
                 {!target ? "Escolha alguém" : isSaved ? "Já é seu voto" : saved && casting !== "first" ? `Trocar para ${targetName}` : `Votar em ${targetName}`}
               </span>
             </Button>
-          ) : (
+          ) : canHaunt ? null : (
             <p aria-live="polite" className="flex min-w-0 flex-1 items-center text-lg font-medium leading-tight">
               {missing.length === 0
                 ? "Todo mundo votou. Fechando a urna."
                 : `${missing.length === 1 ? "Falta" : "Faltam"} ${listNames(missing.map(nameOf))}.`}
             </p>
           )}
-          {my.city?.isGhost && !isRunoff ? <HauntButton className="min-h-14 sm:min-w-48" /> : null}
+          {canHaunt ? <HauntButton className="min-h-14 min-w-0 flex-1 short:px-3 short:text-xl" /> : null}
           {round.city ? <ArchiveButton /> : null}
           <ReadAll target={target === NOBODY ? null : target} open={reading} onOpenChange={setReading} />
         </div>
@@ -234,7 +236,7 @@ function Row({
                   pose={isLit ? "flagra" : "base"}
                   dim={target ? !isLit : isMe}
                   done={hasVoted}
-                  badge={role ? <RoleChip role={role} className="mb-3" /> : null}
+                  badge={role ? <RoleChip role={role} isTight={seat < 96} className="mb-3" /> : null}
                   sizes={`${Math.min(seat, 84)}px`}
                 />
               </div>
@@ -287,7 +289,7 @@ function CityChoice({ id }: { id: Target }) {
   return (
     <div className="flex h-full flex-col text-left">
       <p className="display shrink-0 truncate pb-0.5 text-3xl text-velvet sm:text-5xl short:text-2xl">{id === NOBODY ? "Ninguém sai" : nameOf(id)}</p>
-      <p className="mt-1 min-h-0 overflow-hidden text-base font-medium leading-tight wrap-anywhere line-clamp-5 sm:mt-2 sm:text-xl short:line-clamp-4 short:mt-0 short:text-base">
+      <p className="mt-1 min-h-0 overflow-hidden text-base font-medium leading-tight wrap-anywhere line-clamp-5 sm:mt-2 sm:text-xl short:line-clamp-6 short:mt-0 short:text-sm short:leading-tight">
         {id === NOBODY ? "Todo mundo fica, inclusive quem não devia." : recordOf(round.city!, id, nameOf)}
       </p>
     </div>
@@ -372,9 +374,9 @@ function Idle({
         ? "Última chance de decidir. Se empatar de novo, o SUS escapa."
         : "Toque em quem você quer pôr na luz.";
   return (
-    <div className={cn("flex h-full flex-col justify-center gap-2", worst && "max-sm:gap-1", isTight && "short:gap-0.5")}>
-      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl", worst && "text-[clamp(1.4rem,7.2vw,2.25rem)] short:line-clamp-2 short:whitespace-normal short:text-xl short:leading-none")}>{title}</p>
-      <p className={cn("text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight", isTight && "short:text-sm short:leading-tight")}>{detail}</p>
+    <div className={cn("flex h-full flex-col justify-center gap-2", day && "short:gap-1", worst && "max-sm:gap-1", isTight && "short:gap-0.5")}>
+      <p className={cn("display display-shadow text-4xl wrap-anywhere sm:text-6xl short:text-3xl", isTight && "short:truncate short:text-2xl", day && "short:line-clamp-3 short:text-xl", worst && "text-[clamp(1.4rem,7.2vw,2.25rem)] short:line-clamp-2 short:whitespace-normal short:text-xl short:leading-none")}>{title}</p>
+      <p className={cn("text-base leading-snug text-sand sm:text-xl short:text-base short:leading-tight", (isTight || day) && "short:text-sm short:leading-tight")}>{detail}</p>
     </div>
   );
 }

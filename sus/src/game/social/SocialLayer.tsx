@@ -42,8 +42,10 @@ export function SocialLayer({ className }: { className?: string }) {
   const unread = events.filter((event) => event.kind === "text" && event.playerId !== me.id && event.sentAt > readAt).length;
   const isGhostly = isGhostNow(my, round);
   // At night the living keep quiet, all of them, whatever they are.
-  const hushed = phase !== null && (HUSHED.includes(phase) || (phase === "night" && !isGhostly));
-  const canTap = !isGhostly && (phase === null || !TAP_IS_VOTE.includes(phase));
+  // Whoever walked out of a city and came back may know too much: silence until the results.
+  const isMuted = Boolean(my?.hasLeft && round?.city && phase !== "results");
+  const hushed = isMuted || (phase !== null && (HUSHED.includes(phase) || (phase === "night" && !isGhostly)));
+  const canTap = !isMuted && !isGhostly && (phase === null || !TAP_IS_VOTE.includes(phase));
 
   function show(next: typeof panel) {
     setPanel(next);

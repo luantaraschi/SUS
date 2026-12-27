@@ -3,14 +3,16 @@ import type { ModeInfo } from "@/game/modes";
 import { listNames, plural } from "./people";
 
 /** `outAt` and lives instead of points: the modes with `isKnockout`. */
-export type Standing = { player: PublicPlayer; place: number; score: number; outAt?: number };
+/** `isWinner` only in the modes where a whole side wins, whatever the points. */
+export type Standing = { player: PublicPlayer; place: number; score: number; outAt?: number; isWinner?: boolean };
 export type Step = { place: number; standings: Standing[] };
 
 /** `players` must include whoever already left: a winner who closed the tab still won. */
 export function standingsOf(match: MatchSummary, players: PublicPlayer[]): Standing[] {
   return match.ranking.flatMap(({ playerId, place, score, outAt }) => {
     const player = players.find((entry) => entry.id === playerId);
-    return player ? [{ player, place, score, outAt }] : [];
+    const isWinner = match.winnerIds?.includes(playerId);
+    return player ? [{ player, place, score, outAt, ...(isWinner === undefined ? {} : { isWinner }) }] : [];
   });
 }
 
@@ -46,11 +48,13 @@ function headline(winners: Standing[], meId?: string): string {
   return winners.length === 1 ? `${names[0]} levou!` : `${listNames(names)} dividem a coroa!`;
 }
 
-function subline(winners: Standing[]): string {
+function subline(winners: Standing[], side: number): string {
   if (winners.length === 0) return "";
   const { score, player } = winners[0];
   if (score === 0) return "Ninguém fez ponto. Que mesa desconfiada.";
   const points = plural(score, "ponto", "pontos");
+  // First place is only who scored the most of the side that won.
+  if (side > 1) return `${points}${winners.length > 1 ? " para cada" : ""}, e a vitória é de todo o time: ${side} pessoas`;
   if (winners.length > 1) return `${points} para cada`;
   return `${points}, ${Math.max(1, player.wins)}ª vitória da noite`;
 }
@@ -60,7 +64,7 @@ type Speech = { title: string; note: string };
 /** What the podium announces, on the screen and in the picture. */
 export function speechOf(standings: Standing[], isKnockout: boolean, meId?: string): Speech {
   const winners = stepsOf(standings)[0]?.standings ?? [];
-  if (!isKnockout || winners.length === 0) return { title: headline(winners, meId), note: subline(winners) };
+  if (!isKnockout || winners.length === 0) return { title: headline(winners, meId), note: subline(winners, standings.filter((entry) => entry.isWinner).length) };
   const { player, score } = winners[0];
   if (score === 0) return { title: "Apagou tudo!", note: "Ninguém ficou de pé. O palco está no escuro." };
   if (winners.length > 1) return { title: "Ninguém se apaga!", note: "Três rodadas sem perder vida, e a luz ficou dividida." };

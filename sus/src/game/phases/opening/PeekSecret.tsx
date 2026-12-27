@@ -9,20 +9,8 @@ import { useRound } from "../../GameProvider";
 import styles from "./opening.module.css";
 import { sayCard, secretCopy } from "./secret";
 import { SecretCard } from "./SecretCard";
+import { spotFor, type Spot } from "./spot";
 import { useHold } from "./useHold";
-
-type Spot = { left: number; top: number; width: number; height: number; origin: string };
-
-/** The card floats above the thumb, or below when there is no room up there. */
-function spotFor(box: DOMRect): Spot {
-  const width = Math.min(340, window.innerWidth - 24);
-  const height = Math.round(width * 0.62);
-  const centre = box.left + box.width / 2;
-  const left = Math.min(Math.max(12, centre - width / 2), window.innerWidth - width - 12);
-  const above = box.top - height - 14;
-  const isAbove = above > 8;
-  return { left, top: isAbove ? above : box.bottom + 14, width, height, origin: `${centre - left}px ${isAbove ? "110%" : "-10%"}` };
-}
 
 /**
  * The same hold as the big envelope, small enough to sit next to a button.
@@ -36,7 +24,7 @@ export function PeekSecret({ className, label = "Espiar" }: { className?: string
   const copy = secretCopy(my, room.modeId, (id) => nameOf(id as Parameters<typeof nameOf>[0]), round.scale, me.id);
   if (!copy) return null;
 
-  const place = (el: HTMLElement) => setSpot(spotFor(el.getBoundingClientRect()));
+  const place = (el: HTMLElement) => setSpot(spotFor(el.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }));
 
   return (
     <>

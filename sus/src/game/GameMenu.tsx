@@ -56,7 +56,7 @@ type Question = { title: string; description: string; confirmLabel: string; run:
 
 /** Backstage: sound, invite, help and the way out. The host also gets the ropes. */
 export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isHost, me, players, round, room, code } = useGame();
+  const { isHost, me, my, players, round, room, code } = useGame();
   const router = useRouter();
   const invite = useInvite(code);
   const [kicking, setKicking] = useState(false);
@@ -78,7 +78,10 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const others = players.filter((player) => player.id !== me.id);
   const playing = room.status === "playing" && round !== null;
   const { isKnockout = false } = modeInfo(room.modeId);
-  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.city && CITY_SKIP[round.phase]) || SKIP[round.phase]) : null;
+  // Out of the city, the host leaves the choices, and the talk before them, to the living. The server refuses it too.
+  const isForTheLiving = round !== null && (round.gate.kind === "pick" || round.gate.kind === "vote" || round.callVote !== null);
+  const isAway = Boolean(round?.city && (my?.city?.isGhost || my?.hasLeft));
+  const skip = round && !(isAway && isForTheLiving) ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.city && CITY_SKIP[round.phase]) || SKIP[round.phase]) : null;
 
   const ask = (next: Question) => {
     playSfx("tap");
