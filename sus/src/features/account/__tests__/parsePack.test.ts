@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SCALE_PACKS } from "../../../../convex/defaultScalePacks";
+import { joinPoles, POLE_LENGTH } from "../../../../convex/game/scale";
 import { draftFrom } from "../packDraft";
 import { formatPack, PACK_LIMITS, parsePack, type PackKind } from "../parsePack";
 
@@ -117,10 +119,87 @@ describe("parsePack, sister words", () => {
   });
 });
 
+describe("parsePack, rulers", () => {
+  it.each([
+    "Comida: horrível / perfeita",
+    "Comida, de horrível a perfeita",
+    "Comida: de horrível a perfeita",
+    "Comida - de horrível até perfeita",
+    "Comida | horrível | perfeita",
+    "Comida | horrível / perfeita",
+    "Comida: horrível | perfeita",
+    "Comida\thorrível\tperfeita",
+    "1\tComida\thorrível\tperfeita",
+    "3 - Comida: horrível / perfeita",
+    "- Comida / horrível / perfeita",
+    "Comida; horrível; perfeita;",
+    "Comida, horrível, perfeita",
+    "Comida: horrível/perfeita",
+  ])("reads %j", (line) => {
+    expect(pairs(line, "scale")).toEqual([["Comida", "horrível / perfeita", true]]);
+  });
+
+  it("keeps commas, colons and hyphens that belong to the text", () => {
+    const text = [
+      "Preço: de graça / os olhos da cara",
+      "Missão: Impossível | tédio / infarto",
+      "Hora de acordar: 5:30 / meio-dia",
+      "Vizinho: some, mas avisa / mora na sua sala",
+      "90\truim\tbom",
+    ].join("\n");
+    expect(pairs(text, "scale")).toEqual([
+      ["Preço", "de graça / os olhos da cara", true],
+      ["Missão: Impossível", "tédio / infarto", true],
+      ["Hora de acordar", "5:30 / meio-dia", true],
+      ["Vizinho", "some, mas avisa / mora na sua sala", true],
+      ["90", "ruim / bom", true],
+    ]);
+  });
+
+  it("says what is missing or too much", () => {
+    const long = "a".repeat(POLE_LENGTH + 3);
+    const text = [
+      "Comida",
+      "Comida: horrível",
+      ": horrível / perfeita",
+      "Comida: horrível / boa / perfeita",
+      "Comida | a/b | c",
+      "Comida, ruim, ok, boa",
+      "Comida: ruim; ok; boa",
+      "Comida: Boa / boa",
+      `Comida: ${long} / boa`,
+      `Comida: boa / ${long}`,
+      `${"b".repeat(PACK_LIMITS.word + 1)}: ruim / boa`,
+      "Comida: horrível / perfeita",
+      "comida: fria / quente",
+    ].join("\n");
+    expect(parsePack(text, "scale").map(({ problem }) => problem)).toEqual([
+      "Faltam as pontas: o que é um 0 e o que é um 10, com uma barra no meio.",
+      'Falta a outra ponta. "horrível" é o 0 ou o 10?',
+      "Faltou o tema antes das pontas.",
+      ...Array(4).fill("Tem mais de duas pontas aqui. Deixe só o que é um 0 e o que é um 10."),
+      "As duas pontas são iguais. Troque uma.",
+      `"${long}" passou 3 do limite de ${POLE_LENGTH} letras.`,
+      `"${long}" passou 3 do limite de ${POLE_LENGTH} letras.`,
+      `O tema passou 1 do limite de ${PACK_LIMITS.word} letras.`,
+      null,
+      "Repetida. Já apareceu mais acima.",
+    ]);
+  });
+
+  it("reads every official ruler back as it was written", () => {
+    const official = DEFAULT_SCALE_PACKS.flatMap(({ items }) => items.map(({ topic, low, high }) => ({ content: topic, hint: joinPoles({ low, high }) })));
+    expect(official.length).toBeGreaterThan(0);
+    for (const item of official) {
+      expect(parsePack(formatPack([item], "scale"), "scale")).toEqual([{ ...item, line: 1, problem: null }]);
+    }
+  });
+});
+
 describe("draftFrom", () => {
   it("brings every kind back, and falls back to words for one it never heard of", () => {
     const read = (kind: string) => draftFrom(JSON.stringify({ packId: null, title: "Bar", kind, text: "Praia / Piscina" }))?.kind;
-    expect(["word", "question", "pair", "drawing"].map(read)).toEqual(["word", "question", "pair", "word"]);
+    expect(["word", "question", "pair", "scale", "drawing"].map(read)).toEqual(["word", "question", "pair", "scale", "word"]);
   });
 
   it("starts clean when the draft is broken", () => {
@@ -149,9 +228,18 @@ describe("formatPack", () => {
       { content: "Praia", hint: "Lago / Rio" },
       { content: "1 - Praia", hint: "Piscina" },
     ];
+    const rulers = [
+      { content: "Comida", hint: "horrível / perfeita" },
+      { content: "Missão: Impossível", hint: "tédio / infarto" },
+      { content: "Viagem, de ônibus", hint: "de boa / a pé, na chuva" },
+      { content: "Pão - na chapa", hint: "cru / carvão" },
+      { content: "1 - Praia", hint: "vazia / réveillon" },
+    ];
     const strip = (list: ReturnType<typeof parsePack>) => list.map(({ content, hint }) => ({ content, hint }));
     expect(strip(parsePack(formatPack(words, "word"), "word"))).toEqual(words);
     expect(strip(parsePack(formatPack(questions, "question"), "question"))).toEqual(questions);
+    expect(formatPack(rulers.slice(0, 1), "scale")).toBe("Comida: horrível / perfeita");
+    expect(strip(parsePack(formatPack(rulers, "scale"), "scale"))).toEqual(rulers);
     expect(formatPack(sisters.slice(0, 1), "pair")).toBe("Praia / Piscina");
     expect(strip(parsePack(formatPack(sisters, "pair"), "pair"))).toEqual(sisters);
   });
