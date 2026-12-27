@@ -86,7 +86,7 @@ export function MyEnvelope({ copy, action = "Já decorei", sign, aside }: { copy
         )}
       </div>
 
-      <div className={aside ? "flex w-full max-w-md items-center justify-between gap-3" : "contents"}>
+      <div className={aside ? "flex w-full max-w-md items-center justify-between gap-3 pt-1.5" : "contents"}>
         <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg">
           <span>{aside ? (latched ? "Psiu!" : "ou") : latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure, ou" : "ou"}</span>
           <button

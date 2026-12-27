@@ -105,7 +105,7 @@ export function Count() {
           >
             <KindArt kind={orders.kind} className={css.prop} />
             <p className="display display-shadow text-balance text-6xl leading-none sm:text-8xl short:text-6xl">{call}</p>
-            <p className="text-2xl font-semibold text-sand sm:text-3xl short:text-xl">Olhos na mesa. Vai no já!</p>
+            <p className="text-2xl font-semibold text-sand sm:text-3xl short:text-xl">Mãos livres, olhos na mesa!</p>
           </m.div>
         ) : beatNow ? (
           <m.div

@@ -44,7 +44,7 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   intro: { title: "Vai começar", Screen: Intro, cast: "ledge", bare: true },
   writing: { title: "O mestre está escrevendo", Screen: Writing, cast: "ledge" },
   deal: { title: "Abra o envelope", Screen: Deal, cast: "ledge" },
-  order: { title: "Sua ordem", Screen: Order, cast: "ledge" },
+  order: { title: "Sua ordem", Screen: Order, cast: "ledge", slim: () => true },
   count: { title: "Três, dois, um", Screen: Count, cast: "screen", bare: true },
   speaking: {
     title: "Rodada de pistas",
