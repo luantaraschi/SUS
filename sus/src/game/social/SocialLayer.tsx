@@ -15,7 +15,7 @@ import { useSocial } from "./useSocial";
 /** Phases where tapping a puppet already means something else. */
 const TAP_IS_VOTE: readonly PhaseId[] = ["voting", "runoff"];
 /** Phases that own the whole frame. Puppets can still be hit. */
-const HUSHED: readonly PhaseId[] = ["intro", "verdict"];
+const HUSHED: readonly PhaseId[] = ["intro", "count", "verdict"];
 const CONTROLS = "button, a, label, input, textarea, select, [role=button], [role=radio], [role=option], [data-no-throw]";
 
 /**

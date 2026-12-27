@@ -18,14 +18,17 @@ import { sayScale } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, type CastId } from "@/stage";
 import { Button, IconButton, Sheet } from "@/ui";
+import { ThreeTwoOne } from "./ThreeTwoOne";
 
 const POP = { type: "spring", stiffness: 420, damping: 24 } as const;
 
 /** Little scenes that teach by being played. One idea each. */
-const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, LastBulb];
+const SCENES = [Envelopes, Suspect, Question, Master, Drawing, Sisters, ZeroToTen, LastBulb, Doubles, ThreeTwoOne];
 const TITLES = [
   "Abra os envelopes", "Ache quem finge", "No modo Pergunta", "No modo Mestre", "No modo Desenho", "No modo Irmãs", "No modo De 0 a 10",
   "No modo Lanterna",
+  "No modo Sósia",
+  "No modo Três, dois, um!",
 ];
 
 export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -64,7 +67,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
             <ArrowLeft className="size-5" strokeWidth={3} />
           </IconButton>
           {/* Too many to be touched on a small phone: they only show how far it goes. */}
-          <span aria-hidden className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+          <span aria-hidden className="flex min-w-0 items-center gap-1 sm:gap-2.5">
             {TITLES.map((title, i) => (
               <span
                 key={title}
@@ -109,7 +112,7 @@ export function HowToPlay({ open, onOpenChange }: { open: boolean; onOpenChange:
 }
 
 /** Stage above, one sentence below. The sentence answers what was just done. */
-function Frame({ title, children, line }: { title: string; children: ReactNode; line: ReactNode }) {
+export function Frame({ title, children, line }: { title: string; children: ReactNode; line: ReactNode }) {
   return (
     <>
       <div className="relative min-h-0 flex-1 overflow-hidden bg-ink bg-[url(/art/stage/palco-paisagem.webp)] bg-cover bg-[50%_88%]">
@@ -126,7 +129,7 @@ function Frame({ title, children, line }: { title: string; children: ReactNode; 
 }
 
 /** Hides where the puppets end, and holds whatever is on the counter. */
-function Counter({ children }: { children?: ReactNode }) {
+export function Counter({ children }: { children?: ReactNode }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-velvet-deep bg-[url(/art/stage/bancada.webp)] bg-[length:auto_100%] bg-center bg-repeat-x">
       {children}
@@ -810,6 +813,105 @@ function LastBulb() {
   );
 }
 
+/* 8. Doubles: the same questions for everybody, and one answer from another life. */
+
+const DOUBLES: { id: CastId; name: string; answers: [string, string] }[] = [
+  { id: "coxinha", name: "Drácula", answers: ["De noite", "Alho"] },
+  { id: "filtro", name: "Drácula", answers: ["Só de noite", "Espelho"] },
+  { id: "caramelo", name: "Lobisomem", answers: ["De noite, né", "Pulga"] },
+];
+const QUIZ = ["Que horas sai de casa?", "O que te tira do sério?"];
+const DOUBLE: CastId = "caramelo";
+
+function Doubles() {
+  const [asked, setAsked] = useState<number[]>([]);
+  const [picked, setPicked] = useState<CastId | null>(null);
+  const now = asked.at(-1);
+  const canPick = asked.length === QUIZ.length;
+  const isOver = picked === DOUBLE;
+
+  return (
+    <Frame
+      title="Modo Sósia"
+      line={
+        isOver
+          ? "Lobisomem! Ele jurava que a mesa toda também era."
+          : picked
+            ? "Drácula, igual à mesa. Tenta outra vez."
+            : canPick
+              ? "Alho, espelho e... pulga? Toque em quem destoou."
+              : asked.length
+                ? "Tudo igual, por enquanto. Faça a outra pergunta."
+                : "Cada um tirou um nome, e um deles é diferente. Toque numa pergunta."
+      }
+    >
+      {isOver ? <GreenGlow /> : null}
+      <div className="absolute inset-x-3 top-3 z-1 mx-auto flex max-w-lg gap-2">
+        {QUIZ.map((question, i) => (
+          <button
+            key={question}
+            type="button"
+            aria-pressed={now === i}
+            onClick={() => {
+              playSfx("answerFlip");
+              buzz(12);
+              setAsked((list) => [...list.filter((one) => one !== i), i]);
+            }}
+            className={cn(
+              "display min-h-14 flex-1 rounded-paper px-2 py-1.5 text-lg leading-none text-balance shadow-[0_0.15rem_0_rgb(26_15_18/0.6)] transition-[background-color,transform] duration-200 active:scale-95 sm:text-xl",
+              now === i ? "bg-velvet text-paper" : "bg-tungsten text-ink",
+            )}
+          >
+            {question}
+          </button>
+        ))}
+      </div>
+      <ul className="absolute inset-x-0 bottom-9 flex items-end justify-center gap-1 px-2">
+        {DOUBLES.map(({ id, name, answers }, i) => {
+          const isShown = isOver || picked === id;
+          return (
+            <li key={id} className="w-1/3 max-w-36 lg:max-w-[min(11rem,20dvh)]">
+              <button
+                type="button"
+                aria-label={now === undefined ? `Boneco ${i + 1}` : `Suspeitar de quem respondeu: ${answers[now]}`}
+                aria-disabled={!canPick}
+                onClick={() => {
+                  if (!canPick || isOver) return;
+                  playSfx(id === DOUBLE ? "guessRight" : "ballotDrop");
+                  buzz(id === DOUBLE ? [20, 40, 60] : 14);
+                  setPicked(id);
+                }}
+                className="relative block w-full"
+              >
+                {now !== undefined ? (
+                  <Said key={now} className={isOver && id === DOUBLE ? "bg-sus" : "bg-paper"} delay={0.15 + i * 0.25}>
+                    {answers[now]}
+                  </Said>
+                ) : null}
+                <Puppet seed={id} pose={isOver && id === DOUBLE ? "flagra" : "base"} eager sizes="(min-width: 64rem) 208px, 160px" />
+                <span className="absolute inset-x-0 -bottom-7 z-1 flex justify-center">
+                  <m.span
+                    className={cn(
+                      "display rounded-paper px-2 py-1.5 text-lg leading-none text-ink shadow-[0_0.15rem_0_rgb(26_15_18/0.6)] sm:text-xl",
+                      id === DOUBLE ? "bg-sus" : "bg-paper",
+                    )}
+                    initial={false}
+                    animate={{ scale: isShown ? 1 : 0, rotate: isShown ? [-2, 1.5, -1][i] : 0 }}
+                    transition={{ ...POP, delay: isOver ? i * 0.12 : 0 }}
+                  >
+                    {isShown ? name : null}
+                  </m.span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <Counter />
+    </Frame>
+  );
+}
+
 /** Paper over a puppet's head. Out of the flow, so nobody moves when it lands. */
 function Said({ children, className, delay = 0 }: { children: ReactNode; className: string; delay?: number }) {
   return (
@@ -843,7 +945,7 @@ function Tag({ children, className }: { children: ReactNode; className: string }
 }
 
 /** Acid light from below. Only once the scene has said who it is. */
-function GreenGlow() {
+export function GreenGlow() {
   return (
     <m.span
       aria-hidden

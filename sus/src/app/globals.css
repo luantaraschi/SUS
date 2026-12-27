@@ -67,6 +67,8 @@
 @custom-variant sidebyside (@media ((min-width: 64rem) or ((max-height: 30rem) and (min-width: 36rem))));
 /* Phones in landscape, or with the keyboard up. */
 @custom-variant short (@media (max-height: 30rem));
+/* Phones in landscape, where there is hardly any height left once the bars of the browser are in. */
+@custom-variant flat (@media (max-height: 27rem) and (min-width: 36rem));
 
 @layer base {
   html {

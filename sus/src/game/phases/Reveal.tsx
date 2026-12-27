@@ -10,6 +10,7 @@ import { useRound } from "@/game/GameProvider";
 import { PromptSign } from "@/game/letter/PromptSign";
 import { modeInfo } from "@/game/modes";
 import { useLives } from "@/game/useLives";
+import { QuizReading } from "@/game/quiz/QuizReading";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
 import { useMaterial, type Line } from "./table/material";
@@ -23,6 +24,11 @@ const EVERY = 2400;
 const FLIP_AFTER = 420;
 
 export function Reveal() {
+  return useRound().round.quiz ? <QuizReading /> : <OneByOne />;
+}
+
+/** One question for the whole round: each answer gets the stage for itself. */
+function OneByOne() {
   const { round, room, me, player } = useRound();
   const { lines } = useMaterial();
   const livesOf = useLives();

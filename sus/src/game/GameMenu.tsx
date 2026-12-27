@@ -22,9 +22,12 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   intro: { label: "Pular a abertura", consequence: "A rodada começa já." },
   writing: { label: "Usar perguntas prontas", consequence: "O tempo do mestre acaba agora e entra um par de perguntas da casa." },
   deal: { label: "Seguir para a rodada", consequence: "A rodada começa mesmo que falte gente abrir o envelope." },
+  order: { label: "Começar a contagem", consequence: "O três, dois, um começa mesmo que falte gente ler a ordem." },
+  count: { label: "Seguir o show", consequence: "A ordem aparece para todo mundo e a rodada anda." },
   speaking: { label: "Passar a vez", consequence: "Quem está com a palavra perde a vez, e o foco vai para a próxima pessoa." },
   drawing: { label: "Passar a vez", consequence: "O traço fica como está, e o lápis vai para a próxima pessoa." },
-  answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica sem resposta nesta rodada." },
+  asking: { label: "Usar uma pergunta pronta", consequence: "O tempo de quem está perguntando acaba agora e entra uma pergunta da casa." },
+  answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica em branco." },
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
   voting: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto nesta rodada." },
@@ -40,11 +43,15 @@ const KNOCKOUT_SKIP: Partial<typeof SKIP> = {
   answering: { label: "Fechar as respostas", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
 };
 
+const SKIP_READING = { label: "Pular a leitura", consequence: "As respostas ficam guardadas para o debate, e a rodada segue." };
+
 /** What "now" is for the host: the turn while people speak, the phase otherwise. */
 const startOf = (round: RoundView) => round.speaking?.turnStartedAt ?? round.phaseStartedAt;
 
 /** Each page of the menu starts at its top; the sheet keeps its scroll. */
-const fromTheTop = (page: HTMLElement | null) => page?.parentElement?.scrollTo(0, 0);
+const fromTheTop = (page: HTMLElement | null) => {
+  page?.parentElement?.scrollTo(0, 0);
+};
 
 type Question = { title: string; description: string; confirmLabel: string; run: () => void };
 
@@ -72,7 +79,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const others = players.filter((player) => player.id !== me.id);
   const playing = room.status === "playing" && round !== null;
   const { isKnockout = false } = modeInfo(room.modeId);
-  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || SKIP[round.phase]) : null;
+  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.quiz && round.phase === "reveal" ? SKIP_READING : SKIP[round.phase])) : null;
 
   const ask = (next: Question) => {
     playSfx("tap");

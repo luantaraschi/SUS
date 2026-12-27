@@ -6,9 +6,10 @@
  * goes through `GameView`, built field by field in `view.ts`.
  */
 import type { Id } from "../_generated/dataModel.js";
+import type { FaceId, OrderKind } from "./orders.js";
 import type { Scale } from "./scale.js";
 
-export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale", "letter"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale", "letter", "double", "three"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [
@@ -17,6 +18,9 @@ export const PHASE_IDS = [
   "deal",
   "speaking",
   "drawing",
+  "asking",
+  "order",
+  "count",
   "answering",
   "reveal",
   "discussion",
@@ -46,11 +50,16 @@ export const LIMITS = {
   maxLaps: 3,
   maxDrawLaps: 5,
   maxLives: 5,
+  maxQuestions: 6,
+  maxGestures: 5,
   nameLength: 16,
   answerLength: 140,
   /** An answer that has to start with the letter of the round. */
   pickLength: 40,
   questionLength: 160,
+  /** Double mode: a question between friends, and answers that fit a dozen on a phone. */
+  askLength: 100,
+  shortAnswerLength: 50,
   clueLength: 32,
   guessLength: 40,
   chatLength: 100,
@@ -88,6 +97,10 @@ export type RoomSettings = {
   drawLaps: number;
   /** Knockout modes: how many times somebody may be the worst before they are out. */
   lives: number;
+  /** Double mode: questions asked and answered before the debate. */
+  questions: number;
+  /** Three mode: orders per round, all with the same impostor. */
+  gestures: number;
   turnTime: number;
   discussionTime: number;
   votingTime: number;
@@ -123,6 +136,15 @@ export type PublicPlayer = {
 export type Clue = { playerId: PlayerId; text: string | null; lap: number };
 /** `ink` is read with `decodeInk`, from `ink.ts`. Null when the turn ran out blank. */
 export type Stroke = { playerId: PlayerId; ink: string | null; lap: number };
+/** What a bot did at "já!", since nobody can see it across the room. One field is set, by kind of order. */
+export type Gesture = {
+  playerId: PlayerId;
+  /** 1-based, the order it answers. */
+  lap: number;
+  targetId: PlayerId | null;
+  face: FaceId | null;
+  fingers: number | null;
+};
 export type Answer = { playerId: PlayerId; text: string | null };
 export type Ballot = { voterId: PlayerId; targetId: PlayerId };
 
@@ -150,6 +172,27 @@ export type LossReason = "blank" | "vote" | "lot";
 export type LifeLoss = { playerId: PlayerId; reason: LossReason };
 /** `left` already counts what this round took, as soon as the table may know it. */
 export type LivesEntry = { playerId: PlayerId; left: number; lost: LossReason | null };
+
+/** Double mode: one question of the round. */
+export type QuizTurn = {
+  /** 1-based. */
+  number: number;
+  askerId: PlayerId;
+  /** Null while it is being written. */
+  text: string | null;
+  /** The asker ran out of time or left, and a ready question went in. */
+  isHouse: boolean;
+  /** Empty until they are read out, then one per person dealt in. */
+  answers: Answer[];
+};
+
+export type QuizView = {
+  total: number;
+  /** Everything read out so far, plus the question on the table. */
+  turns: QuizTurn[];
+  /** Ready questions to tap. Only for whoever is asking, empty for everybody else. */
+  offers: string[];
+};
 
 export type SpeakingView = {
   order: PlayerId[];
@@ -248,8 +291,21 @@ export type RoundView = {
     /** Everybody dealt in, including who left: the place here is the pen colour. */
     palette: PlayerId[];
   } | null;
+  /** The orders of the round, from the first one on, in modes that have them. */
+  orders: {
+    /** 1-based, the one being read or played. */
+    index: number;
+    total: number;
+    /** Public: it is all the impostor is told. */
+    kind: OrderKind;
+    /** Only those already read out to everybody. The first is lap 1. */
+    told: { kind: OrderKind; text: string }[];
+    gestures: Gesture[];
+  } | null;
   /** Present from "reveal" on (question modes). */
   answers: Answer[];
+  /** Questions people ask each other, in the mode that has them. Null before the first. */
+  quiz: QuizView | null;
   /**
    * The real question, public from "discussion" on. In master mode, until the
    * verdict is revealed, everybody reads the question they were given (the

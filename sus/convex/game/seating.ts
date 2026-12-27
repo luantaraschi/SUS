@@ -36,9 +36,12 @@ export function whyNotReady(room: RoomDoc, people: PlayerDoc[]): string | null {
   }
   if (room.pack.count < 1) return "O pacote escolhido está vazio.";
   // A knockout lasts as long as it lasts, and old themes come back with other letters.
-  if (!mode.isKnockout && room.pack.count < room.settings.rounds) {
-    return `O pacote tem conteúdo para ${room.pack.count} ${
-      room.pack.count === 1 ? "rodada" : "rodadas"
+  const perRound = mode.itemsPerRound?.(room.settings) ?? 1;
+  const enough = Math.floor(room.pack.count / perRound);
+  if (enough < 1) return "O pacote não enche nem uma rodada. Troque o pacote ou diminua os gestos.";
+  if (!mode.isKnockout && enough < room.settings.rounds) {
+    return `O pacote tem conteúdo para ${enough} ${
+      enough === 1 ? "rodada" : "rodadas"
     }. Diminua as rodadas ou troque o pacote.`;
   }
   return null;

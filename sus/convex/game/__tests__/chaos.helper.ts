@@ -34,13 +34,16 @@ const SEEDS = Number(process.env.CHAOS ?? 3);
 const IDLE_LIMIT_MS = 6 * 60 * 60 * 1000;
 
 const NEXT: Record<PhaseId, readonly PhaseId[]> = {
-  intro: ["deal", "writing"],
+  intro: ["deal", "writing", "order"],
+  order: ["count", "voting"],
+  count: ["order", "discussion", "voting"],
   writing: ["answering"],
-  deal: ["speaking", "drawing", "answering"],
+  deal: ["speaking", "drawing", "answering", "asking"],
   speaking: ["discussion", "voting"],
   drawing: ["discussion", "voting"],
-  answering: ["reveal"],
-  reveal: ["discussion"],
+  asking: ["answering", "voting"],
+  answering: ["reveal", "voting"],
+  reveal: ["discussion", "asking", "voting"],
   discussion: ["voting"],
   voting: ["runoff", "verdict"],
   duel: [],
@@ -369,6 +372,8 @@ class Referee {
             ...round.gate.eligibleIds,
             ...round.clues.map((clue) => clue.playerId),
             ...round.answers.map((answer) => answer.playerId),
+            ...(round.quiz?.turns ?? []).flatMap((turn) => [turn.askerId, ...turn.answers.map((answer) => answer.playerId)]),
+            ...(round.orders?.gestures.flatMap(({ playerId, targetId }) => [playerId, targetId ?? playerId]) ?? []),
             ...(round.speaking?.order ?? []),
             ...(round.result?.impostorIds ?? []),
             ...(round.result?.points.map((entry) => entry.playerId) ?? []),
@@ -457,6 +462,8 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
       }),
     sketch: () => game.t.mutation(play.sketch, { ...who, ink: random() < 0.8 ? INK_LINE : "" }),
     guess: () => game.t.mutation(play.guess, { ...who, text: random() < 0.5 ? secret : "palpite" }),
+    ask: () => game.t.mutation(play.ask, { ...who, text: view.round?.quiz?.offers[0] ?? "E aí" }),
+    swap: () => game.t.mutation(play.swapQuestions, who),
     draft: () => game.t.mutation(play.guessDraft, { ...who, text: "pal" }),
     call: () => game.t.mutation(play.toggleCallVote, who),
     note: () => game.t.mutation(play.note, { ...who, text: "bilhete" }),
@@ -482,10 +489,14 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     finished: ["rematch", "rematch", "rematch", "lobby"],
     writing: ["note", "write", "write"],
     deal: ["ready"],
+    order: ["ready", "ready", "ready", "call"],
+    count: ["ready", "ready", "ready", "call"],
     speaking: ["pass", "pass", "pass", "call"],
     drawing: ["pass", "pass", "sketch", "call"],
+    asking: ["ask", "ask", "swap", "call"],
     answering: ["answer"],
     duel: ["answer"],
+    reveal: ["call"],
     discussion: ["call"],
     voting: ["vote"],
     runoff: ["vote"],
@@ -493,14 +504,17 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     results: ["ready", "ready", "ready", "restart"],
   };
   const now = view.room.status === "playing" ? view.round!.phase : view.room.status;
+  if (view.room.modeId !== "double") delete fitting.reveal;
   const roll = random();
+  // Out of the hat elsewhere, or the evenings of the other modes would not repeat.
+  const quizOnly: Move[] = view.room.modeId === "double" ? [] : ["ask", "swap"];
   const rare: Move[] = ["restart", "lobby", "kick", "skip", "master"];
   const key =
     roll < 0.86
       ? pick(fitting[now] ?? ["skip"])!
       : roll < 0.9
         ? pick(rare)!
-        : pick((Object.keys(moves) as Move[]).filter((move) => !rare.includes(move)))!;
+        : pick((Object.keys(moves) as Move[]).filter((move) => ![...rare, ...quizOnly].includes(move)))!;
   const times = random() < 0.15 ? 2 : 1;
   for (let tap = 0; tap < times; tap += 1) {
     await moves[key]().catch((error: unknown) => {
@@ -524,6 +538,8 @@ async function runChaos(modeId: ModeId, seed: number): Promise<Record<string, st
       laps: 1 + (seed % 2),
       drawLaps: 1 + (seed % 2),
       lives: 1 + (seed % 3),
+      questions: 1 + (seed % 3),
+      gestures: 1 + (seed % 5),
       turnTime: seed % 3 ? 20 : 0,
       discussionTime: 30,
       votingTime: 20,

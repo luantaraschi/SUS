@@ -192,7 +192,7 @@ export const letterMode: ModeDefinition = {
     },
   },
   secretFor: () => null,
-  answerProblem: (text, content) => (content.letter ? pickProblem(text, content.letter) : null),
+  answerProblem: (text, _seat, content) => (content.letter ? pickProblem(text, content.letter) : null),
   impostorIsUnaware: false,
   isQuestionPublic: () => false,
   unveil: () => ({ word: null, hint: null, questionMain: null, questionImpostor: null }),

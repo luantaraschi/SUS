@@ -1,12 +1,15 @@
 import type { ComponentType } from "react";
 import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
 import { Answering } from "./phases/Answering";
+import { Asking } from "./phases/Asking";
+import { Count } from "./phases/Count";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
 import { Drawing } from "./phases/Drawing";
 import { Duel } from "./phases/Duel";
 import { Guess } from "./phases/Guess";
 import { Intro } from "./phases/Intro";
+import { Order } from "./phases/Order";
 import { Results } from "./phases/Results";
 import { Reveal } from "./phases/Reveal";
 import { Speaking } from "./phases/Speaking";
@@ -43,6 +46,8 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   intro: { title: "Vai começar", Screen: Intro, cast: "ledge", bare: true },
   writing: { title: "O mestre está escrevendo", Screen: Writing, cast: "ledge" },
   deal: { title: "Abra o envelope", Screen: Deal, cast: "ledge" },
+  order: { title: "Sua ordem", Screen: Order, cast: "ledge", slim: () => true },
+  count: { title: "Três, dois, um", Screen: Count, cast: "screen", bare: true },
   speaking: {
     title: "Rodada de pistas",
     Screen: Speaking,
@@ -57,9 +62,16 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
     slim: () => true,
     borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
   },
-  answering: { title: "Responda", Screen: Answering, cast: "ledge", slim: (round) => isCrowded(round, round.participantIds.length) },
+  asking: {
+    title: "Hora de perguntar",
+    Screen: Asking,
+    cast: "ledge",
+    slim: () => true,
+    borrows: ({ quiz }) => quiz?.turns.slice(-1).map(({ askerId }) => askerId) ?? [],
+  },
+  answering: { title: "Responda", Screen: Answering, cast: "ledge", slim: (round) => round.quiz !== null || isCrowded(round, round.participantIds.length) },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
-  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || round.quiz !== null || round.orders !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
   duel: {
     title: "Duelo",
