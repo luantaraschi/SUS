@@ -85,6 +85,9 @@ export async function sendAnswer(
   }
   requireEligible(table, playerId);
   if (!text) fail("Escreva uma resposta.");
+  const { content, modeId } = table.round;
+  const problem = content && MODES[modeId].answerProblem?.(text, content);
+  if (problem) fail(problem);
   await record(ctx, table, playerId, "answer", { text });
 }
 

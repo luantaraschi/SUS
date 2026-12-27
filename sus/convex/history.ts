@@ -12,6 +12,7 @@ export async function writeMatchHistory(
   room: Doc<"gameRooms">,
   people: Doc<"gamePlayers">[],
   ranking: { playerId: Id<"gamePlayers">; place: number; score: number }[],
+  winnerIds: Id<"gamePlayers">[],
   rounds: FinishedRound<Id<"gamePlayers">>[]
 ): Promise<void> {
   const played = rounds.filter((round) => round.outcome !== "void");
@@ -36,7 +37,7 @@ export async function writeMatchHistory(
       playedAt,
       matchNumber: room.matchNumber,
       wordsStolen: stats.wordsStolen,
-      won: entry.place === 1 && entry.score > 0,
+      won: winnerIds.includes(entry.playerId),
     });
   }
 }

@@ -8,7 +8,7 @@ import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.j
 import { joinPoles, POLE_LENGTH, polesOf } from "./game/scale.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme"));
 const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
 
 export type PackOption = {
@@ -111,6 +111,11 @@ const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
       // The last chance forgives a letter or a plural, so these two would be one answer.
       return areAlike(content, hint) ? `As palavras do ${where} são parecidas demais. Troque uma.` : null;
     },
+  },
+  theme: {
+    contentLimit: PACK_LIMITS.themeLength,
+    hintLimit: 0,
+    problem: (content, _hint, where) => (content ? null : `Falta o tema no ${where}.`),
   },
   scale: {
     contentLimit: PACK_LIMITS.wordLength,

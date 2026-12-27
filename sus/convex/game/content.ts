@@ -4,12 +4,14 @@ import { DEFAULT_DRAWING_PACKS } from "../defaultDrawingPacks.js";
 import { DEFAULT_PAIR_PACKS } from "../defaultPairPacks.js";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
 import { DEFAULT_SCALE_PACKS } from "../defaultScalePacks.js";
+import { DEFAULT_THEME_PACKS } from "../defaultThemePacks.js";
 import { drawUnused } from "./core.js";
+import { COMMON_LETTERS, lettersOf } from "./letter.js";
 import { drawNumber, hintText, joinPoles, polesOf } from "./scale.js";
 import { clueLeaksWord, normalizeText } from "./text.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./types.js";
 
-export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale";
+export type ContentKind = "word" | "question" | "drawing" | "pair" | "scale" | "theme";
 
 /** What a pack people wrote must hold to serve a kind: any word can be drawn. */
 export const customKindOf = (kind: ContentKind): Doc<"customPacks">["mode"] =>
@@ -22,6 +24,8 @@ export type ContentItem = {
   aliases: readonly string[];
   /** And for `alt`, in the kinds where either may be the one the table gets. */
   altAliases?: readonly string[];
+  /** Themes: an answer for each letter the theme can take. */
+  examples?: readonly string[];
 };
 export type ContentPack = { key: string; title: string; icon: string; items: ContentItem[] };
 
@@ -60,6 +64,12 @@ const CATALOG: Record<ContentKind, ContentPack[]> = {
     title: pack.title,
     icon: pack.icon,
     items: pack.items.map(({ topic, ...poles }) => ({ main: topic, alt: joinPoles(poles), aliases: [] })),
+  })),
+  theme: DEFAULT_THEME_PACKS.map((pack) => ({
+    key: pack.key,
+    title: pack.title,
+    icon: pack.icon,
+    items: pack.items.map(({ theme, examples }) => ({ main: theme, alt: null, aliases: [], examples })),
   })),
   question: DEFAULT_QUESTION_PACKS.map((pack) => ({
     key: pack.key,
@@ -143,6 +153,18 @@ export async function snapshotPack(
   return true;
 }
 
+/** Kept with the items already drawn. No item has a "#" in its key. */
+const letterKey = (letter: string) => `#${letter}`;
+
+/** The letters somebody could answer this theme with. */
+export function lettersFor(item: Pick<ContentItem, "examples">): string[] {
+  const letters = new Set((item.examples ?? []).map((example) => lettersOf(example)[0]!));
+  return letters.size > 0 ? [...letters].sort() : [...COMMON_LETTERS];
+}
+
+const drawLetter = (item: ContentItem, used: readonly string[]) =>
+  drawUnused(lettersFor(item), letterKey, used, Math.random)!;
+
 /** Draws the secret of a round and records it as used by the room. */
 export async function drawContent(
   ctx: MutationCtx,
@@ -161,12 +183,15 @@ export async function drawContent(
   const item =
     drawUnused(items, keyOf, room.usedItems, Math.random) ??
     drawUnused(defaultPack(kind).items, keyOf, room.usedItems, Math.random)!;
+  const letter = kind === "theme" ? drawLetter(item, room.usedItems) : null;
+  const drawn = [keyOf(item), ...(letter ? [letterKey(letter)] : [])];
   await ctx.db.patch("gameRooms", room._id, {
-    usedItems: [...room.usedItems.filter((key) => key !== keyOf(item)), keyOf(item)].slice(
+    usedItems: [...room.usedItems.filter((key) => !drawn.includes(key)), ...drawn].slice(
       -USED_ITEMS_LIMIT
     ),
   });
   const category = room.pack.title;
+  if (letter) return { main: item.main, alt: null, aliases: [], category, letter };
   if (kind === "scale") {
     const poles = polesOf(item.alt ?? "") ?? { low: "péssimo", high: "perfeito" };
     const { number, hint } = drawNumber(Math.random);

@@ -8,8 +8,9 @@ import { api } from "../../_generated/api.js";
 import type { Doc } from "../../_generated/dataModel.js";
 import { impostorCap } from "../core.js";
 import { encodeInk } from "../ink.js";
+import { livesLeft } from "../lives.js";
 import { MODES } from "../modes/index.js";
-import type { GameView, ModeId, PhaseId } from "../types.js";
+import type { GameView, LifeLoss, ModeId, PhaseId } from "../types.js";
 import { Game } from "./harness.helper.js";
 
 export async function leave(game: Game, ...names: string[]) {
@@ -42,10 +43,22 @@ const NEXT: Record<PhaseId, readonly PhaseId[]> = {
   reveal: ["discussion"],
   discussion: ["voting"],
   voting: ["runoff", "verdict"],
+  duel: [],
   runoff: ["verdict"],
   verdict: ["guess", "results"],
   guess: ["results"],
   results: [],
+};
+
+const NEXT_KNOCKOUT: Partial<Record<PhaseId, readonly PhaseId[]>> = {
+  intro: ["answering"],
+  answering: ["reveal", "results"],
+  reveal: ["discussion", "results"],
+  discussion: ["voting"],
+  voting: ["duel", "verdict", "results"],
+  duel: ["runoff", "duel", "verdict", "results"],
+  runoff: ["duel", "verdict", "results"],
+  verdict: ["results"],
 };
 
 function seeded(seed: number) {
@@ -178,10 +191,17 @@ class Referee {
       new Set(now.seats.map((seat) => seat.playerId)).size === now.seats.length,
       "nobody sits twice"
     );
+    const { isKnockout = false } = mode;
+    const standing = now.seats.filter((seat) => (seat.lives ?? 0) > 0 && !seat.isOut);
     demand(
-      impostors.length >= 1 &&
+      now.seats.every((seat) => (seat.role === "juror") === (isKnockout && !seat.lives)),
+      "jurors are the ones without lives, in knockout modes only"
+    );
+    demand(!isKnockout || (round.duel?.number ?? 0) <= 2, "a tie does not go on forever");
+    demand(
+      (isKnockout && impostors.length === 0 && round.impostorCount === 0) || (impostors.length >= 1 &&
         impostors.length === round.impostorCount &&
-        impostors.length <= impostorCap(voters.length),
+        impostors.length <= impostorCap(voters.length)),
       "the impostor count respects the cap",
       { impostors: impostors.length, voters: voters.length }
     );
@@ -193,7 +213,7 @@ class Referee {
       const left = voters.filter((seat) => !seat.isOut);
       demand(
         left.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
-          left.some((seat) => seat.role === "impostor") &&
+          (isKnockout ? standing.length >= 2 : left.some((seat) => seat.role === "impostor")) &&
           left.filter(isUp).length >= 2,
         "a round that cannot be played is over",
         phase
@@ -220,7 +240,7 @@ class Referee {
     if (round.phaseSeq === before.phaseSeq) demand(phase === before.phase, "a new phase is counted");
     if (round.phaseSeq === before.phaseSeq + 1) {
       demand(
-        NEXT[before.phase].includes(phase) || (phase === "results" && round.voided),
+        (isKnockout ? NEXT_KNOCKOUT : NEXT)[before.phase]?.includes(phase) || (phase === "results" && round.voided),
         "phases follow the script",
         [before.phase, phase]
       );
@@ -272,6 +292,7 @@ class Referee {
     }
     // Seats are only at hand for the round still on stage.
     if (now.room.currentRoundId !== round._id) return;
+    if (MODES[round.modeId].isKnockout) return this.checkLosses(now, result.losses ?? [], result.outcome, demand);
     const present = new Set(
       now.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId as string)
     );
@@ -316,6 +337,22 @@ class Referee {
       result.outcome !== "silent" || lastBallot.length === 0,
       "silence means nobody still here voted"
     );
+  }
+
+  private checkLosses(now: Snapshot, losses: LifeLoss[], outcome: string, demand: Demand) {
+    const ids = losses.map((loss) => loss.playerId);
+    demand(new Set(ids).size === ids.length, "a round takes one life from each at most", losses);
+    demand((losses.length > 0) === (outcome === "dropped"), "the outcome tells whether lives were lost");
+    const seats = now.seats.map((seat) => ({ ...seat, lives: seat.lives ?? 0 }));
+    demand(
+      ids.every((id) => seats.some((seat) => seat.playerId === id && seat.lives > 0 && !seat.isOut)),
+      "only whoever still has lives can lose one",
+      losses
+    );
+    const left = [...livesLeft({ seats, losses }).values()];
+    demand(left.some((lives) => lives > 0), "somebody is always left standing", losses);
+    const chosen = losses.filter((loss) => loss.reason !== "blank");
+    demand(chosen.length <= 1, "the table takes one life a round", losses);
   }
 
   private checkViews(now: Snapshot, views: Map<string, GameView>, demand: Demand) {
@@ -407,9 +444,10 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
   );
   if (!someone) return "nothing";
   const secret = view.round ? ((await game.round()).content?.main.slice(0, 40) ?? "nada") : "nada";
+  const letter = view.round?.prompt?.letter;
   const moves = {
     ready: () => game.t.mutation(play.ready, who),
-    answer: () => game.t.mutation(play.answer, { ...who, text: `resposta ${name}` }),
+    answer: () => game.t.mutation(play.answer, { ...who, text: letter && random() < 0.9 ? `${letter}resposta ${name}` : `resposta ${name}` }),
     vote: () => game.t.mutation(play.vote, { ...who, targetId: someone }),
     pass: () =>
       game.t.mutation(play.passTurn, {
@@ -447,6 +485,7 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     speaking: ["pass", "pass", "pass", "call"],
     drawing: ["pass", "pass", "sketch", "call"],
     answering: ["answer"],
+    duel: ["answer"],
     discussion: ["call"],
     voting: ["vote"],
     runoff: ["vote"],
@@ -484,6 +523,7 @@ async function runChaos(modeId: ModeId, seed: number): Promise<Record<string, st
       impostors: 1 + (seed % 3),
       laps: 1 + (seed % 2),
       drawLaps: 1 + (seed % 2),
+      lives: 1 + (seed % 3),
       turnTime: seed % 3 ? 20 : 0,
       discussionTime: 30,
       votingTime: 20,

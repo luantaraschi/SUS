@@ -19,6 +19,8 @@ export type Seat = {
   isOut: boolean;
   isBot: boolean;
   isOnline: boolean;
+  /** Knockout modes: lives in hand when the round started. None for jurors. */
+  lives: number;
 };
 
 /** Everything the pure rules may look at, loaded once per step. */
@@ -30,7 +32,7 @@ export type Table = {
 };
 
 export type RoundPatch = Partial<
-  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result">
+  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result" | "duel">
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
@@ -48,6 +50,10 @@ export type PhaseSpec = {
   isComplete?: (table: Table) => boolean;
   /** A complete gate shortens the clock to this instead of moving on at once. */
   graceMs?: number;
+  /** With fewer of the candidates still here, there is nothing left to wait for. */
+  minCandidates?: number;
+  /** Entering draws new content, whatever the round had. */
+  redeals?: boolean;
   /** Players act one at a time, following `round.speaking`. Says what each turn leaves. */
   turns?: "clue" | "stroke";
   /** Where a majority asking for the ballot goes. */
@@ -70,6 +76,8 @@ export type ModeDefinition = {
   content: ContentKind;
   minPlayers: number;
   hasMaster: boolean;
+  /** No impostor and no number of rounds: people lose lives until one is left. See `lives.ts`. */
+  isKnockout?: boolean;
   firstPhase: PhaseId;
   /** Entering this phase draws the content (if nobody wrote it) and hands out secrets. */
   dealAt: PhaseId;
@@ -81,6 +89,8 @@ export type ModeDefinition = {
    * anything about the secret.
    */
   clueProblem?: (clue: string, seat: Seat) => string | null;
+  /** Why an answer is refused, in Portuguese, or null. The same for everybody. */
+  answerProblem?: (answer: string, content: RoundContent) => string | null;
   /** The impostor plays as crew, and finds out with everybody else at the reveal. */
   impostorIsUnaware: boolean;
   isQuestionPublic: (phase: PhaseId) => boolean;

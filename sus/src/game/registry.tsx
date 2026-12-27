@@ -4,6 +4,7 @@ import { Answering } from "./phases/Answering";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
 import { Drawing } from "./phases/Drawing";
+import { Duel } from "./phases/Duel";
 import { Guess } from "./phases/Guess";
 import { Intro } from "./phases/Intro";
 import { Results } from "./phases/Results";
@@ -60,6 +61,7 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
   discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
+  duel: { title: "Duelo", Screen: Duel, cast: "ledge" },
   runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
   verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },
   guess: { title: "Última chance", Screen: Guess, cast: "screen" },

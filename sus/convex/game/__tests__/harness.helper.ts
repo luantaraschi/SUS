@@ -144,6 +144,16 @@ export class Game {
     });
   }
 
+  /** Fixes what everybody has to answer from now on. */
+  async rigPrompt(theme: string, letter: string) {
+    const round = await this.round();
+    await this.t.run(async (ctx) => {
+      await ctx.db.patch("gameRounds", round._id, {
+        content: { main: theme, alt: null, aliases: [], category: "Teste", letter },
+      });
+    });
+  }
+
   /** Lets time pass, with open browsers beating and due jobs running in order. */
   async wait(ms: number) {
     for (let passed = 0; passed < ms; passed += STEP_MS) {

@@ -27,6 +27,7 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
   voting: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto nesta rodada." },
+  duel: { label: "Fechar o duelo", consequence: "Quem ainda não escreveu fica em branco, e em duelo isso custa a vida." },
   runoff: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto no desempate." },
   verdict: { label: "Pular o suspense", consequence: "A mesa vai direto para o resultado." },
   guess: { label: "Encerrar a última chance", consequence: "O palpite acaba agora, valendo o que foi enviado." },

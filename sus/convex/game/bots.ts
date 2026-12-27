@@ -6,10 +6,12 @@ import { officialPacks } from "./content.js";
 import { currentSpeaker, loadTable, maybeAdvance, type LiveTable } from "./machine.js";
 import { seatOf } from "./modes/shared.js";
 import { doodle } from "./ink.js";
+import { lettersOf } from "./letter.js";
 import type { Seat } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
 import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
 import { readHint, TOP } from "./scale.js";
+import { SILLY_PICKS } from "./sillyPicks.js";
 import { clueLeaksWord } from "./text.js";
 import { LIMITS, type ModeId, type RoomSettings } from "./types.js";
 
@@ -49,6 +51,8 @@ const AIM = 2;
 const HINT_CLUE_CHANCE = 0.25;
 const SILENT_CHANCE = 0.15;
 const RIGHT_GUESS_CHANCE = 0.3;
+/** The rest of the time a bot writes nonsense: somebody has to be the worst. */
+const GOOD_PICK_CHANCE = 0.6;
 
 function fresh(options: string[], used: Doc<"submissions">[], kind: "clue" | "answer"): string {
   const taken = new Set(used.filter((entry) => entry.kind === kind).map((entry) => entry.text));
@@ -99,6 +103,25 @@ function clueFor(table: LiveTable, seat: Seat): string | null {
   return fresh(safeClues(table.round.modeId, content ?? null, table.settings), table.submissions, "clue");
 }
 
+/** Something that starts with the letter, and with luck even fits the theme. */
+export function picksFor({ main, letter }: Content, isGood: boolean): string[] {
+  const examples = officialPacks("theme")
+    .flatMap((pack) => pack.items)
+    .filter((item) => item.main === main)
+    .flatMap((item) => item.examples ?? [])
+    .filter((example) => lettersOf(example).includes(letter!));
+  return isGood && examples.length > 0 ? examples : [...SILLY_PICKS[letter!]!];
+}
+
+function answerFor(table: LiveTable): string {
+  const { content } = table.round;
+  if (!content?.letter) return fresh(ANSWERS, table.submissions, "answer");
+  const isGood = Math.random() < GOOD_PICK_CHANCE;
+  const said = new Set(table.submissions.map((entry) => entry.text));
+  const isUsedUp = isGood && picksFor(content, true).every((pick) => said.has(pick));
+  return fresh(picksFor(content, isGood && !isUsedUp), table.submissions, "answer");
+}
+
 function guessFor(table: LiveTable): string {
   const { content } = table.round;
   if (content && Math.random() < RIGHT_GUESS_CHANCE) return content.main.slice(0, LIMITS.guessLength);
@@ -139,7 +162,7 @@ export const act = internalMutation({
       );
       await drawStroke(ctx, table, seat.playerId, doodle(drawn, Math.random));
     } else if (args.act === "answer") {
-      await sendAnswer(ctx, table, seat.playerId, fresh(ANSWERS, table.submissions, "answer"));
+      await sendAnswer(ctx, table, seat.playerId, answerFor(table));
     } else if (args.act === "guess") {
       await tryGuess(ctx, table, seat.playerId, guessFor(table));
     } else {

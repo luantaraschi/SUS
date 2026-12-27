@@ -63,7 +63,7 @@ export function useMaterial() {
       isQuestion,
       /** Set when what the table argues over is the sheet. */
       drawing,
-      title: isQuestion ? round.questionMain : (round.scale?.topic ?? round.category),
+      title: round.prompt ? round.prompt.theme : isQuestion ? round.questionMain : (round.scale?.topic ?? round.category),
       lines,
       lineOf: (id: PlayerId | null) => lines.find((line) => line.id === id),
       /** False when the whole table played out loud. */

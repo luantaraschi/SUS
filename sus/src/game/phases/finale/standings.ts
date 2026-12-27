@@ -61,5 +61,8 @@ export const AWARDS: Record<Award["id"], { title: string; fact: (value: number, 
   pokerFace: { title: "Cara de pau", fact: (value) => `escapou ${plural(value, "vez", "vezes")} sendo SUS` },
   scapegoat: { title: "Boi de piranha", fact: (value) => `levou a culpa à toa ${plural(value, "vez", "vezes")}` },
   chameleon: { title: "Fantasma", fact: (value) => `foi SUS ${plural(value, "vez", "vezes")} sem levar um voto` },
+  duelist: { title: "Casca-grossa", fact: (value) => `sobreviveu a ${plural(value, "duelo", "duelos")}` },
+  taste: { title: "Dedo podre", fact: (value) => `escolheu o pior ${plural(value, "vez", "vezes")}` },
+  blank: { title: "Deu branco", fact: (value) => `entregou a folha vazia ${plural(value, "vez", "vezes")}` },
   magnet: { title: "Ímã de dedo", fact: (value) => `recebeu ${plural(value, "voto", "votos")} na noite` },
 };

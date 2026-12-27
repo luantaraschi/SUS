@@ -19,6 +19,7 @@ import { majorityOf } from "./core.js";
 import { fail } from "./errors.js";
 import { finishMatch } from "./finish.js";
 import { cancelJob } from "./jobs.js";
+import { contenders, DEFAULT_LIVES, isKnockoutOver } from "./lives.js";
 import type { PhaseSpec, Table } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
 import { isAbsent, isVoter, seatOf } from "./modes/shared.js";
@@ -43,7 +44,11 @@ export type LiveTable = Table & { room: RoomDoc };
 
 /** Rooms saved before a setting existed play with its default. */
 export function settingsOf(room: RoomDoc): RoomSettings {
-  return { ...room.settings, drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS };
+  return {
+    ...room.settings,
+    drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS,
+    lives: room.settings.lives ?? DEFAULT_LIVES,
+  };
 }
 
 export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable | null> {
@@ -75,6 +80,7 @@ export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable
         isOut: seat.isOut || !person,
         isBot: person?.isBot ?? false,
         isOnline: person?.isOnline ?? false,
+        lives: seat.lives ?? 0,
       };
     }),
   };
@@ -123,9 +129,13 @@ async function scheduleBots(ctx: MutationCtx, table: LiveTable, spec: PhaseSpec)
 
 // --------------------------------------------------------------------- phases
 
-async function dealSecrets(ctx: MutationCtx, table: LiveTable): Promise<Doc<"gameRounds">> {
+async function dealSecrets(
+  ctx: MutationCtx,
+  table: LiveTable,
+  redeals = false
+): Promise<Doc<"gameRounds">> {
   const mode = MODES[table.round.modeId];
-  let content = table.round.content;
+  let content = redeals ? null : table.round.content;
   if (!content) {
     content = await drawContent(ctx, table.room, mode.content);
     await ctx.db.patch("gameRounds", table.round._id, { content });
@@ -154,7 +164,9 @@ export async function enterPhase(
   const spec = specOf(table, phase);
   await cancelJob(ctx, table.round.jobId);
   const dealt =
-    MODES[table.round.modeId].dealAt === phase ? await dealSecrets(ctx, table) : table.round;
+    spec.redeals || MODES[table.round.modeId].dealAt === phase
+      ? await dealSecrets(ctx, table, spec.redeals)
+      : table.round;
 
   const entered: Doc<"gameRounds"> = {
     ...dealt,
@@ -302,11 +314,16 @@ export async function startRound(
   return true;
 }
 
+export const isLastRound = (table: Table): boolean =>
+  MODES[table.round.modeId].isKnockout
+    ? isKnockoutOver(table)
+    : table.round.number >= table.settings.rounds;
+
 async function endRound(ctx: MutationCtx, table: LiveTable): Promise<void> {
   const room = (await ctx.db.get("gameRooms", table.room._id))!;
   await cancelJob(ctx, table.round.jobId);
   await ctx.db.patch("gameRounds", table.round._id, { jobId: null });
-  const isLast = table.round.number >= room.settings.rounds;
+  const isLast = isLastRound(table);
   const people = await peopleIn(ctx, room._id);
   // Nobody watching: stop instead of dealing rounds to an empty house.
   if (!isLast && people.some(isOnlineHuman)) {
@@ -419,8 +436,9 @@ function isGateComplete(table: Table): boolean {
   const spec = specOf(table);
   if (spec.isComplete) return spec.isComplete(table);
   if (spec.gate === "none") return false;
-  // Everybody the table was choosing between is gone.
-  if (spec.gate === "vote" && !table.round.candidateIds.some((id) => isHere(table, id))) return true;
+  // Whoever the table was choosing between is gone.
+  const least = spec.minCandidates ?? (spec.gate === "vote" ? 1 : 0);
+  if (table.round.candidateIds.filter((id) => isHere(table, id)).length < least) return true;
   const { sent, counted } = gateProgress(table);
   // With everybody gone there is nobody to hurry for: let the clock run.
   if (counted.length === 0) return false;
@@ -439,10 +457,12 @@ function isGateComplete(table: Table): boolean {
 function canStillPlay(table: Table): boolean {
   const mode = MODES[table.round.modeId];
   const voters = table.seats.filter((seat) => isVoter(seat) && !seat.isOut);
+  const hasSides = mode.isKnockout
+    ? contenders(table).length >= 2
+    : voters.some((seat) => seat.role === "impostor") && voters.some((seat) => seat.role === "crew");
   return (
+    hasSides &&
     voters.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
-    voters.some((seat) => seat.role === "impostor") &&
-    voters.some((seat) => seat.role === "crew") &&
     voters.filter((seat) => !isAbsent(seat)).length >= 2
   );
 }

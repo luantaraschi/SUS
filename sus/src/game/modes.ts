@@ -41,7 +41,7 @@ export type ModeInfo = {
   pitch: string;
   art: string;
   /** Which catalogue of packs it draws from. */
-  content: "word" | "question" | "drawing" | "pair" | "scale";
+  content: "word" | "question" | "drawing" | "pair" | "scale" | "theme";
   /** Knobs the host may turn, in the order they show up. */
   settings: readonly SettingKey[];
   /** What the table argues over: clues said in turns, written answers, or the paper. */
@@ -50,6 +50,8 @@ export type ModeInfo = {
   secret: { the: string; one: string; many: string; that: string };
   /** What a pack is counted in, when one item holds more than the secret. */
   packUnit?: { one: string; many: string };
+  /** No SUS and no points: the worst answer costs a life, and the last one standing wins. */
+  isKnockout?: true;
   /** The SUS plays without knowing, so the reveal is news to them too. */
   susIsUnaware?: true;
   /** Announcer lines to swap where the usual recording says "palavra". */
@@ -166,6 +168,20 @@ const BY_ID = {
     },
     cardFoot: "Dê exemplos. O número, nunca.",
     susFoot: { hinted: "Está aí dentro. Fale com convicção.", blind: "Ouça os exemplos e faça as contas." },
+  },
+  letter: {
+    id: "letter",
+    name: "Lanterna",
+    pitch: "Sai uma letra e um tema. Defenda o seu, porque o pior da mesa perde uma vida.",
+    art: "/art/props/modo-lanterna.webp",
+    content: "theme",
+    settings: ["lives", "discussionTime", "votingTime", "maxPlayers"],
+    evidence: "answers",
+    secret: { the: "o tema", one: "tema", many: "temas", that: "esse" },
+    isKnockout: true,
+    cardFoot: "Escreva algo que dê para defender.",
+    susFoot: { hinted: "Escreva algo que dê para defender." },
+    revealTeaser: "Guarde os argumentos. Já já começa a briga.",
   },
 } satisfies Record<ModeId, ModeInfo>;
 

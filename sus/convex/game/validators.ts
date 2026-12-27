@@ -20,6 +20,8 @@ export const settingsValidator = v.object({
   laps: v.number(),
   /** Rooms opened before the draw mode do not have it. */
   drawLaps: v.optional(v.number()),
+  /** Nor the ones from before the knockout modes, this one. */
+  lives: v.optional(v.number()),
   turnTime: v.number(),
   discussionTime: v.number(),
   votingTime: v.number(),
@@ -36,7 +38,14 @@ export const packRefValidator = v.union(
 export const roleValidator = v.union(
   v.literal("crew"),
   v.literal("impostor"),
-  v.literal("master")
+  v.literal("master"),
+  v.literal("juror")
+);
+
+export const lossReasonValidator = v.union(
+  v.literal("blank"),
+  v.literal("vote"),
+  v.literal("lot")
 );
 
 export const secretValidator = v.object({
@@ -50,6 +59,8 @@ export const roundContentValidator = v.object({
   aliases: v.array(v.string()),
   category: v.union(v.string(), v.null()),
   scale: v.optional(v.object({ topic: v.string(), low: v.string(), high: v.string() })),
+  /** What the answers must start with. `main` is then the theme. */
+  letter: v.optional(v.string()),
 });
 
 export const ballotValidator = v.object({
@@ -70,6 +81,7 @@ export const verdictValidator = v.object({
   ballots: v.array(ballotValidator),
   accusedId: v.union(v.id("gamePlayers"), v.null()),
   accusedIsImpostor: v.boolean(),
+  how: v.optional(lossReasonValidator),
   timeline: v.object({
     firstBallotAt: v.number(),
     ballotEvery: v.number(),
@@ -82,7 +94,12 @@ export const verdictValidator = v.object({
 /** Ranking and awards as they stood when the match ended. */
 export const podiumValidator = v.object({
   ranking: v.array(
-    v.object({ playerId: v.id("gamePlayers"), place: v.number(), score: v.number() })
+    v.object({
+      playerId: v.id("gamePlayers"),
+      place: v.number(),
+      score: v.number(),
+      outAt: v.optional(v.number()),
+    })
   ),
   awards: v.array(
     v.object({
@@ -92,7 +109,10 @@ export const podiumValidator = v.object({
         v.literal("scapegoat"),
         v.literal("wordThief"),
         v.literal("chameleon"),
-        v.literal("magnet")
+        v.literal("magnet"),
+        v.literal("blank"),
+        v.literal("duelist"),
+        v.literal("taste")
       ),
       playerId: v.id("gamePlayers"),
       value: v.number(),
@@ -107,6 +127,8 @@ export const roundResultValidator = v.object({
     v.literal("escaped"),
     v.literal("tied"),
     v.literal("silent"),
+    v.literal("dropped"),
+    v.literal("spared"),
     v.literal("void")
   ),
   impostorIds: v.array(v.id("gamePlayers")),
@@ -126,6 +148,12 @@ export const roundResultValidator = v.object({
       points: v.number(),
     })
   ),
+  /** Knockout modes only. */
+  losses: v.optional(
+    v.array(v.object({ playerId: v.id("gamePlayers"), reason: lossReasonValidator }))
+  ),
+  /** Who was in the last duel of the round. */
+  duelIds: v.optional(v.array(v.id("gamePlayers"))),
 });
 
 export const submissionKindValidator = v.union(

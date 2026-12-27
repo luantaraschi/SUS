@@ -8,7 +8,7 @@
 import type { Id } from "../_generated/dataModel.js";
 import type { Scale } from "./scale.js";
 
-export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale", "letter"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [
@@ -21,6 +21,7 @@ export const PHASE_IDS = [
   "reveal",
   "discussion",
   "voting",
+  "duel",
   "runoff",
   "verdict",
   "guess",
@@ -28,7 +29,8 @@ export const PHASE_IDS = [
 ] as const;
 export type PhaseId = (typeof PHASE_IDS)[number];
 
-export type RoleId = "crew" | "impostor" | "master";
+/** "juror": out of lives, or arrived with the match under way. Votes and plays nothing else. */
+export type RoleId = "crew" | "impostor" | "master" | "juror";
 export type HintLevel = "none" | "hint";
 export type RoomStatus = "lobby" | "playing" | "finished";
 export type PlayerId = Id<"gamePlayers">;
@@ -43,8 +45,11 @@ export const LIMITS = {
   maxImpostors: 3,
   maxLaps: 3,
   maxDrawLaps: 5,
+  maxLives: 5,
   nameLength: 16,
   answerLength: 140,
+  /** An answer that has to start with the letter of the round. */
+  pickLength: 40,
   questionLength: 160,
   clueLength: 32,
   guessLength: 40,
@@ -60,6 +65,7 @@ export const PACK_LIMITS = {
   titleLength: 40,
   wordLength: 40,
   hintLength: 60,
+  themeLength: 60,
 } as const;
 
 /** 0 means "no limit" and is only valid for turnTime. All values in seconds. */
@@ -80,6 +86,8 @@ export type RoomSettings = {
   laps: number;
   /** Draw mode: laps before the table may call the ballot. */
   drawLaps: number;
+  /** Knockout modes: how many times somebody may be the worst before they are out. */
+  lives: number;
   turnTime: number;
   discussionTime: number;
   votingTime: number;
@@ -124,6 +132,8 @@ export type RoundOutcome =
   | "escaped" // the table accused somebody innocent
   | "tied" // tied twice
   | "silent" // nobody voted
+  | "dropped" // knockout: somebody lost a life
+  | "spared" // knockout: nobody did
   | "void"; // the impostor or the table left; no points
 
 export type PointReason =
@@ -134,6 +144,12 @@ export type PointReason =
   | "splitTable"; // master divided the table
 
 export type PointEntry = { playerId: PlayerId; reason: PointReason; points: number };
+
+/** Why a life went: no answer, the vote of the table, or a draw after too many ties. */
+export type LossReason = "blank" | "vote" | "lot";
+export type LifeLoss = { playerId: PlayerId; reason: LossReason };
+/** `left` already counts what this round took, as soon as the table may know it. */
+export type LivesEntry = { playerId: PlayerId; left: number; lost: LossReason | null };
 
 export type SpeakingView = {
   order: PlayerId[];
@@ -156,6 +172,8 @@ export type VerdictView = {
   /** null when nobody was accused (tie or silence). */
   accusedId: PlayerId | null;
   accusedIsImpostor: boolean;
+  /** Knockout modes: what pointed at `accusedId`. */
+  how: LossReason | null;
   /** Client timeline, in ms after phaseStartedAt. */
   timeline: { firstBallotAt: number; ballotEvery: number; suspenseAt: number; revealAt: number };
 };
@@ -177,6 +195,8 @@ export type ResultView = {
   questionImpostor: string | null;
   guess: { text: string; correct: boolean } | null;
   points: PointEntry[];
+  /** Knockout modes: who lost a life this round. */
+  losses: LifeLoss[];
   isLastRound: boolean;
 };
 
@@ -204,6 +224,12 @@ export type RoundView = {
   category: string | null;
   /** From 0 to 10 of what. Public from the start, like the category; the number is the secret. */
   scale: Scale | null;
+  /** Letter mode: what everybody answers. Public, and replaced by a new one in each duel. */
+  prompt: { letter: string; theme: string } | null;
+  /** Knockout modes: everybody at the table. Jurors have none left. */
+  lives: LivesEntry[] | null;
+  /** Present from the first tie on: which duel this is, and who is in it. */
+  duel: { number: number; playerIds: PlayerId[] } | null;
   impostorCount: number;
   masterId: PlayerId | null;
   participantIds: PlayerId[];
@@ -253,7 +279,7 @@ export type MyRoundView = {
 };
 
 export type Award = {
-  id: "detective" | "pokerFace" | "scapegoat" | "wordThief" | "chameleon" | "magnet";
+  id: "detective" | "pokerFace" | "scapegoat" | "wordThief" | "chameleon" | "magnet" | "blank" | "duelist" | "taste";
   playerId: PlayerId;
   /** Number shown next to the award: votes, escapes, accusations. */
   value: number;
@@ -265,7 +291,14 @@ export type MatchSummary = {
    * Ties share a place: 1, 1, 3. Fixed when the match ends: whoever leaves
    * afterwards stays here and moves to `GameView.departed`.
    */
-  ranking: { playerId: PlayerId; place: number; score: number }[];
+  ranking: {
+    playerId: PlayerId;
+    place: number;
+    /** Points, or the lives left in the knockout modes. */
+    score: number;
+    /** Knockout modes: the round that took the last life. */
+    outAt?: number;
+  }[];
   awards: Award[];
   rematchIds: PlayerId[];
   rematchNeeded: number;

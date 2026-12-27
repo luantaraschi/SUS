@@ -29,7 +29,7 @@ type Copy = {
   placeholder: string;
   /** Before there is anything to preview. */
   empty: string;
-  /** The name of the second half of a line, in the preview. Null when it is the two ends of a ruler. */
+  /** The name of the second half of a line, in the preview. Null when it has none, or when it is the two ends of a ruler. */
   second: string | null;
 };
 
@@ -73,6 +73,16 @@ const COPY: Record<PackKind, Copy> = {
     hint: "Uma por linha: o tema, dois pontos, o que é um 0 e o que é um 10, com uma barra no meio.",
     placeholder: "Comida: horrível / perfeita\nDesculpa para faltar: ninguém acredita / comovente\nTio no churrasco: some / assume a grelha",
     empty: "Escreva ou cole a lista. Cada linha vira uma régua, e o número secreto sai no sorteio.",
+    second: null,
+  },
+  theme: {
+    one: "tema",
+    many: "temas",
+    atLeast: "um tema",
+    modes: "Serve no modo Lanterna.",
+    hint: "Um por linha. A letra sai no sorteio, então prefira temas com muita resposta possível.",
+    placeholder: "Melhor desculpa para faltar\nMelhor lanche da madrugada\nMelhor apelido de cachorro",
+    empty: "Escreva ou cole a lista. Cada linha vira um tema, e a letra sai na hora.",
     second: null,
   },
 };
@@ -185,6 +195,7 @@ export function PackEditor({ initial, onDone }: { initial: PackDraft; onDone: ()
               { value: "question", label: "Perguntas" },
               { value: "pair", label: "Irmãs" },
               { value: "scale", label: "Escalas" },
+              { value: "theme", label: "Temas" },
             ]}
             className="max-sm:grid max-sm:grid-cols-2"
           />
@@ -288,7 +299,7 @@ function Preview({ lines, kind, onFix }: { lines: PackLine[]; kind: PackKind; on
                   >
                     {line.problem}
                   </button>
-                ) : (
+                ) : kind === "theme" ? null : (
                   <span className="block leading-snug text-ink/75">
                     {second === null ? (
                       <Poles hint={line.hint} />

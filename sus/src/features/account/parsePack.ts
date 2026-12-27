@@ -2,8 +2,8 @@ import { LIMITS, PACK_LIMITS as SAVED } from "../../../convex/game/types";
 import { joinPoles, POLE_LENGTH, polesOf } from "../../../convex/game/scale";
 import { areAlike, clueLeaksWord, normalizeText } from "../../../convex/game/text";
 
-export const PACK_KINDS = ["word", "question", "pair", "scale"] as const;
-/** A word with a hint, two questions, two sister words, or a topic with what a 0 and a 10 are. */
+export const PACK_KINDS = ["word", "question", "pair", "scale", "theme"] as const;
+/** A word with a hint, two questions, two sister words, a topic with what a 0 and a 10 are, or a theme alone. */
 export type PackKind = (typeof PACK_KINDS)[number];
 export type PackItem = { content: string; hint: string };
 export type PackLine = PackItem & {
@@ -18,6 +18,7 @@ export const PACK_LIMITS = {
   title: SAVED.titleLength,
   word: SAVED.wordLength,
   hint: SAVED.hintLength,
+  theme: SAVED.themeLength,
   question: LIMITS.questionLength,
 } as const;
 
@@ -102,6 +103,8 @@ function splitLine(raw: string, kind: PackKind): PackItem & { isCrowded?: boolea
   const text = raw.replace(BULLET, "");
   if (kind === "pair") return splitSisters(text);
   if (kind === "scale") return splitScale(text);
+  // Nothing to part: "Melhor dupla: arroz e feijão" is one theme.
+  if (kind === "theme") return { content: tidy(text), hint: "" };
   const pair =
     splitAt(text, STRONG) ??
     (kind === "question" ? (AFTER_QUESTION.exec(text)?.slice(1) as [string, string] | undefined) : undefined) ??
@@ -137,12 +140,14 @@ const TEXTS: Record<PackKind, { noContent: string; noHint?: string; crowded?: st
     content: "O tema",
     hint: "A ponta",
   },
+  theme: { noContent: "Faltou o tema.", same: "", content: "O tema", hint: "" },
 };
 const MAX: Record<PackKind, { content: number; hint: number }> = {
   word: { content: PACK_LIMITS.word, hint: PACK_LIMITS.hint },
   question: { content: PACK_LIMITS.question, hint: PACK_LIMITS.question },
   pair: { content: PACK_LIMITS.word, hint: PACK_LIMITS.word },
   scale: { content: PACK_LIMITS.word, hint: POLE_LENGTH },
+  theme: { content: PACK_LIMITS.theme, hint: 0 },
 };
 
 /** Two that the table could not tell apart are of no use as two. */
@@ -154,6 +159,7 @@ const IS_SAME: Record<PackKind, (content: string, hint: string) => boolean> = {
     const poles = polesOf(hint);
     return poles !== null && normalizeText(poles.low) === normalizeText(poles.high);
   },
+  theme: () => false,
 };
 
 /** The second half of a line, in the pieces that have a limit each. */
@@ -205,7 +211,7 @@ export function parsePack(text: string, kind: PackKind): PackLine[] {
 }
 
 /** How a person would type it. */
-const FRIENDLY: Record<PackKind, string> = { word: ": ", question: " ", pair: " / ", scale: ": " };
+const FRIENDLY: Record<PackKind, string> = { word: ": ", question: " ", pair: " / ", scale: ": ", theme: "" };
 
 /** Back to text for editing. Falls back to "|" when the friendly form would read differently. */
 export function formatPack(items: readonly PackItem[], kind: PackKind): string {

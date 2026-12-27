@@ -23,6 +23,8 @@ const TITLES: Record<Exclude<RoundOutcome, "stolen">, string> = {
   escaped: "O SUS escapou!",
   tied: "Empatou, escapou!",
   silent: "Ninguém votou!",
+  dropped: "Uma vida a menos",
+  spared: "Todo mundo salvo",
   void: "Rodada anulada",
 };
 const LIGHTS: Record<RoundOutcome, Light> = {
@@ -31,6 +33,8 @@ const LIGHTS: Record<RoundOutcome, Light> = {
   escaped: "sus",
   tied: "sus",
   silent: "sus",
+  dropped: "suspense",
+  spared: "warm",
   void: "warm",
 };
 

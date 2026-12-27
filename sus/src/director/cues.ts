@@ -25,6 +25,7 @@ export const PHASE_CUES: Record<PhaseId, Cue> = {
   reveal: { light: "suspense", camera: "close", music: "tension", line: "reveal" },
   discussion: { light: "warm", camera: "wide", music: "debate", line: "discussion", preload: "verdict" },
   voting: { light: "suspense", camera: "close", music: "vote", line: "voting" },
+  duel: { light: "suspense", camera: "tight", music: "tension", sfx: "spotlight" },
   runoff: { light: "suspense", camera: "tight", music: "vote", line: "runoff" },
   verdict: { light: "suspense", camera: "close", music: null, line: "verdict" },
   guess: { light: "sus", camera: "tight", music: "vote", line: "guess" },
