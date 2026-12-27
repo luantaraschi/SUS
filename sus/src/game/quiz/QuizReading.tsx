@@ -10,6 +10,7 @@ import { CastMember } from "../CastMember";
 import { useRound } from "../GameProvider";
 import { PeekSecret } from "../phases/opening/PeekSecret";
 import { CallVote } from "../phases/table/CallVote";
+import { prefersCalm } from "../phases/table/fx";
 import { useQuiz } from "./useQuiz";
 
 /**
@@ -34,7 +35,7 @@ export function QuizReading() {
 
   // Small phones with a full table: keep the newest paper in sight.
   useEffect(() => {
-    list.current?.children[shown - 1]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    list.current?.children[shown - 1]?.scrollIntoView({ block: "nearest", behavior: prefersCalm() ? "auto" : "smooth" });
   }, [shown]);
 
   if (!current) return null;
@@ -55,7 +56,7 @@ export function QuizReading() {
         ref={list}
         aria-label="Respostas"
         className={cn(
-          "no-scrollbar mx-auto grid min-h-0 w-full flex-1 content-start gap-2 overflow-y-auto overscroll-contain px-1 pb-2 pt-1 sm:content-center sm:gap-3 short:row-span-2 short:content-center short:gap-1.5",
+          "no-scrollbar mx-auto grid min-h-0 w-full flex-1 content-start gap-2 overflow-y-auto overscroll-contain px-1 pb-2 pt-1 sm:[align-content:safe_center] sm:gap-3 short:row-span-2 short:[align-content:safe_center] short:gap-1.5",
           isCrowded ? cn("sm:grid-cols-2 lg:grid-cols-3", !isWordy && "grid-cols-2") : "max-w-4xl sm:grid-cols-2 short:grid-cols-1",
           isCrowded && cn("short:content-start", isWordy ? "short:grid-cols-1" : "short:grid-cols-2"),
         )}

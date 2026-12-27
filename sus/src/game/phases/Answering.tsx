@@ -169,7 +169,7 @@ function AnswerSheet({ question, isQuiz = false }: { question: string; isQuiz?: 
               className={cn(
                 "rounded-none bg-transparent px-0 py-0 text-xl font-semibold leading-8 caret-tomato shadow-none outline-none focus-visible:outline-none",
                 "bg-[repeating-linear-gradient(transparent_0_1.9rem,var(--color-paper-deep)_1.9rem_2rem)] bg-local",
-                "placeholder:font-medium placeholder:text-ink/60 [@container(max-height:20rem)]:h-16 sm:text-2xl sm:leading-8",
+                "placeholder:font-medium placeholder:text-ink/60 [@container(max-height:20rem)]:h-[clamp(2rem,40cqh-3rem,4rem)] sm:text-2xl sm:leading-8",
               )}
             />
             <Ink length={draft.length} limit={limit} hidden={delivered} />
@@ -225,7 +225,7 @@ function Asker() {
   const { current, isMine } = useQuiz();
   if (!current) return null;
   return (
-    <span className="mb-1.5 block font-sans text-base font-semibold leading-tight tracking-normal text-ink/75 sm:text-lg [@container(max-height:20rem)]:mb-0.5 [@container(max-height:20rem)]:text-sm">
+    <span className="mb-1.5 block font-sans text-base font-semibold leading-tight tracking-normal text-ink/75 sm:text-lg [@container(max-height:20rem)]:hidden">
       {current.isHouse ? "A casa pergunta" : isMine ? "Você perguntou, e responde também" : `${nameOf(current.askerId)} pergunta`}
     </span>
   );

@@ -62,10 +62,10 @@ export function QuizBoard({ start = null, className }: { start?: PlayerId | null
                   isOn={turn?.number === number}
                   onClick={() => go({ by: "question", number })}
                   label={`Pergunta ${number}: ${text}`}
-                  className="min-w-0 flex-1 px-1 sidebyside:flex-none sidebyside:px-3 sidebyside:short:min-h-9"
+                  className="min-w-0 flex-1 px-1 sidebyside:flex-none sidebyside:px-3 sidebyside:short:mr-0 sidebyside:short:justify-center sidebyside:short:rounded-r-[0.7rem] sidebyside:short:px-1"
                 >
                   <span className="display text-2xl sidebyside:short:text-xl">{number}</span>
-                  <span className="hidden min-w-0 flex-1 text-left text-base leading-tight sidebyside:line-clamp-3 sidebyside:short:line-clamp-1 lg:text-lg lg:leading-tight">{text}</span>
+                  <span className="hidden min-w-0 flex-1 text-left text-base leading-tight sidebyside:line-clamp-2 sidebyside:short:hidden lg:text-lg lg:leading-tight">{text}</span>
                 </Tab>
               ))}
         </Strip>
@@ -98,6 +98,9 @@ function Strip({ isScrolling, label, children }: { isScrolling: boolean; label: 
       aria-label={label}
       className={cn(
         "no-scrollbar flex min-w-0 flex-1 gap-1.5 sidebyside:min-h-0 sidebyside:flex-col sidebyside:overflow-y-auto",
+        // The last tabs fade out at the edge when there are more below.
+        "sidebyside:pb-6 sidebyside:mask-[linear-gradient(180deg,#000_calc(100%-1.5rem),transparent)]",
+        !isScrolling && "sidebyside:short:grid sidebyside:short:grid-cols-3 sidebyside:short:content-start sidebyside:short:pr-3",
         isScrolling && "overflow-x-auto overscroll-x-contain max-lg:not-sidebyside:mask-[linear-gradient(90deg,#000_calc(100%-1.5rem),transparent)] max-lg:not-sidebyside:pr-6",
       )}
     >

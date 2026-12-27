@@ -24,7 +24,7 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   speaking: { label: "Passar a vez", consequence: "Quem está com a palavra perde a vez, e o foco vai para a próxima pessoa." },
   drawing: { label: "Passar a vez", consequence: "O traço fica como está, e o lápis vai para a próxima pessoa." },
   asking: { label: "Usar uma pergunta pronta", consequence: "O tempo de quem está perguntando acaba agora e entra uma pergunta da casa." },
-  answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica sem resposta nesta rodada." },
+  answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica em branco." },
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
   voting: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto nesta rodada." },
@@ -40,7 +40,9 @@ const SKIP_READING = { label: "Pular a leitura", consequence: "As respostas fica
 const startOf = (round: RoundView) => round.speaking?.turnStartedAt ?? round.phaseStartedAt;
 
 /** Each page of the menu starts at its top; the sheet keeps its scroll. */
-const fromTheTop = (page: HTMLElement | null) => page?.parentElement?.scrollTo(0, 0);
+const fromTheTop = (page: HTMLElement | null) => {
+  page?.parentElement?.scrollTo(0, 0);
+};
 
 type Question = { title: string; description: string; confirmLabel: string; run: () => void };
 
