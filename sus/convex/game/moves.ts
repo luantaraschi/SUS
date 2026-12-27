@@ -22,7 +22,7 @@ export async function record(
   table: LiveTable,
   playerId: PlayerId,
   kind: Kind,
-  fields: { text?: string; targetId?: PlayerId }
+  fields: { text?: string; targetId?: PlayerId; lap?: number }
 ): Promise<void> {
   const existing = table.submissions.find(
     (entry) =>

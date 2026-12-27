@@ -8,7 +8,8 @@ import { seatOf } from "./modes/shared.js";
 import { doodle } from "./ink.js";
 import type { Seat } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
-import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
+import { botGesture } from "./orders.js";
+import { castVote, drawStroke, record, sendAnswer, speak, tryGuess } from "./moves.js";
 import { readHint, TOP } from "./scale.js";
 import { clueLeaksWord } from "./text.js";
 import { LIMITS, type ModeId, type RoomSettings } from "./types.js";
@@ -116,7 +117,8 @@ export const act = internalMutation({
       v.literal("stroke"),
       v.literal("answer"),
       v.literal("vote"),
-      v.literal("guess")
+      v.literal("guess"),
+      v.literal("gesture")
     ),
   },
   handler: async (ctx, args): Promise<null> => {
@@ -142,6 +144,13 @@ export const act = internalMutation({
       await sendAnswer(ctx, table, seat.playerId, fresh(ANSWERS, table.submissions, "answer"));
     } else if (args.act === "guess") {
       await tryGuess(ctx, table, seat.playerId, guessFor(table));
+    } else if (args.act === "gesture") {
+      const orders = round.content?.orders;
+      const order = orders?.list[orders.at];
+      const present = table.seats.filter((other) => !other.isOut).map((other) => other.playerId);
+      const done = order && botGesture(order, { knows: seat.role !== "impostor", me: seat.playerId, table: present }, Math.random);
+      if (!orders || !done) return null;
+      await record(ctx, table, seat.playerId, "gesture", { ...done, lap: orders.at + 1 });
     } else {
       const options = round.candidateIds.filter(
         (id) => id !== seat.playerId && !seatOf(table, id)?.isOut

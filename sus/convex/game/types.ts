@@ -6,9 +6,10 @@
  * goes through `GameView`, built field by field in `view.ts`.
  */
 import type { Id } from "../_generated/dataModel.js";
+import type { FaceId, OrderKind } from "./orders.js";
 import type { Scale } from "./scale.js";
 
-export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale"] as const;
+export const MODE_IDS = ["word", "question", "master", "draw", "sister", "scale", "three"] as const;
 export type ModeId = (typeof MODE_IDS)[number];
 
 export const PHASE_IDS = [
@@ -17,6 +18,8 @@ export const PHASE_IDS = [
   "deal",
   "speaking",
   "drawing",
+  "order",
+  "count",
   "answering",
   "reveal",
   "discussion",
@@ -43,6 +46,7 @@ export const LIMITS = {
   maxImpostors: 3,
   maxLaps: 3,
   maxDrawLaps: 5,
+  maxGestures: 5,
   nameLength: 16,
   answerLength: 140,
   questionLength: 160,
@@ -80,6 +84,8 @@ export type RoomSettings = {
   laps: number;
   /** Draw mode: laps before the table may call the ballot. */
   drawLaps: number;
+  /** Three mode: orders per round, all with the same impostor. */
+  gestures: number;
   turnTime: number;
   discussionTime: number;
   votingTime: number;
@@ -115,6 +121,15 @@ export type PublicPlayer = {
 export type Clue = { playerId: PlayerId; text: string | null; lap: number };
 /** `ink` is read with `decodeInk`, from `ink.ts`. Null when the turn ran out blank. */
 export type Stroke = { playerId: PlayerId; ink: string | null; lap: number };
+/** What a bot did at "já!", since nobody can see it across the room. One field is set, by kind of order. */
+export type Gesture = {
+  playerId: PlayerId;
+  /** 1-based, the order it answers. */
+  lap: number;
+  targetId: PlayerId | null;
+  face: FaceId | null;
+  fingers: number | null;
+};
 export type Answer = { playerId: PlayerId; text: string | null };
 export type Ballot = { voterId: PlayerId; targetId: PlayerId };
 
@@ -217,6 +232,17 @@ export type RoundView = {
     strokes: Stroke[];
     /** Everybody dealt in, including who left: the place here is the pen colour. */
     palette: PlayerId[];
+  } | null;
+  /** The orders of the round, from the first one on, in modes that have them. */
+  orders: {
+    /** 1-based, the one being read or played. */
+    index: number;
+    total: number;
+    /** Public: it is all the impostor is told. */
+    kind: OrderKind;
+    /** Only those already read out to everybody. The first is lap 1. */
+    told: { kind: OrderKind; text: string }[];
+    gestures: Gesture[];
   } | null;
   /** Present from "reveal" on (question modes). */
   answers: Answer[];

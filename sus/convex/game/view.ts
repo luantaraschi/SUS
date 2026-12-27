@@ -19,6 +19,7 @@ import {
 } from "./machine.js";
 import { MODES } from "./modes/index.js";
 import { seatOf } from "./modes/shared.js";
+import { orderText, type FaceId } from "./orders.js";
 import { peopleIn } from "./roster.js";
 import { currentImpostorCap, whyNotReady } from "./seating.js";
 import type {
@@ -92,6 +93,7 @@ function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
       lastChance: settings.lastChance,
       laps: settings.laps,
       drawLaps: settings.drawLaps,
+      gestures: settings.gestures,
       turnTime: settings.turnTime,
       discussionTime: settings.discussionTime,
       votingTime: settings.votingTime,
@@ -139,6 +141,32 @@ function drawingView(table: LiveTable): RoundView["drawing"] {
 function scaleView(table: LiveTable): RoundView["scale"] {
   const scale = table.round.content?.scale;
   return scale ? { topic: scale.topic, low: scale.low, high: scale.high } : null;
+}
+
+/** The kind is all the impostor has. The order itself waits for `told`, for every browser. */
+function ordersView(table: LiveTable): RoundView["orders"] {
+  const orders = table.round.content?.orders;
+  const current = orders?.list[orders.at];
+  if (!orders || !current) return null;
+  return {
+    index: orders.at + 1,
+    total: orders.list.length,
+    kind: current.kind,
+    told: orders.list.slice(0, orders.told).map((order) => ({ kind: order.kind, text: orderText(order) })),
+    gestures: table.submissions
+      .filter((entry) => entry.kind === "gesture")
+      .map((entry) => {
+        const lap = entry.lap ?? 1;
+        const kind = orders.list[lap - 1]?.kind;
+        return {
+          playerId: entry.playerId,
+          lap,
+          targetId: entry.targetId ?? null,
+          face: kind === "face" ? (entry.text as FaceId) : null,
+          fingers: kind === "fingers" ? Number(entry.text) : null,
+        };
+      }),
+  };
 }
 
 function answersView(table: LiveTable): Answer[] {
@@ -216,7 +244,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
     masterId: round.masterId,
     participantIds: table.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId),
     gate: {
-      kind: spec.gate,
+      kind: (spec.gateOpen?.(table) ?? true) ? spec.gate : "none",
       eligibleIds: round.eligibleIds.filter(isHere),
       doneIds: doneIdsFor(table, meId),
     },
@@ -229,6 +257,7 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
       })),
     speaking: speakingView(table),
     drawing: drawingView(table),
+    orders: ordersView(table),
     answers: answersView(table),
     questionMain: questionView(table, meId),
     callVote: calls ? { byIds: calls.byIds, needed: calls.needed } : null,

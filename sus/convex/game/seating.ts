@@ -34,9 +34,12 @@ export function whyNotReady(room: RoomDoc, people: PlayerDoc[]): string | null {
     return "O mestre precisa ser uma pessoa de verdade.";
   }
   if (room.pack.count < 1) return "O pacote escolhido está vazio.";
-  if (room.pack.count < room.settings.rounds) {
-    return `O pacote tem conteúdo para ${room.pack.count} ${
-      room.pack.count === 1 ? "rodada" : "rodadas"
+  const perRound = mode.itemsPerRound?.(room.settings) ?? 1;
+  const enough = Math.floor(room.pack.count / perRound);
+  if (enough < 1) return "O pacote não enche nem uma rodada. Troque o pacote ou diminua os gestos.";
+  if (enough < room.settings.rounds) {
+    return `O pacote tem conteúdo para ${enough} ${
+      enough === 1 ? "rodada" : "rodadas"
     }. Diminua as rodadas ou troque o pacote.`;
   }
   return null;

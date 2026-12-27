@@ -5,10 +5,11 @@ import { auth } from "./auth.js";
 import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
 import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { isOrderKind, ORDER_LENGTH } from "./game/orders.js";
 import { joinPoles, POLE_LENGTH, polesOf } from "./game/scale.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("order"));
 const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
 
 export type PackOption = {
@@ -123,6 +124,17 @@ const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
       if (normalizeText(poles.low) === normalizeText(poles.high)) return `As duas pontas do ${where} são iguais. Troque uma.`;
       const isLong = [poles.low, poles.high].some((pole) => Array.from(pole).length > POLE_LENGTH);
       return isLong ? `Cada ponta do ${where} pode ter até ${POLE_LENGTH} letras.` : null;
+    },
+  },
+  order: {
+    // One to spare here too.
+    contentLimit: ORDER_LENGTH + 1,
+    hintLimit: PACK_LIMITS.wordLength,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta a ordem no ${where}.`;
+      if (!isOrderKind(hint)) return `Diga se o ${where} é de apontar, de careta ou de dedos.`;
+      const isLong = Array.from(content).length > ORDER_LENGTH;
+      return isLong ? `A ordem do ${where} pode ter até ${ORDER_LENGTH} letras.` : null;
     },
   },
 };

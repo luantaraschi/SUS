@@ -74,6 +74,7 @@ export const ready = mutation({
     const table = await loadTable(ctx, caller.room);
     // A late or repeated tap is not worth an error.
     if (!table || specOf(table).gate !== "ready" || isStale(table, args.seenAt)) return null;
+    if (!(specOf(table).gateOpen?.(table) ?? true)) return null;
     requireEligible(table, caller.player._id);
     await record(ctx, table, caller.player._id, "ready", {});
     await maybeAdvance(ctx, caller.room._id);

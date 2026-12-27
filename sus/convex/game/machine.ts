@@ -31,6 +31,7 @@ import {
   whoLeft,
 } from "./roster.js";
 import { seatRound, whyNotReady } from "./seating.js";
+import { DEFAULT_GESTURES } from "./orders.js";
 import type { PhaseId, PlayerId, RoomSettings } from "./types.js";
 
 export const DEFAULT_DRAW_LAPS = 2;
@@ -43,7 +44,11 @@ export type LiveTable = Table & { room: RoomDoc };
 
 /** Rooms saved before a setting existed play with its default. */
 export function settingsOf(room: RoomDoc): RoomSettings {
-  return { ...room.settings, drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS };
+  return {
+    ...room.settings,
+    drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS,
+    gestures: room.settings.gestures ?? DEFAULT_GESTURES,
+  };
 }
 
 export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable | null> {
@@ -102,7 +107,7 @@ async function scheduleDeadline(ctx: MutationCtx, round: Doc<"gameRounds">, dela
 async function scheduleBots(ctx: MutationCtx, table: LiveTable, spec: PhaseSpec) {
   if (!spec.bots) return;
   const [min, max] = spec.bots.delay(table);
-  const waiting = spec.turns ? [currentSpeaker(table)] : table.round.eligibleIds;
+  const waiting = spec.turns ? [currentSpeaker(table)] : (spec.bots.who?.(table) ?? table.round.eligibleIds);
   for (const playerId of waiting) {
     const seat = seatOf(table, playerId);
     if (!seat?.isBot || seat.isOut) continue;
@@ -133,16 +138,22 @@ async function dealSecrets(ctx: MutationCtx, table: LiveTable): Promise<Doc<"gam
       await announce(ctx, table.room._id, "O mestre não mandou a pergunta. Vai uma da casa!");
     }
   }
+  const dealt = { ...table.round, content };
+  await handSecrets(ctx, { ...table, round: dealt });
+  return dealt;
+}
+
+async function handSecrets(ctx: MutationCtx, { round, settings }: LiveTable): Promise<void> {
+  if (!round.content) return;
   const seats = await ctx.db
     .query("roundSeats")
-    .withIndex("by_round", (q) => q.eq("roundId", table.round._id))
+    .withIndex("by_round", (q) => q.eq("roundId", round._id))
     .take(20);
   for (const seat of seats) {
     await ctx.db.patch("roundSeats", seat._id, {
-      secret: mode.secretFor(seat.role, content, table.settings),
+      secret: MODES[round.modeId].secretFor(seat.role, round.content, settings),
     });
   }
-  return { ...table.round, content };
 }
 
 export async function enterPhase(
@@ -177,6 +188,7 @@ export async function enterPhase(
   }
   entered.jobId = await scheduleDeadline(ctx, entered, duration ?? NO_CLOCK_SAFETY_MS);
   await ctx.db.replace("gameRounds", entered._id, entered);
+  if (spec.deals) await handSecrets(ctx, after);
   if (spec.revealAt) {
     await ctx.scheduler.runAfter(spec.revealAt(after), internal.game.machine.reveal, {
       roundId: entered._id,
@@ -187,9 +199,12 @@ export async function enterPhase(
 }
 
 async function leavePhase(ctx: MutationCtx, table: LiveTable): Promise<void> {
-  const next = specOf(table).next(table);
-  if (next === "end") await endRound(ctx, table);
-  else await enterPhase(ctx, table, next);
+  const { next, tell } = specOf(table);
+  const phase = next(table);
+  // Skipped before its time: what the table played for is still read out.
+  const left = tell ? { ...table, round: { ...table.round, ...tell(table.round) } } : table;
+  if (phase === "end") await endRound(ctx, left);
+  else await enterPhase(ctx, left, phase);
 }
 
 /** The stroke on the pen of whoever has the turn. Older ones no longer match. */
@@ -417,6 +432,7 @@ export function gateProgress(table: Table): { sent: PlayerId[]; counted: PlayerI
 
 function isGateComplete(table: Table): boolean {
   const spec = specOf(table);
+  if (spec.gateOpen && !spec.gateOpen(table)) return false;
   if (spec.isComplete) return spec.isComplete(table);
   if (spec.gate === "none") return false;
   // Everybody the table was choosing between is gone.
@@ -555,15 +571,17 @@ export const deadline = internalMutation({
   },
 });
 
-/** The suspense is over: from here on the view tells what was decided. */
+/** The suspense is over: from here on the view tells what it was holding back. */
 export const reveal = internalMutation({
   args: { roundId: v.id("gameRounds"), phaseSeq: v.number() },
   handler: async (ctx, args): Promise<null> => {
     const round = await ctx.db.get("gameRounds", args.roundId);
-    if (!round?.verdict || round.phaseSeq !== args.phaseSeq) return null;
-    await ctx.db.patch("gameRounds", round._id, {
-      verdict: { ...round.verdict, isRevealed: true },
-    });
+    if (!round || round.phaseSeq !== args.phaseSeq) return null;
+    const { tell } = MODES[round.modeId].phases[round.phase] ?? {};
+    if (tell) await ctx.db.patch("gameRounds", round._id, tell(round));
+    else if (round.verdict) {
+      await ctx.db.patch("gameRounds", round._id, { verdict: { ...round.verdict, isRevealed: true } });
+    }
     return null;
   },
 });
