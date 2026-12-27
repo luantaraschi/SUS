@@ -7,7 +7,7 @@ import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import { HauntButton } from "../city/HauntButton";
-import { House } from "../city/House";
+import { House, HOUSE_RATIO } from "../city/House";
 import { RoleChip } from "../city/RoleChip";
 import { NightSky } from "../city/Sky";
 import { useTown } from "../city/town";
@@ -40,6 +40,12 @@ export function Night() {
               const fallen = fallenOf(owner.id);
               const callers = beyond?.picks.filter((pick) => pick.targetId === owner.id) ?? [];
               const role = beyond?.roles.find((entry) => entry.playerId === owner.id)?.role;
+              // From the role down to the name. On a small house the faces overlap to stay in there.
+              const isSmall = seat < 72;
+              const room = seat / HOUSE_RATIO - (isSmall ? 40 : 56);
+              const face = isSmall ? 24 : 28;
+              const count = Math.min(callers.length, 4);
+              const step = seat < 96 && count > 1 ? Math.min(2, (room - face) / (count - 1) - face) : 2;
               return (
                 <House
                   key={owner.id}
@@ -53,12 +59,12 @@ export function Night() {
                   badge={role ? <RoleChip role={role} isTight={seat < 96} /> : null}
                   callers={
                     callers.length > 0 ? (
-                      <span className={cn("absolute -right-1 z-1 flex flex-col gap-0.5", seat < 72 ? "top-[calc(2%+1.05rem)]" : "top-[18%]")}>
-                        {callers.slice(0, 4).map(({ voterId }) => {
+                      <span className={cn("absolute -right-1 z-1 flex flex-col", isSmall ? "top-[calc(2%+1.05rem)]" : "top-[18%]")}>
+                        {callers.slice(0, 4).map(({ voterId }, at) => {
                           const voter = player(voterId);
                           const isKiller = beyond?.roles.find((entry) => entry.playerId === voterId)?.role === "impostor";
                           return voter ? (
-                            <span key={voterId} className={cn("block size-7 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)] sm:size-9", isKiller ? "bg-tomato" : "bg-paper", seat < 72 && "size-6 sm:size-6")}>
+                            <span key={voterId} style={at > 0 ? { marginTop: step } : undefined} className={cn("block size-7 overflow-hidden rounded-full shadow-[0_0.1rem_0.3rem_rgb(10_4_6/0.6)] sm:size-9", isKiller ? "bg-tomato" : "bg-paper", isSmall && "size-6 sm:size-6")}>
                               <Puppet seed={voter.avatar.seed} imageUrl={voter.avatar.imageUrl} idle={false} sizes="36px" />
                               <span className="sr-only">{voter.name} marcou esta casa</span>
                             </span>

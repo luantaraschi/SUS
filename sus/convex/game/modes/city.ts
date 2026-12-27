@@ -8,6 +8,7 @@ import {
   hasKillersToStart,
   isAsleepForGood,
   isCityOver,
+  isSettled,
   living,
   namedBallots,
   tellDay,
@@ -90,7 +91,7 @@ export const cityMode: ModeDefinition = {
   dealAt: "deal",
   dealRoles: dealCity,
   // Somebody leaving must not end the city: it would tell what they were.
-  canGoOn: (table) => living(table).length >= 2 && hasKillersToStart(table),
+  canGoOn: (table) => isSettled(table) || (living(table).length >= 2 && hasKillersToStart(table)),
   winsBySide: true,
   phases: {
     intro: intro("deal"),

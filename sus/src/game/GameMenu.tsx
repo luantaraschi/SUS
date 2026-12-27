@@ -87,7 +87,8 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const { isKnockout = false } = modeInfo(room.modeId);
   // Out of the city, the host leaves the choices, and the talk before them, to the living. The server refuses it too.
   const isForTheLiving = round !== null && (round.gate.kind === "pick" || round.gate.kind === "vote" || round.callVote !== null);
-  const isAway = Boolean(round?.city && (my?.city?.isGhost || my?.hasLeft));
+  const hasLiving = players.some((player) => !player.isBot && round?.participantIds.includes(player.id) && !round.city?.fallen.some((entry) => entry.playerId === player.id) && !(player.id === me.id && my?.hasLeft));
+  const isAway = Boolean(round?.city && (my?.city?.isGhost || my?.hasLeft)) && hasLiving;
   const skip = round && !(isAway && isForTheLiving) ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.city && CITY_SKIP[round.phase]) || (round.quiz && round.phase === "reveal" ? SKIP_READING : SKIP[round.phase])) : null;
 
   const ask = (next: Question) => {

@@ -61,10 +61,23 @@ function subline(winners: Standing[], side: number): string {
 
 type Speech = { title: string; note: string };
 
+/** Over several rounds, somebody of the other side may end up with the most points. The win is still not theirs. */
+function sideSpeech(leaders: Standing[], side: Standing[], meId?: string): Speech {
+  const isAlone = side.length === 1;
+  const names = side.map(({ player }) => player.name);
+  const most = `Mais pontos: ${listNames(leaders.map(({ player }) => player.name))}, com ${leaders[0].score}`;
+  return {
+    title: isAlone ? `${side[0].player.id === meId ? "Você" : names[0]} levou!` : side.length > 3 ? "Vitória do time!" : `${listNames(names)} levaram!`,
+    note: `${isAlone ? "Foi quem mais esteve do lado vencedor" : `${side.length} pessoas do lado que mais venceu`}. ${most}`,
+  };
+}
+
 /** What the podium announces, on the screen and in the picture. */
 export function speechOf(standings: Standing[], isKnockout: boolean, meId?: string): Speech {
   const winners = stepsOf(standings)[0]?.standings ?? [];
-  if (!isKnockout || winners.length === 0) return { title: headline(winners, meId), note: subline(winners, standings.filter((entry) => entry.isWinner).length) };
+  const side = standings.filter((entry) => entry.isWinner);
+  if (side.length > 0 && winners.some((entry) => !entry.isWinner)) return sideSpeech(winners, side, meId);
+  if (!isKnockout || winners.length === 0) return { title: headline(winners, meId), note: subline(winners, side.length) };
   const { player, score } = winners[0];
   if (score === 0) return { title: "Apagou tudo!", note: "Ninguém ficou de pé. O palco está no escuro." };
   if (winners.length > 1) return { title: "Ninguém se apaga!", note: "Ninguém perdeu a última lâmpada, e a luz ficou dividida." };

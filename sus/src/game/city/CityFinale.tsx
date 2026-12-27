@@ -50,6 +50,22 @@ export function CityFinale({ result, startedAt }: { result: ResultView; startedA
   const pageAt = from.at + (at === from.page ? 0 : marks[at - from.page - 1]);
   const turn = (to: number) => setFrom({ page: Math.max(0, Math.min(pages.length - 1, to)), at: serverNow() });
 
+  const scroller = useRef<HTMLDivElement>(null);
+  const [isCut, setIsCut] = useState(false);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el?.firstElementChild) return;
+    const look = () => setIsCut(el.scrollHeight - el.clientHeight - el.scrollTop > 8);
+    const observer = new ResizeObserver(look);
+    observer.observe(el);
+    observer.observe(el.firstElementChild);
+    el.addEventListener("scroll", look, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", look);
+    };
+  }, [at]);
+
   const before = useRef(at);
   useEffect(() => {
     if (before.current !== at) playSfx("answerFlip", { gain: 0.6 });
@@ -80,7 +96,14 @@ export function CityFinale({ result, startedAt }: { result: ResultView; startedA
           ))}
         </div>
       )}
-      <div className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain">
+      <div
+        ref={scroller}
+        className={cn(
+          "no-scrollbar relative min-h-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain",
+          // Faded at the edge: there is more below.
+          isCut && "mask-[linear-gradient(#000_calc(100%-2.5rem),transparent)]",
+        )}
+      >
         <m.div
           key={at}
           initial={{ opacity: 0, x: 36 }}

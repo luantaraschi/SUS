@@ -20,7 +20,7 @@ import {
   type LiveTable,
 } from "./machine.js";
 import { decodeInk } from "./ink.js";
-import { hasFallen, isOutOfCity } from "./city.js";
+import { hasFallen, mustNotHurry } from "./city.js";
 import { MODES } from "./modes/index.js";
 import { isVoter, seatOf } from "./modes/shared.js";
 import {
@@ -264,7 +264,7 @@ export const toggleCallVote = mutation({
     const table = await loadTable(ctx, caller.room);
     const target = table && ballotToCall(table);
     if (!table || !target || isStale(table, args.seenAt)) return null;
-    if (caller.isHost && !isOutOfCity(table, caller.player._id)) {
+    if (caller.isHost && !mustNotHurry(table, caller.player._id)) {
       await openBallot(ctx, table, target);
     } else {
       const seat = seatOf(table, caller.player._id);
@@ -385,7 +385,7 @@ export const hostSkip = mutation({
     if (Date.now() - openedAt < SKIP_DEBOUNCE_MS) return null;
     // Ending the talk opens the ballot, so it belongs with the choices.
     const isForTheLiving = spec.gate === "pick" || spec.gate === "vote" || spec.callVoteTo !== undefined;
-    if (isForTheLiving && isOutOfCity(table, player._id)) fail("Agora é com os vivos. Quem está fora da cidade não apressa ninguém.");
+    if (isForTheLiving && mustNotHurry(table, player._id)) fail("Agora é com os vivos. Quem está fora da cidade não apressa ninguém.");
     if (spec.leastMs !== undefined && Date.now() - openedAt < spec.leastMs) fail("A noite mal começou. Espere mais um pouco.");
     await forceAdvance(ctx, table);
     await maybeAdvance(ctx, room._id);

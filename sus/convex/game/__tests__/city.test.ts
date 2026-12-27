@@ -361,6 +361,23 @@ describe("ghosts", () => {
     expect(await game.phase()).toBe("night");
   });
 
+  test("a host who is gone may hurry a city where only bots are left", async () => {
+    const game = await Game.open(["Ana", "Bia"], { modeId: "city", bots: 6 });
+    await game.start();
+    await game.waitFor("discussion");
+    const take = async (names: string[]) => {
+      const ids = await Promise.all(names.map((name) => game.id(name)));
+      const round = await game.round();
+      const fallen = ids.map((playerId) => ({ playerId, night: 1, how: "night" as const }));
+      await game.t.run(async (ctx) => await ctx.db.patch("gameRounds", round._id, { city: { ...round.city!, fallen } }));
+    };
+    await take(["Ana"]);
+    await expect(game.skip("Ana")).rejects.toThrow("vivos");
+    await take(["Ana", "Bia"]);
+    await game.skip("Ana");
+    expect(await game.phase()).toBe("voting");
+  });
+
   test("scare the stage later, without saying who, and not all the time", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.4);
     const game = await haunted();
@@ -581,6 +598,37 @@ describe("a whole city", () => {
     expect(await game.score("Caio")).toBe(3);
     expect(await game.score("Ana")).toBe(0);
     await game.waitFor("results");
+  });
+
+  /** Five people, one killer, and a second night that leaves the killer with one other person. */
+  async function lastMorning() {
+    const game = await asleep(TABLE.slice(0, 5), { Ana: "angel", Bia: "detective", Caio: "impostor" });
+    await sleep(game, { Caio: "Bia" });
+    await ballot(game, { Ana: "Edu", Caio: "Edu", Duda: "Edu", Edu: null });
+    await game.waitFor("night");
+    for (const [name, target] of [["Caio", "Duda"], ["Ana", "Ana"]] as const) await game.pick(name, target);
+    await game.waitFor("dawn");
+    return game;
+  }
+
+  test("a night that won it stays won, even if the last innocent walks out during the morning", async () => {
+    for (const isTold of [true, false]) {
+      const game = await lastMorning();
+      if (isTold) await game.wait(5000);
+      await game.t.mutation(api.game.lobby.leave, game.who("Ana"));
+      expect(await game.phase()).toBe("dawn");
+      await game.waitFor("results", 20_000);
+      const { result } = (await game.view("Caio")).round!;
+      expect(result!.outcome).toBe("killersWon");
+      expect(await game.score("Caio")).toBe(3);
+    }
+  });
+
+  test("a morning skipped before the paper opens still counts who the night took", async () => {
+    const game = await lastMorning();
+    await game.skip("Ana");
+    expect(await game.phase()).toBe("results");
+    expect((await game.view("Ana")).round!.result!.outcome).toBe("killersWon");
   });
 
   test("ends after three nights in a row when nobody does anything", async () => {

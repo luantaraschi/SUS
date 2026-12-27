@@ -47,6 +47,13 @@ export const isOutOfCity = (table: Table, playerId: PlayerId): boolean =>
   table.round.city !== undefined &&
   table.seats.some((seat) => seat.playerId === playerId && (seat.isOut || hasFallen(table, playerId)));
 
+/**
+ * Out of the city, a person leaves the choices, and the talk before them, to
+ * the living. With only bots left in there, nobody would be hurried.
+ */
+export const mustNotHurry = (table: Table, playerId: PlayerId): boolean =>
+  isOutOfCity(table, playerId) && living(table).some((seat) => !seat.isBot);
+
 /** Whom the city itself sent away. They are ghosts for good, even if they close the door and come back. */
 export const wasTaken = (round: Pick<Doc<"gameRounds">, "city">, playerId: PlayerId): boolean =>
   round.city?.fallen.some((entry) => entry.playerId === playerId && entry.how !== "left") ?? false;
@@ -293,6 +300,12 @@ export function winnerOf(table: Table): "city" | "killers" | null {
   if (killers === 0) return "city";
   return killers >= up.length - killers ? "killers" : null;
 }
+
+/** The last night or day already decided it. Who walks out from here on changes nothing. */
+export const isSettled = (table: Table): boolean => {
+  const round = { ...table.round, ...tellNight(table.round) };
+  return winnerOf({ ...table, round: { ...round, ...tellDay(round) } }) !== null;
+};
 
 export const isCityOver = (table: Table): boolean =>
   winnerOf(table) !== null || cityOf(table.round).night >= MAX_NIGHTS;
