@@ -43,7 +43,7 @@ function KindSign() {
     <div className={css.sign}>
       <KindArt kind={orders.kind} className="w-12 sm:w-16" />
       <p className="leading-none">
-        <span className="display block text-balance text-2xl text-tungsten sm:text-3xl [@media(min-width:40rem)_and_(max-height:44rem)]:text-[1.4rem]">{KINDS[orders.kind].call}</span>
+        <span className="display block text-balance text-2xl text-tungsten sm:text-3xl [@media(min-width:40rem)_and_(max-height:44rem)]:text-[1.4rem] flat:text-2xl">{KINDS[orders.kind].call}</span>
         <span className="mt-0.5 block text-base font-medium text-sand sm:text-lg">
           Gesto {orders.index} de {orders.total}
         </span>

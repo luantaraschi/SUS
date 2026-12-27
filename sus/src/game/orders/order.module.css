@@ -15,8 +15,9 @@
   flex-shrink: 0;
 }
 
-/* Low windows: the envelope keeps the height, and the rest stands at its sides. */
-@media (min-width: 40rem) and (max-height: 44rem) {
+/* Low windows: the envelope keeps the height, and the rest stands at its sides. Lower
+   still (`flat`), Deal.tsx gives them a column of their own. */
+@media (min-width: 40rem) and (min-height: 27.01rem) and (max-height: 44rem) {
   .sign,
   .beside {
     position: absolute;
