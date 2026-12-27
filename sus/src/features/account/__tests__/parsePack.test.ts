@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SCALE_PACKS } from "../../../../convex/defaultScalePacks";
+import { DEFAULT_ORDER_PACKS } from "../../../../convex/defaultOrderPacks";
+import { ORDER_LENGTH } from "../../../../convex/game/orders";
 import { joinPoles, POLE_LENGTH } from "../../../../convex/game/scale";
 import { draftFrom } from "../packDraft";
 import { formatPack, PACK_LIMITS, parsePack, type PackKind } from "../parsePack";
@@ -199,7 +201,7 @@ describe("parsePack, rulers", () => {
 describe("draftFrom", () => {
   it("brings every kind back, and falls back to words for one it never heard of", () => {
     const read = (kind: string) => draftFrom(JSON.stringify({ packId: null, title: "Bar", kind, text: "Praia / Piscina" }))?.kind;
-    expect(["word", "question", "pair", "scale", "drawing"].map(read)).toEqual(["word", "question", "pair", "scale", "word"]);
+    expect(["word", "question", "pair", "scale", "order", "drawing"].map(read)).toEqual(["word", "question", "pair", "scale", "order", "word"]);
   });
 
   it("starts clean when the draft is broken", () => {
@@ -242,5 +244,46 @@ describe("formatPack", () => {
     expect(strip(parsePack(formatPack(rulers, "scale"), "scale"))).toEqual(rulers);
     expect(formatPack(sisters.slice(0, 1), "pair")).toBe("Praia / Piscina");
     expect(strip(parsePack(formatPack(sisters, "pair"), "pair"))).toEqual(sisters);
+  });
+});
+
+describe("parsePack, orders", () => {
+  it.each([
+    ["Aponte: quem chega atrasado", "point", "quem chega atrasado"],
+    ["Aponte para quem chega atrasado", "point", "quem chega atrasado"],
+    ["- aponte pra quem chega atrasado", "point", "quem chega atrasado"],
+    ["Apontar: para quem chega atrasado", "point", "quem chega atrasado"],
+    ["Aponte pro mais alto", "point", "o mais alto"],
+    ["quem chega atrasado | apontar", "point", "quem chega atrasado"],
+    ["point\tquem chega atrasado", "point", "quem chega atrasado"],
+    ["Careta: quem viu a conta", "face", "quem viu a conta"],
+    ["Faça cara de quem viu a conta", "face", "quem viu a conta"],
+    ["Careta: cara de quem viu a conta", "face", "quem viu a conta"],
+    ["3) Dedos: quantos ex você tem", "fingers", "quantos ex você tem"],
+    ["Mostre nos dedos quantos ex você tem", "fingers", "quantos ex você tem"],
+    ["Mostre com os dedos quantos ex você tem", "fingers", "quantos ex você tem"],
+    ["Mostre quantos ex você tem", "fingers", "quantos ex você tem"],
+  ])("reads %j", (line, kind, text) => {
+    expect(pairs(line, "order")).toEqual([[text, kind, true]]);
+  });
+
+  it("says what is missing, too long or repeated", () => {
+    const long = "a".repeat(ORDER_LENGTH + 3);
+    const text = ["quem chega atrasado", "Aponte:", `Dedos: ${long}`, "Careta: dor de dente", "careta: Dor de dente"].join("\n");
+    expect(parsePack(text, "order").map(({ problem }) => problem)).toEqual([
+      "É de apontar, de careta ou de dedos? Comece a linha com Aponte, Careta ou Dedos.",
+      "Faltou o resto da ordem.",
+      `A ordem passou 3 do limite de ${ORDER_LENGTH} letras.`,
+      null,
+      "Repetida. Já apareceu mais acima.",
+    ]);
+  });
+
+  it("puts every order of the house back on the desk as it was", () => {
+    for (const { items } of DEFAULT_ORDER_PACKS) {
+      const saved = items.map(({ kind, text }) => ({ content: text, hint: kind }));
+      const read = parsePack(formatPack(saved, "order"), "order");
+      expect(read.map(({ content, hint, problem }) => ({ content, hint, problem }))).toEqual(saved.map((item) => ({ ...item, problem: null })));
+    }
   });
 });
