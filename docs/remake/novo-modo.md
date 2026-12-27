@@ -25,8 +25,9 @@ Modo sem impostor e sem pontos usa `isKnockout: true`: a rodada tira vidas (`con
 
 Modo com papéis próprios e várias noites numa rodada só tem como exemplo `modes/city.ts`, com as regras em `convex/game/city.ts`, os textos e tempos em `gazette.ts` e a visão em `cityView.ts`. O que ele usa e outro modo pode reaproveitar:
 - `dealRoles` sorteia papéis além de `impostor` e `crew`, e `canGoOn` troca a regra de quando a rodada é anulada.
-- `gate: "pick"` espera a escolha de cada pessoa em `eligible`. `leastMs` segura a fase por um tempo mínimo, para a pressa de alguém não contar nada.
+- `gate: "pick"` espera a escolha de cada pessoa em `eligible`. `leastMs` segura a fase por um tempo mínimo, para a pressa de alguém não contar nada, e vale também para o host. Com esse `gate`, `doneIds` só leva a própria pessoa, e a mesa recebe `doneCount`.
 - `revealAt` e `tell` guardam o que a fase já decidiu e só gravam na visão na hora de contar. Use sempre que o resultado existir antes de a mesa poder saber.
+- `winsBySide` dá a vitória ao lado inteiro, a partir do motivo de ponto `winSide`, em vez de a quem somou mais.
 - `isHushed` fecha a conversa dos vivos, `isHaunted` libera os sustos e `canAbstain` aceita voto em ninguém.
 - `content: null` é modo sem pacote. Na sala, `playbill` em `src/game/modes.ts` ocupa o lugar do pacote.
 
