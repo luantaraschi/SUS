@@ -110,7 +110,9 @@ describe("asking", () => {
     const { offers } = (await game.round()).quiz!.turns[0]!;
     if (how === "leaves") await leave(game, asker);
     if (how === "drops") await game.drop(asker);
-    await game.waitFor("answering", 60_000);
+    if (how === "runs out of time") await game.waitFor("answering", 60_000);
+    // Nobody waits for the clock of a person who is gone.
+    expect((await game.round()).phase).toBe("answering");
     const turn = (await game.round()).quiz!.turns[0]!;
     expect(offers).toContain(turn.text);
     expect(turn).toMatchObject({ isHouse: true, offers: [] });
@@ -136,8 +138,10 @@ describe("asking", () => {
   });
 
   test("ready questions come from the pack and from the general ones, whatever the name", () => {
-    const offers = pickOffers(readyFor("comidas"), [], new Set(), Math.random);
-    expect(offers.map(({ pack }) => pack).sort()).toEqual(["comidas", "comidas", null, null]);
+    for (let time = 0; time < 50; time += 1) {
+      const offers = pickOffers(readyFor("comidas"), [], new Set(), Math.random);
+      expect(offers.map(({ pack }) => pack).sort()).toEqual(["comidas", "comidas", null, null]);
+    }
     expect(pickOffers(readyFor(null), [], new Set(), Math.random).every(({ pack }) => pack === null)).toBe(true);
     // Everything was shown once: the oldest come back, minus what was asked.
     const ids = readyFor(null).map(({ id }) => id);

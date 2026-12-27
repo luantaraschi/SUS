@@ -41,9 +41,8 @@ export function pickOffers(
   random: Random
 ): ReadyQuestion[] {
   const age = new Map(shown.map((id, index) => [id, index]));
-  const open = shuffle(bank.filter((entry) => !asked.has(entry.text)), random).sort(
-    (a, b) => (age.get(a.id) ?? -1) - (age.get(b.id) ?? -1)
-  );
+  const order = ({ id, pack }: ReadyQuestion) => age.get(id) ?? (pack === null ? -2 : -1);
+  const open = shuffle(bank.filter((entry) => !asked.has(entry.text)), random).sort((a, b) => order(a) - order(b));
   const ofPack = open.filter((entry) => entry.pack !== null && !age.has(entry.id)).slice(0, OFFERS / 2);
   const rest = open.filter((entry) => !ofPack.includes(entry));
   return shuffle([...ofPack, ...rest.slice(0, OFFERS - ofPack.length)], random);

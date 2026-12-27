@@ -215,7 +215,7 @@ async function act(player) {
   if (ASKS && /Pergunta \d+\/\d+/.test(phase)) {
     await askTable(player);
     const box = page.getByPlaceholder("Escreva sua resposta");
-    if ((await box.count()) && (await box.isEditable({ timeout: 200 })) && !(await box.inputValue({ timeout: 200 }))) {
+    if ((await box.count()) && (await box.isEditable({ timeout: 200 }).catch(() => false)) && !(await box.inputValue({ timeout: 200 }).catch(() => "x"))) {
       const { turns } = viewsOf(player).at(-1).round.quiz;
       await box.fill(`Resposta ${turns.length} de ${player.name}`, { timeout: 400 });
       await tap(page, "Entregar", 1000);
