@@ -1,5 +1,5 @@
 /** Everything about the ruler from 0 to 10 that is not a phase. Used by the server and by the pack editor. */
-import { clueLeaksWord, normalizeText } from "./text.js";
+import { clueLeaksWord, normalizeText } from "./text";
 
 export const TOP = 10;
 /** How many numbers the hint leaves on the table. */
