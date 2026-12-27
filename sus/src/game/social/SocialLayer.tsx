@@ -10,10 +10,10 @@ import { FeltDefs } from "./FeltIcon";
 import { History } from "./History";
 import { Overlay } from "./Overlay";
 import { ThrowMenu } from "./ThrowTray";
-import { useSocial } from "./useSocial";
+import { isGhostNow, useSocial } from "./useSocial";
 
 /** Phases where tapping a puppet already means something else. */
-const TAP_IS_VOTE: readonly PhaseId[] = ["voting", "runoff"];
+const TAP_IS_VOTE: readonly PhaseId[] = ["voting", "runoff", "night"];
 /** Phases that own the whole frame. Puppets can still be hit. */
 const HUSHED: readonly PhaseId[] = ["intro", "verdict"];
 const CONTROLS = "button, a, label, input, textarea, select, [role=button], [role=radio], [role=option], [data-no-throw]";
@@ -25,7 +25,7 @@ const CONTROLS = "button, a, label, input, textarea, select, [role=button], [rol
  */
 export function SocialLayer({ className }: { className?: string }) {
   const game = useGame();
-  const { me, players, round, room, nameOf } = game;
+  const { me, my, players, round, room, nameOf } = game;
   const phase = room.status === "playing" ? (round?.phase ?? null) : null;
   const seq = round?.phaseSeq ?? 0;
   const { events, typingIds, send, setTyping } = useSocial();
@@ -40,8 +40,10 @@ export function SocialLayer({ className }: { className?: string }) {
 
   const others = useMemo(() => players.filter((player) => player.id !== me.id), [players, me.id]);
   const unread = events.filter((event) => event.kind === "text" && event.playerId !== me.id && event.sentAt > readAt).length;
-  const hushed = phase !== null && HUSHED.includes(phase);
-  const canTap = phase === null || !TAP_IS_VOTE.includes(phase);
+  const isGhostly = isGhostNow(my, round);
+  // At night the living keep quiet, all of them, whatever they are.
+  const hushed = phase !== null && (HUSHED.includes(phase) || (phase === "night" && !isGhostly));
+  const canTap = !isGhostly && (phase === null || !TAP_IS_VOTE.includes(phase));
 
   function show(next: typeof panel) {
     setPanel(next);
@@ -94,7 +96,7 @@ export function SocialLayer({ className }: { className?: string }) {
     latest && latest.sentAt > readAt && latest.playerId !== me.id && (latest.kind === "text" || latest.targetId === me.id)
       ? narrate(latest, nameOf)
       : null;
-  const line = { draft, onDraft: setDraft, send, setTyping };
+  const line = { draft, onDraft: setDraft, send, setTyping, isGhostly };
 
   return (
     <>

@@ -3,6 +3,7 @@
 import { Menu } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { Countdown, IconButton } from "@/ui";
 import { useRound } from "./GameProvider";
 import { Bulbs } from "./lives/Bulbs";
@@ -32,9 +33,9 @@ export function TopBar({ title }: { title: string }) {
       {endsAt ? <Countdown key={endsAt} startedAt={startedAt} endsAt={endsAt} /> : <span className="h-14 max-sm:w-1" />}
       <div className="min-w-0 flex-1 sm:text-center">
         <h1 className="display display-shadow truncate text-[min(6.7vw,1.9rem)] sm:text-4xl">{title}</h1>
-        <p className="text-base font-medium leading-tight text-sand">
-          Rodada {round.number}
-          {round.lives ? <StillLit count={round.lives.filter(({ left, lost }) => left > 0 || (lost && round.phase === "reveal")).length} /> : ` de ${room.settings.rounds}`}
+        <p className={cn("text-base font-medium leading-tight text-sand", round.city && "max-[24rem]:text-sm max-[24rem]:leading-tight")}>
+          {round.city ? <CityClock /> : `Rodada ${round.number}`}
+          {round.city ? null : round.lives ? <StillLit count={round.lives.filter(({ left, lost }) => left > 0 || (lost && round.phase === "reveal")).length} /> : ` de ${room.settings.rounds}`}
         </p>
       </div>
       <div className="flex w-[6.1rem] shrink-0 justify-end sm:w-auto">
@@ -51,6 +52,16 @@ export function TopBar({ title }: { title: string }) {
       {touched ? <GameMenu open={open} onOpenChange={setOpen} /> : null}
     </header>
   );
+}
+
+/** Which night or day it is and how many the table still counts in, or which city when there are more. */
+function CityClock() {
+  const { round, room } = useRound();
+  const { night, fallen } = round.city!;
+  const when = night === 0 ? "Antes da primeira noite" : round.phase === "results" ? `Durou ${night} ${night === 1 ? "noite" : "noites"}` : `${round.phase === "night" ? "Noite" : "Dia"} ${night}`;
+  if (room.settings.rounds > 1) return `Cidade ${round.number} de ${room.settings.rounds}, ${when.toLowerCase()}`;
+  const left = round.participantIds.filter((id) => !fallen.some((entry) => entry.playerId === id)).length;
+  return night === 0 || round.phase === "results" ? when : `${when}, ${left} na cidade`;
 }
 
 /** How many are left: in the reveal a blank only counts once the paper was read. On a phone the bulb stands for the word. */

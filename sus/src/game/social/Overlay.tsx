@@ -25,7 +25,7 @@ export function Overlay({ typingIds, meId, nameOf }: { typingIds: readonly strin
       <AnimatePresence>
         {acts.map((act) =>
           act.kind === "text" ? (
-            <Bubble key={act.key} playerId={act.playerId} name={nameOf(act.playerId)} mine={act.mine}>
+            <Bubble key={act.key} playerId={act.playerId} name={nameOf(act.playerId)} mine={act.mine} ghostly={act.isGhostly}>
               {act.text}
             </Bubble>
           ) : act.kind === "emoji" ? (
@@ -61,8 +61,8 @@ function Pinned({ playerId, placement, quiet, className, children }: { playerId:
   );
 }
 
-function Bubble({ playerId, name, mine, quiet, children }: { playerId: string; name: string; mine: boolean; quiet?: boolean; children: ReactNode }) {
-  const paint = mine ? "bg-tungsten" : "bg-paper";
+function Bubble({ playerId, name, mine, ghostly, quiet, children }: { playerId: string; name: string; mine: boolean; ghostly?: boolean; quiet?: boolean; children: ReactNode }) {
+  const paint = ghostly ? "bg-[#cfe0e6]" : mine ? "bg-tungsten" : "bg-paper";
   return (
     <Pinned playerId={playerId} placement="bubble" quiet={quiet} className="w-max max-w-[min(20rem,86vw)]">
       <m.div
@@ -71,7 +71,7 @@ function Bubble({ playerId, name, mine, quiet, children }: { playerId: string; n
         exit={{ scale: 0.7, y: 6, opacity: 0, transition: { duration: 0.16 } }}
         transition={POP}
         style={{ transformOrigin: "var(--tail, 80%) 100%" }}
-        className="relative text-ink"
+        className={cn("relative text-ink", ghostly && "opacity-85")}
       >
         {/* When it climbs over a neighbour, a cord still ties it to its owner. */}
         <span

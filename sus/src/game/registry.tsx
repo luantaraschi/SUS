@@ -1,12 +1,14 @@
 import type { ComponentType } from "react";
 import type { PhaseId, PlayerId, RoundView } from "../../convex/game/types";
 import { Answering } from "./phases/Answering";
+import { Dawn } from "./phases/Dawn";
 import { Deal } from "./phases/Deal";
 import { Discussion } from "./phases/Discussion";
 import { Drawing } from "./phases/Drawing";
 import { Duel } from "./phases/Duel";
 import { Guess } from "./phases/Guess";
 import { Intro } from "./phases/Intro";
+import { Night } from "./phases/Night";
 import { Results } from "./phases/Results";
 import { Reveal } from "./phases/Reveal";
 import { Speaking } from "./phases/Speaking";
@@ -59,7 +61,9 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   },
   answering: { title: "Responda", Screen: Answering, cast: "ledge", slim: (round) => isCrowded(round, round.participantIds.length) },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
-  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
+  night: { title: "A cidade dorme", Screen: Night, cast: "screen" },
+  dawn: { title: "Amanheceu", Screen: Dawn, cast: "ledge", slim: (round) => round.participantIds.length > 6 },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || round.city !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
   duel: {
     title: "Duelo",

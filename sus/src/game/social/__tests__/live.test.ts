@@ -17,6 +17,7 @@ const event = (id: string, patch: Partial<StageEvent> = {}): StageEvent => ({
   text: "oi",
   targetId: null,
   sentAt: Date.now(),
+  isGhostly: false,
   ...patch,
 });
 

@@ -79,8 +79,9 @@ export function Lobby() {
       <RoomCode code={code} invite={invite} className={css.code} />
       <ModeRack mode={desk.mode} canEdit={isHost} onChange={desk.changeMode} className={css.modes} />
       <Ticket
-        packTitle={desk.pack?.title ?? null}
-        packSize={desk.pack ? packSize(desk.pack.count, desk.mode) : null}
+        hasPack={desk.mode.content !== null}
+        packTitle={desk.mode.playbill?.title ?? desk.pack?.title ?? null}
+        packSize={desk.mode.playbill?.note ?? (desk.pack ? packSize(desk.pack.count, desk.mode) : null)}
         lines={summarize(desk.mode, desk.settings, masterName, people.length)}
         canEdit={isHost}
         onOpenPack={() => {

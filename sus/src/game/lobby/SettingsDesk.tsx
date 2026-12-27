@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import { Stepper, Toggle } from "@/ui";
 import { formatTime, packSize, sayKnockout } from "./format";
+import { capitalize, type ModeInfo } from "../modes";
 import css from "./lobby.module.css";
 import type { SettingKey } from "../modes";
 import type { Desk } from "./useDesk";
@@ -20,6 +21,8 @@ type Props = {
   /** Beside the stage, where every line counts. */
   compact?: boolean;
 };
+
+const roundsLabel = ({ roundName }: ModeInfo) => (roundName ? capitalize(roundName.many) : "Rodadas");
 
 /** The host turns the knobs, everybody else reads the programme. */
 export function SettingsDesk(props: Props) {
@@ -58,7 +61,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
   const knobs: Record<SettingKey, ReactNode> = {
     masterId: <MasterPicker people={people} value={settings.masterId} onChange={(masterId) => changeSettings({ masterId })} />,
     rounds: (
-      <Stepper label="Rodadas" value={settings.rounds} min={LIMITS.minRounds} max={LIMITS.maxRounds} onChange={(rounds) => changeSettings({ rounds })} />
+      <Stepper label={roundsLabel(desk.mode)} value={settings.rounds} min={LIMITS.minRounds} max={LIMITS.maxRounds} onChange={(rounds) => changeSettings({ rounds })} />
     ),
     impostors: (
       <Stepper
@@ -124,7 +127,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
 
   return (
     <div className="flex flex-col">
-      <button
+      {desk.mode.content === null ? null : <button
         type="button"
         onClick={() => {
           playSfx("tap");
@@ -144,7 +147,7 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
           Trocar
           <ChevronRight aria-hidden className="size-5" strokeWidth={3} />
         </span>
-      </button>
+      </button>}
       {desk.mode.settings.map((key) => (
         <div key={key} className={compact ? undefined : "py-1"}>
           {knobs[key]}
@@ -213,7 +216,7 @@ function Programme({ desk, people }: Props) {
   const { settings } = desk;
   const text: Record<SettingKey, [string, string]> = {
     masterId: ["Mestre", people.find((player) => player.id === settings.masterId)?.name ?? "Um por rodada"],
-    rounds: ["Rodadas", String(settings.rounds)],
+    rounds: [roundsLabel(desk.mode), String(settings.rounds)],
     impostors: ["Impostores", String(settings.impostors)],
     hintLevel: ["Dica para o SUS", settings.hintLevel === "hint" ? "Tem" : "Não tem"],
     lastChance: ["Última chance", settings.lastChance ? "Vale" : "Não vale"],
@@ -225,7 +228,8 @@ function Programme({ desk, people }: Props) {
     votingTime: ["Votação", formatTime(settings.votingTime)],
     maxPlayers: ["Lugares", `${people.length} de ${settings.maxPlayers}`],
   };
-  const rows: [string, string][] = [["Pacote", desk.pack?.title ?? " "], ...desk.mode.settings.map((key) => text[key])];
+  const pack: [string, string][] = desk.mode.content === null ? [] : [["Pacote", desk.pack?.title ?? " "]];
+  const rows: [string, string][] = [...pack, ...desk.mode.settings.map((key) => text[key])];
   if (desk.mode.isKnockout) rows.push(["Duração", sayKnockout(people.length, settings)]);
   return (
     <dl>

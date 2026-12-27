@@ -30,10 +30,10 @@ function spotFor(box: DOMRect): Spot {
  * Hold to keep the card up; a short tap shows it for a moment by itself.
  */
 export function PeekSecret({ className, label = "Espiar" }: { className?: string; label?: string }) {
-  const { my, room, round, nameOf } = useRound();
+  const { my, me, room, round, nameOf } = useRound();
   const { open, bind } = useHold({ tapMs: 2600 });
   const [spot, setSpot] = useState<Spot | null>(null);
-  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as Parameters<typeof nameOf>[0]), round.scale);
+  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as Parameters<typeof nameOf>[0]), round.scale, me.id);
   if (!copy) return null;
 
   const place = (el: HTMLElement) => setSpot(spotFor(el.getBoundingClientRect()));

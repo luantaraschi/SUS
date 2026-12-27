@@ -33,7 +33,8 @@ export function CallVote({ quiet = false, children }: { quiet?: boolean; childre
 
   if (!round.callVote) return children ? <div className="flex justify-center">{children}</div> : null;
   const asked = callers.includes(me.id);
-  const canAsk = isHost || my.role === "crew" || my.role === "impostor" || my.role === "juror";
+  const isGhost = my.city?.isGhost ?? false;
+  const canAsk = isGhost ? false : isHost || my.city !== null || my.role === "crew" || my.role === "impostor" || my.role === "juror";
   const others = callers.filter((id) => id !== me.id).map(nameOf);
   const label = isHost ? "Abrir votação" : asked ? "Mudei de ideia" : "Quero votar";
   const slips = <Slips count={count} needed={needed} small={quiet} />;
@@ -44,7 +45,9 @@ export function CallVote({ quiet = false, children }: { quiet?: boolean; childre
         <div className="flex min-h-6 items-center justify-between gap-3 text-base font-medium">
           <p aria-live="polite" className="min-w-0 leading-tight text-paper [overflow-wrap:anywhere]">
             {count === 0
-              ? isHost
+              ? isGhost
+                ? "Os vivos decidem quando votar."
+                : isHost
                 ? "Quando a mesa quiser, abra a urna."
                 : "Já tem certeza? Chame a votação."
               : asked
@@ -66,7 +69,7 @@ export function CallVote({ quiet = false, children }: { quiet?: boolean; childre
               if (isHost) setChecking(true);
               else void toggle({ seenAt: round.phaseStartedAt });
             }}
-            className={cn("min-h-16 min-w-0 flex-1 whitespace-nowrap text-2xl", quiet && "flex-col gap-1.5 px-3 text-xl")}
+            className={cn("min-h-16 min-w-0 flex-1 whitespace-nowrap text-2xl", quiet && "flex-col gap-1.5 px-3 text-xl", my.city && "max-[24rem]:px-2 max-[24rem]:text-xl max-[21rem]:text-lg")}
           >
             {label}
             {quiet ? slips : null}

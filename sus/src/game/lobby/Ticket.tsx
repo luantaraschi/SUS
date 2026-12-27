@@ -10,6 +10,7 @@ export function Ticket({
   packSize,
   lines,
   canEdit,
+  hasPack = true,
   onOpenPack,
   onOpenDesk,
   className,
@@ -19,6 +20,8 @@ export function Ticket({
   packSize: string | null;
   lines: [string, string];
   canEdit: boolean;
+  /** False when there is none to change, and that half only informs. */
+  hasPack?: boolean;
   onOpenPack: () => void;
   onOpenDesk: () => void;
   className?: string;
@@ -34,7 +37,7 @@ export function Ticket({
   );
   return (
     <div className={cn("paper mx-auto grid w-full max-w-md -rotate-[0.6deg] grid-cols-[2fr_3fr] min-[24rem]:grid-cols-[3fr_4fr] overflow-hidden", className)}>
-      {canEdit ? (
+      {canEdit && hasPack ? (
         <button type="button" onClick={onOpenPack} className={half} aria-label={`Trocar o pacote. Agora: ${packTitle ?? "carregando"}`}>
           {pack}
         </button>

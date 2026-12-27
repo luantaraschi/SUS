@@ -4,7 +4,7 @@
  * State lives in data attributes on <html> and CSS reacts to it, so a light
  * change never re-renders React. Call these from effects and event handlers.
  */
-export type Light = "warm" | "suspense" | "sus" | "party" | "out";
+export type Light = "warm" | "suspense" | "sus" | "party" | "out" | "night" | "dawn";
 export type Camera = "wide" | "close" | "tight";
 export type BurstKind = "confetti" | "fluff" | "ballots";
 

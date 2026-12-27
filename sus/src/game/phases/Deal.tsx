@@ -20,8 +20,8 @@ import { useHold } from "./opening/useHold";
  * same for every role: height, words, sound, timing.
  */
 export function Deal() {
-  const { my, room, round, nameOf } = useRound();
-  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as PlayerId), round.scale);
+  const { my, me, room, round, nameOf } = useRound();
+  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as PlayerId), round.scale, me.id);
   return copy ? <MyEnvelope copy={copy} /> : <Audience />;
 }
 
@@ -44,7 +44,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
           className={cn(styles.hold, "group mx-auto flex h-full cursor-pointer items-center justify-center rounded-felt outline-offset-[-4px]")}
         >
           <span className={cn("block transition-transform duration-200 ease-out", open && "scale-[1.015]")}>
-            <Envelope open={open} invite={!peeked} question={copy.isQuestion || copy.ruler !== undefined}>
+            <Envelope open={open} invite={!peeked} question={copy.isQuestion || copy.ruler !== undefined || copy.news !== undefined}>
               <SecretCard copy={copy} />
             </Envelope>
           </span>

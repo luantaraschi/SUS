@@ -17,7 +17,7 @@ const COUNT_FROM = LIMITS.chatLength - 25;
 const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 
 /** The line for text. Shared by the panel and the history sheet. */
-export function TalkLine({ draft, onDraft, send, setTyping, className }: { draft: string; onDraft: (text: string) => void; send: Send; setTyping: (on: boolean) => void; className?: string }) {
+export function TalkLine({ draft, onDraft, send, setTyping, isGhostly, className }: { isGhostly: boolean; draft: string; onDraft: (text: string) => void; send: Send; setTyping: (on: boolean) => void; className?: string }) {
   const ready = draft.trim().length > 0;
   const left = LIMITS.chatLength - draft.length;
 
@@ -34,9 +34,9 @@ export function TalkLine({ draft, onDraft, send, setTyping, className }: { draft
     <form onSubmit={submit} className={cn("flex items-end gap-2.5", className)}>
       <div className="relative min-w-0 flex-1">
         <TextField
-          label="Mensagem para a mesa"
+          label={isGhostly ? "Mensagem para os fantasmas" : "Mensagem para a mesa"}
           hideLabel
-          placeholder="Fala aí"
+          placeholder={isGhostly ? "Fala do além" : "Fala aí"}
           value={draft}
           maxLength={LIMITS.chatLength}
           autoComplete="off"
@@ -123,11 +123,13 @@ export type ComposerProps = {
   send: Send;
   setTyping: (on: boolean) => void;
   onHistory: () => void;
+  /** Out of the city: only the other ghosts hear, and nothing can be thrown from there. */
+  isGhostly: boolean;
   className?: string;
 };
 
 /** The button that talks, and the panel it pulls onto the stage. */
-export function Composer({ open, onOpenChange, hushed, unread, others, draft, onDraft, send, setTyping, onHistory, className }: ComposerProps) {
+export function Composer({ open, onOpenChange, hushed, unread, others, draft, onDraft, send, setTyping, onHistory, isGhostly, className }: ComposerProps) {
   const [aiming, setAiming] = useState(false);
   const [targetId, setTargetId] = useState<PlayerId | null>(null);
   const target = others.find((player) => player.id === targetId);
@@ -193,11 +195,12 @@ export function Composer({ open, onOpenChange, hushed, unread, others, draft, on
               />
             ) : (
               <div className="relative z-1 flex flex-col gap-2.5">
+                {isGhostly ? <p className="text-base font-semibold leading-tight text-sand">Conversa do além: só fantasma lê.</p> : null}
                 <Reactions send={send} />
-                <TalkLine {...{ draft, onDraft, send, setTyping }} />
+                <TalkLine {...{ draft, onDraft, send, setTyping, isGhostly }} />
                 <div className="-mb-1.5 flex justify-between gap-2">
                   <TextButton onClick={onHistory}>Ver a conversa</TextButton>
-                  {others.length > 0 ? <TextButton onClick={() => setAiming(true)}>Jogar algo</TextButton> : null}
+                  {others.length > 0 && !isGhostly ? <TextButton onClick={() => setAiming(true)}>Jogar algo</TextButton> : null}
                 </div>
               </div>
             )}

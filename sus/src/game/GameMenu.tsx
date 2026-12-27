@@ -26,6 +26,8 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
   drawing: { label: "Passar a vez", consequence: "O traço fica como está, e o lápis vai para a próxima pessoa." },
   answering: { label: "Fechar as respostas", consequence: "Quem ainda está escrevendo fica sem resposta nesta rodada." },
   reveal: { label: "Ir para o debate", consequence: "As respostas que faltam aparecem todas de uma vez." },
+  night: { label: "Acordar a cidade", consequence: "Amanhece agora, e quem ainda não escolheu fica sem escolha nesta noite." },
+  dawn: { label: "Ir para o debate", consequence: "O jornal fecha e a mesa começa a conversar." },
   discussion: { label: "Abrir a votação", consequence: "O debate acaba agora e a mesa inteira vai para a urna." },
   voting: { label: "Fechar a urna", consequence: "Quem ainda não votou fica sem voto nesta rodada." },
   duel: { label: "Fechar o duelo", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
@@ -38,6 +40,10 @@ const SKIP: Record<PhaseId, { label: string; consequence: string }> = {
 /** The same, where a blank costs a life and there are no points to lose. */
 const KNOCKOUT_SKIP: Partial<typeof SKIP> = {
   answering: { label: "Fechar as respostas", consequence: "Quem ainda não escreveu fica em branco e perde uma vida." },
+};
+
+const CITY_SKIP: Partial<typeof SKIP> = {
+  verdict: { label: "Pular o suspense", consequence: "A apuração acaba agora e a cidade segue." },
 };
 
 /** What "now" is for the host: the turn while people speak, the phase otherwise. */
@@ -72,7 +78,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const others = players.filter((player) => player.id !== me.id);
   const playing = room.status === "playing" && round !== null;
   const { isKnockout = false } = modeInfo(room.modeId);
-  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || SKIP[round.phase]) : null;
+  const skip = round ? ((isKnockout && KNOCKOUT_SKIP[round.phase]) || (round.city && CITY_SKIP[round.phase]) || SKIP[round.phase]) : null;
 
   const ask = (next: Question) => {
     playSfx("tap");

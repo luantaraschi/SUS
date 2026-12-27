@@ -8,7 +8,7 @@ import { reactionOf, throwOf } from "./catalog";
 
 /** What is happening over the stage right now. Lives outside React on purpose:
  *  events come from the server, from this player's own taps and from timers. */
-export type Doing = Pick<StageEvent, "kind" | "text" | "playerId" | "targetId">;
+export type Doing = Pick<StageEvent, "kind" | "text" | "playerId" | "targetId"> & { isGhostly?: boolean };
 export type Act = Doing & { key: string; mine: boolean };
 
 /** Older than this and it is history, not a scene. */
@@ -63,8 +63,8 @@ export function perform(event: Doing, mine: boolean): string | null {
   const key = `act-${++counter}`;
   // One line and one placard per person: the new one replaces the old.
   const rest = acts.filter((act) => act.kind === "throw" || act.kind !== event.kind || act.playerId !== event.playerId);
-  const { kind, text, playerId, targetId } = event;
-  commit([...rest, { kind, text, playerId, targetId, key, mine }].slice(-MAX_ACTS));
+  const { kind, text, playerId, targetId, isGhostly = false } = event;
+  commit([...rest, { kind, text, playerId, targetId, isGhostly, key, mine }].slice(-MAX_ACTS));
   timers.set(key, setTimeout(drop, lifetime(event), key));
   return key;
 }

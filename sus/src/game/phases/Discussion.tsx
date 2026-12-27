@@ -4,6 +4,7 @@ import { Maximize2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSfx } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
+import { CityTalk } from "@/game/city/CityTalk";
 import { useRound } from "@/game/GameProvider";
 import { PromptSign } from "@/game/letter/PromptSign";
 import { ScaleSign } from "@/game/scale/ScaleSign";
@@ -29,6 +30,8 @@ const BESIDE = "short:min-[36rem]:flex-row short:min-[36rem]:items-start short:m
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
   const { drawing } = useMaterial();
+  const { round } = useRound();
+  if (round.city) return <CityTalk />;
   if (!drawing) return <Talk />;
   return (
     <DrawingBoard drawing={drawing} canGrow className="mx-auto h-full max-w-7xl px-3 pb-2 sm:px-6 lg:px-16 short:pr-18">

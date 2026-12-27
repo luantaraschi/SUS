@@ -25,6 +25,8 @@ const TITLES: Record<Exclude<RoundOutcome, "stolen">, string> = {
   silent: "Ninguém votou!",
   dropped: "Uma vida a menos",
   spared: "Todo mundo salvo",
+  cityWon: "A cidade venceu!",
+  killersWon: "Os assassinos venceram!",
   void: "Rodada anulada",
 };
 const LIGHTS: Record<RoundOutcome, Light> = {
@@ -35,6 +37,8 @@ const LIGHTS: Record<RoundOutcome, Light> = {
   silent: "sus",
   dropped: "suspense",
   spared: "warm",
+  cityWon: "party",
+  killersWon: "sus",
   void: "warm",
 };
 

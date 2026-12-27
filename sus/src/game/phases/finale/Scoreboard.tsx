@@ -7,6 +7,7 @@ import { useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import type { Game } from "../../GameProvider";
+import { roleOf } from "../../city/roles";
 import { modeInfo } from "../../modes";
 import { nameOf } from "./people";
 
@@ -14,6 +15,8 @@ const REASONS: Record<Exclude<PointReason, "sharpEye" | "steal">, string> = {
   teamCatch: "a mesa pegou",
   escape: "SUS à solta",
   splitTable: "dividiu a mesa",
+  winSide: "venceu",
+  stillUp: "ficou até o fim",
 };
 
 type Row = {
@@ -22,6 +25,8 @@ type Row = {
   earned: number;
   vote: { name: string; hit: boolean } | null;
   reasons: { reason: PointReason; points: number }[];
+  /** The city: what this person was, in place of one vote among many. */
+  role: string | null;
 };
 
 /**
@@ -58,6 +63,7 @@ export function Scoreboard({
         player,
         earned,
         reasons,
+        role: result.city ? roleOf(result.city.roles.find((entry) => entry.playerId === player.id)?.role).name : null,
         before: player.score - earned,
         vote: ballot
           ? { name: nameOf(game, ballot.targetId), hit: result.impostorIds.includes(ballot.targetId) }
@@ -119,6 +125,7 @@ export function Scoreboard({
 function Story({ row, isMaster, prize }: { row: Row; isMaster: boolean; prize: string }) {
   const sharp = row.reasons.find((entry) => entry.reason === "sharpEye");
   const others = row.reasons.filter((entry) => entry.reason !== "sharpEye");
+  if (row.role !== null) return <CityStory row={row} role={row.role} />;
   const plus = (points: number) => <b className="font-bold text-tungsten">+{points}</b>;
   return (
     <p className="text-base leading-snug text-sand [overflow-wrap:anywhere]">
@@ -137,6 +144,21 @@ function Story({ row, isMaster, prize }: { row: Row; isMaster: boolean; prize: s
       {others.map((entry, index) => (
         <span key={index} className="block">
           {entry.reason === "steal" ? `roubou ${prize}` : REASONS[entry.reason as keyof typeof REASONS]} {plus(entry.points)}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** What they were, then every point with its reason. */
+function CityStory({ row, role }: { row: Row; role: string }) {
+  return (
+    <p className="text-base leading-snug text-sand [overflow-wrap:anywhere]">
+      <span className="font-semibold text-paper">{role}</span>
+      {row.reasons.map(({ reason, points }) => (
+        <span key={reason}>
+          {", "}
+          {reason === "sharpEye" ? "votou certo" : REASONS[reason as keyof typeof REASONS]} <b className="font-bold text-tungsten">+{points}</b>
         </span>
       ))}
     </p>

@@ -87,10 +87,10 @@ export function scoreText({ score, outAt }: Standing, isKnockout: boolean): stri
 /** Name of the prize and what earned it, always with the real number. */
 export const AWARDS: Record<Award["id"], { title: string; fact: (value: number, secret: ModeInfo["secret"]) => string }> = {
   wordThief: { title: "Mão leve", fact: (value, { one, many }) => `roubou ${plural(value, one, many)}` },
-  detective: { title: "Olho de lince", fact: (value) => `acertou ${plural(value, "voto", "votos")} no SUS` },
-  pokerFace: { title: "Cara de pau", fact: (value) => `escapou ${plural(value, "vez", "vezes")} sendo SUS` },
+  detective: { title: "Olho de lince", fact: (value, { villain = "SUS" }) => `acertou ${plural(value, "voto", "votos")} no ${villain}` },
+  pokerFace: { title: "Cara de pau", fact: (value, { villain = "SUS" }) => `escapou ${plural(value, "vez", "vezes")} sendo ${villain}` },
   scapegoat: { title: "Boi de piranha", fact: (value) => `levou a culpa à toa ${plural(value, "vez", "vezes")}` },
-  chameleon: { title: "Fantasma", fact: (value) => `foi SUS ${plural(value, "vez", "vezes")} sem levar um voto` },
+  chameleon: { title: "Fantasma", fact: (value, { villain = "SUS" }) => `foi ${villain} ${plural(value, "vez", "vezes")} sem levar um voto` },
   duelist: { title: "Casca-grossa", fact: (value) => `sobreviveu a ${plural(value, "duelo", "duelos")}` },
   taste: { title: "Dedo podre", fact: (value) => `apontou o pior da mesa ${plural(value, "vez", "vezes")}` },
   blank: { title: "Deu branco", fact: (value) => `entregou a folha vazia ${plural(value, "vez", "vezes")}` },

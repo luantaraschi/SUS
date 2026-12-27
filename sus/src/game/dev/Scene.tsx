@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
+import { DAWN } from "../../../convex/game/gazette";
 import { GameContext } from "../GameProvider";
 import { Lobby } from "../lobby/Lobby";
 import { buildScene, type SceneOptions } from "./fixtures";
@@ -15,7 +16,7 @@ export function Scene(options: Omit<SceneOptions, "startedAt" | "revealed">) {
   const [revealed, setRevealed] = useState(false);
   const key = JSON.stringify(options);
   const view = useMemo(() => buildScene({ ...(JSON.parse(key) as typeof options), startedAt, revealed }), [key, startedAt, revealed]);
-  const revealAt = view.round?.verdict?.timeline.revealAt;
+  const revealAt = view.round?.verdict?.timeline.revealAt ?? (options.phase === "dawn" ? DAWN.revealAt : undefined);
 
   // Same order as the server: silence first, the answer only when it is time.
   useEffect(() => {
