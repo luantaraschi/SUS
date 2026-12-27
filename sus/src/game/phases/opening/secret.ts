@@ -1,4 +1,5 @@
 import type { ModeId, MyRoundView } from "../../../../convex/game/types";
+import { readHint, type Scale } from "../../../../convex/game/scale";
 import { capitalize, modeInfo } from "../../modes";
 
 export type SecretCopy = {
@@ -8,10 +9,28 @@ export type SecretCopy = {
   /** The only thing that turns the card green. */
   isSus: boolean;
   isQuestion: boolean;
+  /** Zero to ten: the ruler on the card, with what this person knows of it. */
+  ruler?: { scale: Scale; mark: number | null; stretch: { from: number; to: number } | null };
 };
 
 /** What is written on the card. Null when this person has nothing to peek at. */
-export function secretCopy(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => string): SecretCopy | null {
+export function secretCopy(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => string, scale: Scale | null = null): SecretCopy | null {
+  const copy = writtenOn(my, modeId, nameOf);
+  if (!copy || !scale) return copy;
+  const { kind, text } = my.secret ?? {};
+  return {
+    ...copy,
+    ruler: { scale, mark: kind === "word" ? Number(text) : null, stretch: kind === "hint" ? readHint(text ?? "") : null },
+  };
+}
+
+/** The card, for whoever cannot see it. */
+export function sayCard({ lead, text, foot, ruler }: SecretCopy) {
+  const { topic, low, high } = ruler?.scale ?? {};
+  return `${lead}. ${text}. ${ruler ? `${topic}, de ${low} a ${high}. ` : ""}${foot}`;
+}
+
+function writtenOn(my: MyRoundView, modeId: ModeId, nameOf: (id: string) => string): SecretCopy | null {
   const text = my.secret?.text ?? "";
   const isQuestion = my.secret?.kind === "question";
   const { cardFoot, susFoot, secret, susIsUnaware } = modeInfo(modeId);

@@ -11,6 +11,9 @@ import { buzz, stage } from "@/stage";
 import { Button, TextField } from "@/ui";
 import { CastMember } from "../CastMember";
 import { useGameMutation, useRound } from "../GameProvider";
+import { capitalize, modeInfo, talkOf } from "../modes";
+import { ScaleSign } from "../scale/ScaleSign";
+import { exampleTurn } from "./opening/examples";
 import { Limelight } from "./opening/Limelight";
 import { PaperLine, type Slip } from "./opening/PaperLine";
 import { PeekSecret } from "./opening/PeekSecret";
@@ -27,7 +30,7 @@ const LAST_CALL_MS = 900;
 
 export function Speaking() {
   const { round, me, my, player } = useRound();
-  const { speaking } = round;
+  const { speaking, scale } = round;
   const speakerId = speaking?.order[speaking.index];
   const speaker = player(speakerId);
   const isMine = speakerId === me.id;
@@ -49,13 +52,24 @@ export function Speaking() {
   const canSee = my.role === "crew" || my.role === "impostor";
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-[100rem] flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(26rem,1.15fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-6 lg:px-10">
+    <div
+      className={cn(
+        "mx-auto flex h-full w-full max-w-[100rem] flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(26rem,1.15fr)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-x-6 lg:px-10",
+        // Phones on their side: the ruler over the buttons, whoever speaks on the other half.
+        scale && "short:min-[36rem]:max-lg:grid short:min-[36rem]:max-lg:grid-cols-[1.25fr_1fr] short:min-[36rem]:max-lg:grid-rows-[auto_1fr] short:min-[36rem]:max-lg:px-3",
+      )}
+    >
       <p role="status" className="sr-only">
         {isMine ? "É a sua vez de falar." : `${speaker.name} está com a palavra.`}
       </p>
-      <Clues className="z-1 h-21 shrink-0 sm:h-28 [@media(max-height:34rem)]:hidden lg:row-span-2 lg:h-full lg:pt-4" />
+      <Clues className="z-1 h-21 shrink-0 sm:h-28 [@media(max-height:34rem)]:hidden lg:row-span-3 lg:h-full lg:pt-4" />
+      {scale ? (
+        <div className="z-1 shrink-0 px-3 lg:col-start-2 lg:row-start-1 lg:px-0 lg:pt-1">
+          <ScaleSign scale={scale} slim className="mx-auto max-w-xl" />
+        </div>
+      ) : null}
 
-      <section aria-label="Com a palavra" className="[@media(max-width:40rem)_and_(max-height:44rem)]:flex-row [@media(max-width:40rem)_and_(max-height:44rem)]:items-center [@media(max-width:40rem)_and_(max-height:44rem)]:px-3 relative flex min-h-0 flex-1 flex-col items-center justify-end px-4 lg:col-start-2 lg:row-start-1">
+      <section aria-label="Com a palavra" className="[@media(max-width:40rem)_and_(max-height:44rem)]:flex-row [@media(max-width:40rem)_and_(max-height:44rem)]:items-center [@media(max-width:40rem)_and_(max-height:44rem)]:px-3 relative flex min-h-0 flex-1 flex-col items-center justify-end px-4 short:min-[36rem]:max-lg:row-span-2 short:min-[36rem]:max-lg:pb-3 lg:col-start-2 lg:row-start-2">
         <Limelight strong={isMine} />
         <div className="[@media(max-width:40rem)_and_(max-height:44rem)]:h-full [@media(max-width:40rem)_and_(max-height:44rem)]:flex-[0_0_46%] relative grid min-h-0 w-full flex-1 [container-type:size]">
           <div className="[@media(max-width:40rem)_and_(max-height:44rem)]:w-[min(100cqh,96cqw)] relative [@media(max-width:40rem)_and_(max-height:44rem)]:[mask-image:linear-gradient(black_80%,transparent)] w-[min(98cqh,74cqw,34rem)] [@media(max-width:40rem)_and_(max-height:44rem)]:self-center place-self-end justify-self-center">
@@ -75,9 +89,9 @@ export function Speaking() {
         <Lectern name={speaker.name} isMine={isMine} isAway={!speaker.isOnline && !speaker.isBot} turnKey={turnStartedAt} />
       </section>
 
-      <Order className="hidden lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:block" />
+      <Order className="hidden lg:col-start-3 lg:row-span-3 lg:row-start-1 lg:block" />
 
-      <div className="relative z-1 mx-auto w-full max-w-xl px-3 pb-3 pt-3 lg:col-start-2 lg:row-start-2 lg:pb-5">
+      <div className="relative z-1 mx-auto w-full max-w-xl px-3 pb-3 pt-3 short:min-[36rem]:max-lg:col-start-1 short:min-[36rem]:max-lg:row-start-2 lg:col-start-2 lg:row-start-3 lg:pb-5">
         {isMine ? (
           <MyTurn key={turnStartedAt} seenAt={turnStartedAt} endsAt={speaking?.turnEndsAt ?? null} />
         ) : (
@@ -92,6 +106,7 @@ export function Speaking() {
 }
 
 function Lectern({ name, isMine, isAway, turnKey }: { name: string; isMine: boolean; isAway: boolean; turnKey: number }) {
+  const { room, round } = useRound();
   return (
     <m.div
       key={turnKey}
@@ -103,11 +118,11 @@ function Lectern({ name, isMine, isAway, turnKey }: { name: string; isMine: bool
         isMine ? "felt-tungsten text-ink" : "felt-velvet text-paper",
       )}
     >
-      <h2 className={cn("display text-balance break-words", isMine ? "[@media(max-width:40rem)_and_(max-height:44rem)]:text-4xl text-5xl sm:text-6xl" : "[@media(max-width:40rem)_and_(max-height:44rem)]:text-2xl text-3xl sm:text-4xl")}>
+      <h2 className={cn("display text-balance break-words", isMine ? cn("[@media(max-width:40rem)_and_(max-height:44rem)]:text-4xl text-5xl sm:text-6xl", round.scale && "[@media(max-width:40rem)_and_(max-height:44rem)]:text-[1.65rem] short:text-4xl") : "[@media(max-width:40rem)_and_(max-height:44rem)]:text-2xl text-3xl sm:text-4xl")}>
         {isMine ? "É a sua vez!" : name}
       </h2>
       <p className="mt-0.5 text-base font-medium [@media(max-width:40rem)_and_(max-height:44rem)]:leading-tight leading-snug sm:text-lg">
-        {isMine ? "Solte uma pista em voz alta." : isAway ? "Caiu a conexão. A vez passa sozinha." : "está com a palavra"}
+        {isMine ? talkOf(modeInfo(room.modeId)).ask : isAway ? "Caiu a conexão. A vez passa sozinha." : "está com a palavra"}
       </p>
     </m.div>
   );
@@ -115,6 +130,7 @@ function Lectern({ name, isMine, isAway, turnKey }: { name: string; isMine: bool
 
 /** What I do on my turn: write it if I want to, and say I am done. */
 function MyTurn({ seenAt, endsAt }: { seenAt: number; endsAt: number | null }) {
+  const { placeholder, one } = talkOf(modeInfo(useRound().room.modeId));
   const [passTurn, passing] = useGameMutation(api.game.match.passTurn);
   const [clue, setClue] = useState("");
   const [bornAt] = useState(() => Date.now());
@@ -139,9 +155,9 @@ function MyTurn({ seenAt, endsAt }: { seenAt: number; endsAt: number | null }) {
       className="relative flex flex-col gap-3 transition-transform duration-250 ease-stage before:absolute before:-inset-3 before:rounded-felt before:bg-ink before:opacity-0 before:transition-opacity before:duration-200 data-lifted:before:opacity-95 [&>*]:relative"
     >
       <TextField
-        label="Pista por escrito, se quiser"
+        label={`${capitalize(one)} por escrito, se quiser`}
         hideLabel
-        placeholder="Quer deixar por escrito?"
+        placeholder={placeholder}
         value={clue}
         maxLength={LIMITS.clueLength}
         counter
@@ -176,7 +192,7 @@ function useQueue() {
 }
 
 function Next() {
-  const { nameOf } = useRound();
+  const { nameOf, room } = useRound();
   const { upcoming, wait, left, lap, laps } = useQueue();
   const before = wait > 0 ? upcoming.slice(0, wait - 1) : left > 0 ? upcoming.slice(0, left) : upcoming;
   return (
@@ -192,7 +208,7 @@ function Next() {
             ? `Tem ${wait} na sua frente.`
             : upcoming.length > 0
               ? `${upcoming.length === 1 ? "Falta 1 fala" : `Faltam ${upcoming.length} falas`} para o debate.`
-              : "Última pista antes do debate."}
+              : talkOf(modeInfo(room.modeId)).last}
       </p>
     </div>
   );
@@ -235,7 +251,8 @@ function Order({ className }: { className?: string }) {
 }
 
 function Clues({ className }: { className?: string }) {
-  const { round, nameOf } = useRound();
+  const { round, room, nameOf } = useRound();
+  const { many } = talkOf(modeInfo(room.modeId));
   const total = round.clues.length;
   const before = useRef(total);
 
@@ -244,17 +261,20 @@ function Clues({ className }: { className?: string }) {
     before.current = total;
   }, [total]);
 
-  const slips = useMemo<Slip[]>(
-    () =>
-      round.clues.map((clue) => ({
-        id: `${clue.lap}-${clue.playerId}`,
-        quiet: !clue.text,
-        body: <ClueText name={nameOf(clue.playerId as PlayerId)} text={clue.text} />,
-      })),
-    [round.clues, nameOf],
-  );
+  const { scale, number } = round;
+  const slips = useMemo<Slip[]>(() => {
+    if (scale && round.clues.length === 0) {
+      const { topic, scale: ends, line } = exampleTurn(number, scale.topic);
+      return [{ id: "sample", quiet: true, body: <ClueText name={`Se fosse ${topic}, ${ends}:`} text={line} /> }];
+    }
+    return round.clues.map((clue) => ({
+      id: `${clue.lap}-${clue.playerId}`,
+      quiet: !clue.text,
+      body: <ClueText name={nameOf(clue.playerId as PlayerId)} text={clue.text} />,
+    }));
+  }, [round.clues, nameOf, scale, number]);
 
-  return <PaperLine wall slips={slips} label="Pistas já dadas" empty="As pistas vão ficar penduradas aqui." className={className} />;
+  return <PaperLine wall slips={slips} label={`${capitalize(many)} na mesa`} empty="As pistas vão ficar penduradas aqui." className={className} />;
 }
 
 function ClueText({ name, text }: { name: string; text: string | null }) {

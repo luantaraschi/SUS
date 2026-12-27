@@ -9,6 +9,7 @@ import type {
   RoundView,
 } from "../../../convex/game/types";
 import { encodeInk, type Point } from "../../../convex/game/ink";
+import { hintText, type Scale } from "../../../convex/game/scale";
 import { CAST } from "@/stage/cast";
 import { modeInfo } from "../modes";
 
@@ -30,6 +31,12 @@ export type SceneOptions = {
   calling: boolean;
   /** The caught impostor used the last chance, and missed. */
   missed: boolean;
+  /** The impostor was given something to go on, in the modes that do that. */
+  hint: boolean;
+  /** Nobody wrote anything down. */
+  outLoud: boolean;
+  /** Zero to ten: where on the scale the secret is. */
+  number: number;
   startedAt: number;
   /** The server only tells who it was at `revealAt`; Scene flips this then. */
   revealed: boolean;
@@ -51,6 +58,8 @@ const ANSWERS = [
 const CLUES = ["Quente", "Domingo", "Tem na praia", null, "Minha vó faz", "Gela rápido"];
 
 const SISTER_CLUES = ["Férias", "Protetor", "Tem gente que faz xixi", null, "Boia", "Cloro"];
+
+const EXAMPLES = ["Coxinha de rodoviária", "Pastel de feira", "Pizza de ontem", null, "Lasanha da vó", "Miojo cru"];
 
 type Secret = {
   category: string | null;
@@ -79,11 +88,23 @@ const SECRETS: Record<ModeId, Secret> = {
   word: { category: "Comida de boteco", main: "Bolinho de bacalhau", odd: "Fritura", pack: { title: "Clássico", count: 120 }, clues: CLUES, draft: "bolinho de baca", right: "bolinho de bacalhau", wrong: "torresmo" },
   draw: { category: "Rabisco clássico", main: "Casa", odd: "Família", pack: { title: "Rabisco clássico", count: 80 }, draft: "cas", right: "casa", wrong: "igreja" },
   sister: { category: "Clássicas", main: "Praia", odd: "Piscina", pack: { title: "Clássicas", count: 120 }, clues: SISTER_CLUES, draft: "prai", right: "praia", wrong: "parque aquático" },
+  scale: { category: "Clássicas", main: "7", odd: "Entre 4 e 8", pack: { title: "Clássicas", count: 60 }, clues: EXAMPLES, draft: "5", right: "7", wrong: "4" },
   question: QUESTIONS,
   master: QUESTIONS,
 };
+const SCALE: Scale = { topic: "Comida", low: "horrível", high: "perfeita" };
 /** As long as a pack lets them be: one word that never breaks, and a whole phrase. */
 const LONG_SISTERS = { main: "Otorrinolaringologista", odd: "Churrasco de domingo na laje da vizinha", wrong: "a festa de aniversário do meu primo Caio" };
+
+const LONG_SCALE: Scale = { topic: "Coisa para esquecer em casa num feriado", low: "ninguém nem ia reparar", high: "tem que voltar pra buscar" };
+const LONG_EXAMPLES = ["O carregador daquele notebook ve", "Guarda-chuva em dia de sol forte", "A panela no fogo", "Otorrinolaringologistacomplicado"];
+
+/** The same stretch the server could draw: five wide, with the number inside. */
+function numbersFor({ number }: SceneOptions) {
+  const from = Math.min(6, Math.max(0, number - 3));
+  const wrong = number > 2 ? number - 3 : number + 3;
+  return { main: String(number), odd: hintText({ from, to: from + 4 }), right: String(number), wrong: String(wrong) };
+}
 
 const pid = (index: number) => `player${index}` as unknown as PlayerId;
 
@@ -115,7 +136,11 @@ export function buildScene(options: SceneOptions): GameView {
   const me = players[0];
   const isWord = modeInfo(mode).evidence !== "answers";
   const { susIsUnaware } = modeInfo(mode);
-  const secret = { ...SECRETS[mode], ...(mode === "sister" && options.stress ? LONG_SISTERS : null) };
+  const secret = {
+    ...SECRETS[mode],
+    ...(mode === "sister" && options.stress ? LONG_SISTERS : null),
+    ...(mode === "scale" ? { ...numbersFor(options), ...(options.stress && { clues: LONG_EXAMPLES }) } : null),
+  };
   // Same rule as the server: an impostor who does not know is told "crew" until the reveal.
   const isTold = !susIsUnaware || phase === "guess" || phase === "results" || (phase === "verdict" && options.revealed);
   const mine = role === "impostor" ? secret.odd : secret.main;
@@ -169,6 +194,7 @@ export function buildScene(options: SceneOptions): GameView {
         phaseStartedAt: startedAt,
         phaseEndsAt: startedAt + (length[phase] ?? 60_000),
         category: secret.category,
+        scale: mode === "scale" ? (options.stress ? LONG_SCALE : SCALE) : null,
         impostorCount: impostorIds.length,
         masterId,
         participantIds: participants,
@@ -177,7 +203,9 @@ export function buildScene(options: SceneOptions): GameView {
           eligibleIds: seated,
           doneIds,
         },
-        clues: (secret.clues ?? []).slice(0, seated.length).map((text, index) => ({ playerId: seated[index], text, lap: 1 })),
+        clues: options.outLoud
+          ? seated.map((playerId) => ({ playerId, text: null, lap: 1 }))
+          : (secret.clues ?? []).slice(0, seated.length).map((text, index) => ({ playerId: seated[index], text, lap: 1 })),
         speaking:
           phase === "speaking" || phase === "drawing"
             ? {
@@ -208,7 +236,7 @@ export function buildScene(options: SceneOptions): GameView {
           phase === "verdict"
             ? { isRevealed: options.revealed, ballots, accusedId, accusedIsImpostor: caught && options.revealed, timeline: { firstBallotAt, ballotEvery: 700, suspenseAt, revealAt: suspenseAt + 2600 } }
             : null,
-        guess: phase === "guess" ? { guesserId: impostorId, draft: secret.draft } : null,
+        guess: phase === "guess" ? { guesserId: impostorId, draft: options.done ? "" : secret.draft } : null,
         result:
           phase === "results"
             ? {
@@ -217,7 +245,7 @@ export function buildScene(options: SceneOptions): GameView {
                 accusedId,
                 ballots,
                 word: isWord ? secret.main : null,
-                hint: isWord ? secret.odd : null,
+                hint: isWord && (options.hint || susIsUnaware) ? secret.odd : null,
                 questionMain: isWord ? null : secret.main,
                 questionImpostor: isWord ? null : secret.odd,
                 guess:
@@ -261,7 +289,7 @@ export function buildScene(options: SceneOptions): GameView {
         maxPlayers: Math.max(10, count),
         rounds: 3,
         impostors: 1,
-        hintLevel: "hint",
+        hintLevel: options.hint ? "hint" : "none",
         lastChance: true,
         laps: 2,
         drawLaps: 2,
@@ -283,7 +311,7 @@ export function buildScene(options: SceneOptions): GameView {
       ? {
           role: role === "impostor" && !isTold ? "crew" : role,
           secret:
-            role === "spectator"
+            role === "spectator" || (role === "impostor" && isWord && !susIsUnaware && !options.hint)
               ? null
               : { kind: !isWord ? "question" : role === "impostor" && !susIsUnaware ? "hint" : "word", text: mine },
           isReady: options.done,

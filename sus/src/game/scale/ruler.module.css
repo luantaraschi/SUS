@@ -1,0 +1,151 @@
+/* The ruler of the zero to ten mode: ochre wood like the trim of the counter,
+   ink for the numbers and a dab of paint under each. Everything is a share of
+   its width, so the same piece works on a card and across the stage. */
+.ruler {
+  /* Flat paints, from the cold end to the hot one. Green is not here: it belongs to the impostor. */
+  --paint-0: #1f8a86;
+  --paint-1: #45a59b;
+  --paint-2: #7cbcab;
+  --paint-3: #b6d3bd;
+  --paint-4: #e6e2c4;
+  --paint-5: #fff0d6;
+  --paint-6: #ffdf9c;
+  --paint-7: #ffc557;
+  --paint-8: #fb9a3c;
+  --paint-9: #f36d35;
+  --paint-10: #e23f2a;
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+}
+.wood {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  height: var(--ruler-h, clamp(2.35rem, 11.5cqw, 4.75rem));
+  border-radius: 0.3rem;
+  background:
+    /* A long notch over each number, short ones in between. */
+    linear-gradient(90deg, var(--color-ink) 2px, transparent 0) calc(100% / 22 - 1px) 0 / calc(100% / 11) 20% repeat-x,
+    linear-gradient(90deg, rgb(26 15 18 / 0.6) 1px, transparent 0) 0 0 / calc(100% / 44) 11% repeat-x,
+    linear-gradient(rgb(255 214 140 / 0.5), transparent 16% 78%, rgb(90 48 8 / 0.45)),
+    url("/art/texture/felt.webp") 0 0 / 34rem 3.5rem,
+    #dc9a35;
+  box-shadow:
+    0 0 0 1px rgb(70 36 6 / 0.55) inset,
+    0 0.2rem 0 #80500f,
+    0 0.45rem 0.8rem rgb(10 4 6 / 0.45);
+}
+.step {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding-top: 0.12em;
+  color: var(--color-ink);
+  font-size: min(7.2cqw, 3.1rem, var(--ruler-h, 100rem) * 0.72);
+  line-height: 1;
+  transition: opacity 0.3s ease-out;
+}
+/* The dab of paint, along the bottom edge. */
+.step::after {
+  content: "";
+  position: absolute;
+  inset: auto 6% 9%;
+  height: 11%;
+  border-radius: 1px;
+  background: var(--paint);
+  box-shadow: 0 0 0 1px rgb(26 15 18 / 0.3);
+}
+.step[data-off] {
+  opacity: 0.42;
+}
+.stretch {
+  position: absolute;
+  inset-block: -0.18rem;
+  border-radius: 0.3rem;
+  background: var(--color-sus);
+  box-shadow:
+    0 0 0 2px var(--color-sus-deep),
+    0 0.25rem 0.5rem rgb(10 4 6 / 0.35);
+}
+.mark {
+  position: absolute;
+  z-index: 1;
+  inset: -20% -14% -6%;
+  display: grid;
+  place-items: center;
+  border-radius: 0.35rem;
+  background: var(--color-tomato);
+  color: var(--color-paper);
+  font-size: 1.36em;
+  box-shadow:
+    0 0.18rem 0 var(--color-tomato-deep),
+    0 0.4rem 0.7rem rgb(10 4 6 / 0.45);
+}
+/* Where the needle has been, over the paint. */
+.print {
+  position: absolute;
+  inset: auto 6% 9%;
+  z-index: 1;
+  height: 11%;
+  border-radius: 1px;
+  background: var(--color-sus);
+  box-shadow: 0 0 0 2px var(--color-ink);
+  animation: print-in 0.35s var(--ease-pop);
+}
+@keyframes print-in {
+  from {
+    transform: scale(0);
+  }
+}
+.above,
+.below {
+  position: relative;
+  z-index: 2;
+  height: var(--needle, clamp(2.1rem, 12.5cqw, 4rem));
+  pointer-events: none;
+}
+.above {
+  margin-bottom: -0.55rem;
+}
+.below {
+  margin-top: -0.15rem;
+}
+/* As wide as the ruler, so that moving it by a share of itself lands on a step. */
+.track {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+}
+.torn {
+  animation: torn 0.14s ease-in-out 0.34s infinite alternate;
+}
+@keyframes torn {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+/* Never quite at rest: the hand that holds it is not either. */
+.nervous {
+  animation: nervous 1.7s ease-in-out infinite;
+}
+@keyframes nervous {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  68% {
+    transform: rotate(-9deg);
+  }
+  78% {
+    transform: rotate(7deg);
+  }
+  88% {
+    transform: rotate(-4deg);
+  }
+}

@@ -6,7 +6,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import styles from "./opening.module.css";
 
-export type Slip = { id: string; body: ReactNode; quiet?: boolean };
+/** `sus`: in green, for when it is already known whose it was. */
+export type Slip = { id: string; body: ReactNode; quiet?: boolean; sus?: boolean };
 
 const TILT = [-2.2, 1.4, -0.8, 2, -1.5];
 
@@ -71,7 +72,7 @@ export function PaperLine({
                     wall && "lg:top-1 lg:size-3.5 lg:rounded-full lg:bg-tomato",
                   )}
                 />
-                <div className={cn("paper max-w-80 px-3 pb-1.5 pt-2.5 text-center sm:px-4 sm:pb-2 sm:pt-3", slip.quiet && "opacity-75")}>
+                <div className={cn("paper max-w-80 px-3 pb-1.5 pt-2.5 text-center sm:px-4 sm:pb-2 sm:pt-3", slip.quiet && "opacity-75", slip.sus && "bg-sus bg-none")}>
                   {slip.body}
                 </div>
               </m.li>

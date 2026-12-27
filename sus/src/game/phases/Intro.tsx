@@ -9,6 +9,8 @@ import { cn } from "@/lib/cn";
 import { stage } from "@/stage";
 import { Sign } from "@/ui";
 import { useRound } from "../GameProvider";
+import { Ruler } from "../scale/Ruler";
+import { Poles } from "../scale/ScaleSign";
 import styles from "./opening/opening.module.css";
 
 /** ms after the phase starts. The curtain needs 700 to close and 950 to open. */
@@ -56,9 +58,9 @@ export function Intro() {
         }}
         className="absolute inset-x-0 -top-60 flex origin-top flex-col items-center"
       >
-        <Ropes className="h-[calc(26dvh+15rem)] w-44 sm:w-64" />
-        <Sign className="-mt-1 min-w-[min(20rem,84vw)] sm:min-w-[30rem]">
-          <p className="display display-shadow text-[clamp(3.6rem,17vw,8rem)] text-paper">
+        <Ropes className="h-[calc(26dvh+15rem)] w-44 sm:w-64 short:h-[calc(3dvh+15rem)]" />
+        <Sign className="-mt-1 min-w-[min(20rem,84vw)] sm:min-w-[30rem] short:py-6">
+          <p className="display display-shadow text-[clamp(3.6rem,17vw,8rem)] text-paper short:text-[min(17vw,4.5rem)]">
             {isLast ? "Última" : "Rodada"}{" "}
             <span className="text-tungsten">{isLast ? "rodada" : round.number}</span>
           </p>
@@ -69,9 +71,17 @@ export function Intro() {
           transition={{ type: "spring", stiffness: 240, damping: 13 }}
           className="-z-1 flex origin-top flex-col items-center"
         >
-          <Ropes className="-mt-2 h-9 w-32 sm:w-44" />
+          <Ropes className="-mt-2 h-9 w-32 sm:w-44 short:h-6" />
           <div className="paper -mt-1 max-w-[88vw] px-6 py-3 text-center">
-            {round.category ? <p className="display text-3xl sm:text-4xl">{round.category}</p> : null}
+            {round.scale ? (
+              <div className="mb-2.5 w-[min(76vw,30rem)] short:mb-1.5">
+                <p className="display mb-2 text-balance text-3xl wrap-anywhere sm:text-4xl short:mb-1 short:text-3xl">{round.scale.topic}</p>
+                <Ruler />
+                <Poles scale={round.scale} className="mt-1.5 font-semibold sm:text-lg short:text-base" />
+              </div>
+            ) : round.category ? (
+              <p className="display text-3xl sm:text-4xl">{round.category}</p>
+            ) : null}
             <p className={cn("text-lg font-semibold", !round.category && "sm:text-xl")}>
               {others ? `Tem ${round.impostorCount} SUS no meio de vocês` : "Tem um SUS no meio de vocês"}
             </p>

@@ -3,7 +3,7 @@
 import * as m from "motion/react-m";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { ResultView, RoundOutcome } from "../../../../convex/game/types";
-import { playSfx, say, setMusic } from "@/director/audio";
+import { duck, playSfx, say, setMusic } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
 import { cn } from "@/lib/cn";
 import { buzz, Puppet, stage, type Light } from "@/stage";
@@ -14,6 +14,7 @@ import { CutLetters } from "./CutLetters";
 import { Exhibit, exhibitTimes } from "./Exhibit";
 import { listNames, nameOf, someone } from "./people";
 import { ReadyBar } from "./ReadyBar";
+import { EXAMPLES_MS, ScaleReveal } from "./ScaleReveal";
 import { Scoreboard } from "./Scoreboard";
 import { useBooth } from "./useBooth";
 
@@ -55,17 +56,21 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
   const isQuestion = result.questionMain !== null;
   const sister = sisterOf(result, modeInfo(game.room.modeId));
   const hasSister = sister !== null;
+  const scale = result.word === null ? null : round.scale;
   const topScore = Math.max(0, ...game.players.map((player) => pointsOf(result, player.id)));
 
   const answerAt = guess ? GUESS_MS : isUnmasking ? WHO_MS : 0;
   const secretAt = answerAt + (outcome === "void" ? 300 : 1300);
   const drawing = result.word !== null && round.drawing?.strokes.length ? round.drawing : null;
   const exhibit = drawing && exhibitTimes(drawing, secretAt);
-  const boardAt = exhibit ? exhibit.markAt + 2800 : secretAt + (isQuestion ? 5600 : hasSister ? 5000 : 2900);
+  // With a guess on the ruler, the needle is what answers it.
+  const sweepAt = guess ? 0 : secretAt;
+  const landAt = sweepAt + GUESS_MS;
+  const boardAt = exhibit ? exhibit.markAt + 2800 : scale ? landAt + 5200 : secretAt + (isQuestion ? 5600 : hasSister ? 5000 : 2900);
   const climbAt = boardAt + 900;
   const step = useTimeline(startedAt, [answerAt, secretAt, boardAt, climbAt + topScore * 190 + 450]);
   // Nobody is asked to move on before the payoff.
-  const payoffAt = exhibit?.markAt ?? (hasSister ? secretAt + SISTER_MS : secretAt);
+  const payoffAt = exhibit?.markAt ?? (scale ? landAt : hasSister ? secretAt + SISTER_MS : secretAt);
   const isPaidOff = useTimeline(startedAt, [payoffAt]) > 0;
   const [isAnswered, hasSecret, hasBoard, isCounted] = [step > 0, step > 1, step > 2, step > 3];
 
@@ -97,7 +102,24 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
         if (outcome === "escaped") say("escaped");
       },
     },
-    { at: secretAt, run: () => playSfx("answerFlip") },
+    { at: secretAt, run: () => !(scale && guess) && playSfx("answerFlip") },
+    {
+      at: sweepAt,
+      run: () => {
+        if (!scale || guess) return;
+        duck(GUESS_MS);
+        playSfx("drumroll");
+      },
+    },
+    {
+      at: landAt,
+      run: () => {
+        if (!scale || guess) return;
+        playSfx("ballotReveal");
+        stage.shake();
+        buzz([30, 40, 60]);
+      },
+    },
     {
       at: secretAt + SISTER_MS,
       run: () => {
@@ -127,6 +149,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
   // is already driving.
   const scroller = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
+  const act = useRef<HTMLDivElement>(null);
   const isDriven = useRef(false);
   useEffect(() => {
     if (!hasBoard || isDriven.current) return;
@@ -135,6 +158,15 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (window.innerWidth < 1024) box.scrollTo({ top: board.current.offsetTop - PEEK_PX, behavior: calm ? "auto" : "smooth" });
   }, [hasBoard]);
+  // The examples hang under the ruler, which on a small phone is under the fold.
+  const hasExamples = useTimeline(startedAt, [landAt + EXAMPLES_MS]) > 0 && scale !== null;
+  useEffect(() => {
+    const box = scroller.current;
+    if (!hasExamples || hasBoard || isDriven.current || !box || !act.current || window.innerWidth >= 1024) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { offsetTop, offsetHeight } = act.current;
+    box.scrollTo({ top: offsetTop + offsetHeight - box.clientHeight, behavior: calm ? "auto" : "smooth" });
+  }, [hasExamples, hasBoard]);
   const drive = () => {
     isDriven.current = true;
   };
@@ -155,6 +187,7 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
       >
         <div className="mx-auto min-h-full max-w-2xl px-4 pb-6 lg:grid lg:max-w-7xl lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pl-10 lg:pr-18">
           <div
+            ref={act}
             className={cn(
               "flex flex-col items-center justify-center-safe gap-3 py-2 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-13rem)]",
               "min-h-[calc(100dvh-13rem)] transition-transform duration-900 ease-stage",
@@ -162,9 +195,11 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
               "short:grid short:min-h-[calc(100dvh-12rem)] short:grid-cols-2 short:items-center short:gap-5 short:py-0",
               !hasBoard && "lg:translate-x-[calc(50%+1rem)]",
               drawing && EXHIBITION,
+              // The cord of examples slides inside its column instead of stretching it.
+              scale && "min-w-0 lg:gap-2",
             )}
           >
-            <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} hasExhibit={drawing !== null} sister={sister} />
+            <Unmasking result={result} isAnswered={isAnswered} isUnmasking={isUnmasking} hasExhibit={drawing !== null} hasRuler={scale !== null} sister={sister} />
             {drawing && exhibit ? (
               <Exhibit
                 drawing={drawing}
@@ -183,6 +218,8 @@ export function ResultsShow({ result, startedAt }: { result: ResultView; started
                   </div>
                 ) : null}
               </Exhibit>
+            ) : scale ? (
+              <ScaleReveal result={result} scale={scale} startedAt={startedAt} sweepAt={sweepAt} sweepMs={GUESS_MS} isShown={hasSecret || guess !== null} />
             ) : (
               <Secret result={result} isAnswered={isAnswered} hasSecret={hasSecret} hasSister={isPaidOff} />
             )}
@@ -243,6 +280,12 @@ const TWINS = {
   2: "[--size:min(41vw,19dvh)] lg:[--size:min(14rem,22dvh)]",
   3: "[--size:min(30vw,16dvh)] lg:[--size:min(11rem,18dvh)]",
 } as const;
+/** The ruler and the examples are a card and a half. */
+const RULED = {
+  1: "[--size:min(50vw,46dvh-12.5rem)] lg:[--size:min(16rem,62dvh-24rem)]",
+  2: "[--size:min(40vw,46dvh-13rem)] lg:[--size:min(13rem,62dvh-24rem)]",
+  3: "[--size:min(30vw,46dvh-13rem)] lg:[--size:min(11rem,62dvh-24rem)]",
+} as const;
 /** Stacked on phones, they take twice the height. */
 const STACKED = "max-sm:[--size:min(30vw,15dvh)]";
 /** Tall phones: the cards land one over the other, big enough for the whole table. */
@@ -253,12 +296,14 @@ function Unmasking({
   isAnswered,
   isUnmasking,
   hasExhibit,
+  hasRuler,
   sister,
 }: {
   result: ResultView;
   isAnswered: boolean;
   isUnmasking: boolean;
   hasExhibit: boolean;
+  hasRuler: boolean;
   sister: string | null;
 }) {
   const game = useRound();
@@ -280,7 +325,7 @@ function Unmasking({
         key={title}
         className={cn(
           "display display-shadow whitespace-nowrap text-center sm:text-6xl",
-          !isDense && "lg:text-7xl",
+          !isDense && !hasRuler && "lg:text-7xl",
           title.length > 13 ? "text-[min(2.7rem,10.6vw)]" : "text-5xl",
           "short:text-3xl",
           hasExhibit && "col-span-2",
@@ -295,7 +340,7 @@ function Unmasking({
           <div
             className={cn(
               "relative flex h-[calc(var(--size)*0.98)] items-end justify-center overflow-hidden px-1",
-              (sister === null ? CROWD : TWINS)[Math.min(3, ids.length || 1) as 1 | 2 | 3],
+              (hasRuler ? RULED : sister === null ? CROWD : TWINS)[Math.min(3, ids.length || 1) as 1 | 2 | 3],
               sister !== null && (longestIn(`${result.word} ${sister}`) > SIDE_BY_SIDE ? STACKED : ids.length === 1 && STAGGERED),
               isDense && "lg:[--size:min(17rem,24dvh)]",
               "short:[--size:19dvh]",

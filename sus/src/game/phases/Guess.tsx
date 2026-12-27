@@ -15,7 +15,9 @@ import { useGameMutation, useRound } from "../GameProvider";
 import { modeInfo, type ModeInfo } from "../modes";
 import { Actor, Strings, SusGlow } from "./finale/Actor";
 import { CutLetters } from "./finale/CutLetters";
+import { NumberPick, NumberWatch } from "./finale/NumberGuess";
 import { nameOf, someone } from "./finale/people";
+import { LAST_CALL_MS, useDraft } from "./finale/useDraft";
 
 /**
  * One shot at the secret. The impostor writes straight on the big letters, and
@@ -24,7 +26,7 @@ import { nameOf, someone } from "./finale/people";
 export function Guess() {
   const game = useRound();
   const { round, me, my, players } = game;
-  const { drawing } = round;
+  const { drawing, scale } = round;
   const { secret, susIsUnaware } = modeInfo(game.room.modeId);
   // The last thing on the note stays up while the screen hands over to results.
   const [guess, setGuess] = useState(round.guess);
@@ -39,8 +41,8 @@ export function Guess() {
       {drawing ? (
         <Paper {...drawing} label="O desenho da mesa" className="hidden h-[min(92%,40vw)] shrink-0 -rotate-1 short:min-[36rem]:block" />
       ) : null}
-      <div className="relative z-2 mx-auto w-full max-w-4xl shrink-0 px-5 pt-1 sm:pt-4 short:shrink">
-        <p className="mb-3 text-center text-xl font-semibold text-balance sm:mb-5 sm:text-2xl">
+      <div className="relative z-2 mx-auto w-full max-w-4xl shrink-0 px-5 pt-1 sm:pt-4 short:shrink short:pt-1">
+        <p className={cn("mb-3 text-center text-xl font-semibold text-balance sm:mb-5 sm:text-2xl", scale && "short:mb-1 short:text-lg")}>
           {!isMine ? (
             `${name} está tentando ${secret.the}`
           ) : susIsUnaware && my.secret ? (
@@ -48,12 +50,26 @@ export function Guess() {
             <>
               Você tinha <b className="font-bold text-sus">{my.secret.text}</b>. O que a mesa tinha?
             </>
+          ) : scale && my.secret ? (
+            <>
+              A sua dica era <b className="font-bold text-sus">{my.secret.text.toLowerCase()}</b>. Que número a mesa tinha?
+            </>
           ) : (
             `Qual era ${secret.the} da mesa?`
           )}
-          {round.category ? <span className="block text-lg font-medium text-sand">{round.category}</span> : null}
+          {round.category && !scale ? <span className="block text-lg font-medium text-sand">{round.category}</span> : null}
         </p>
-        {isMine ? <Pen endsAt={round.phaseEndsAt} secret={secret} /> : <Note draft={guess?.draft ?? ""} name={name} />}
+        {scale ? (
+          isMine ? (
+            <NumberPick scale={scale} draft={guess?.draft ?? ""} endsAt={round.phaseEndsAt} that={secret.that} />
+          ) : (
+            <NumberWatch scale={scale} draft={guess?.draft ?? ""} name={name} />
+          )
+        ) : isMine ? (
+          <Pen endsAt={round.phaseEndsAt} secret={secret} />
+        ) : (
+          <Note draft={guess?.draft ?? ""} name={name} />
+        )}
       </div>
 
       <div className="relative min-h-0 flex-1 short:hidden">
@@ -78,7 +94,7 @@ export function Guess() {
       {/* The house is dark. Not `dim`, which is see-through: they stand in front of the light. */}
       <div className="relative z-2 -mt-[clamp(1rem,5dvh,3.5rem)] short:hidden">
         <div aria-hidden className="absolute inset-x-0 -top-4 bottom-0 bg-linear-to-t from-ink from-25% to-transparent" />
-        <CastRow players={crowd} meId={me.id} slim={drawing !== null} propsFor={() => ({ className: "brightness-60" })} />
+        <CastRow players={crowd} meId={me.id} slim={drawing !== null || (scale !== null && crowd.length > 6)} propsFor={() => ({ className: "brightness-60" })} />
       </div>
     </div>
   );
@@ -117,39 +133,6 @@ function Note({ draft, name }: { draft: string; name: string }) {
     </>
   );
 }
-
-const DRAFT_MS = 120;
-
-/** Sends the newest text at most every DRAFT_MS, one request at a time. */
-function useDraft(send: (text: string) => Promise<unknown>) {
-  const state = useRef({ latest: "", sent: "", busy: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
-  const sender = useRef(send);
-  useEffect(() => {
-    sender.current = send;
-  });
-  useEffect(() => {
-    const current = state.current;
-    return () => clearTimeout(current.timer);
-  }, []);
-
-  return (text: string) => {
-    const current = state.current;
-    current.latest = text;
-    const flush = async () => {
-      current.timer = undefined;
-      if (current.latest === current.sent) return;
-      current.busy = true;
-      current.sent = current.latest;
-      await sender.current(current.sent);
-      current.busy = false;
-      if (current.latest !== current.sent) current.timer = setTimeout(flush, DRAFT_MS);
-    };
-    if (!current.busy && current.timer === undefined) current.timer = setTimeout(flush, DRAFT_MS);
-  };
-}
-
-/** The clock closes the phase on its own, so save what is on the note first. */
-const LAST_CALL_MS = 900;
 
 function Pen({ endsAt, secret }: { endsAt: number | null; secret: ModeInfo["secret"] }) {
   const [text, setText] = useState("");

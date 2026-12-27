@@ -6,11 +6,12 @@ import type { PlayerId } from "../../../convex/game/types";
 import { Button } from "@/ui";
 import { cn } from "@/lib/cn";
 import { useGameMutation, useRound } from "../GameProvider";
+import { ScaleSign } from "../scale/ScaleSign";
 import { Envelope } from "./opening/Envelope";
 import { Limelight } from "./opening/Limelight";
 import { joinNames } from "./opening/names";
 import styles from "./opening/opening.module.css";
-import { secretCopy, type SecretCopy } from "./opening/secret";
+import { sayCard, secretCopy, type SecretCopy } from "./opening/secret";
 import { SecretCard } from "./opening/SecretCard";
 import { useHold } from "./opening/useHold";
 
@@ -19,8 +20,8 @@ import { useHold } from "./opening/useHold";
  * same for every role: height, words, sound, timing.
  */
 export function Deal() {
-  const { my, room, nameOf } = useRound();
-  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as PlayerId));
+  const { my, room, round, nameOf } = useRound();
+  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as PlayerId), round.scale);
   return copy ? <MyEnvelope copy={copy} /> : <Audience />;
 }
 
@@ -33,6 +34,8 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
   return (
     <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-1 sm:pb-4">
       <Limelight />
+      {/* On small screens the card carries it alone. */}
+      {round.scale ? <ScaleSign scale={round.scale} slim className="mt-1 hidden max-w-xl shrink-0 [@media(min-height:44rem)]:block" /> : null}
       <div className={cn("relative w-full min-h-0 flex-1", styles.scene)}>
         <button
           type="button"
@@ -41,7 +44,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
           className={cn(styles.hold, "group mx-auto flex h-full cursor-pointer items-center justify-center rounded-felt outline-offset-[-4px]")}
         >
           <span className={cn("block transition-transform duration-200 ease-out", open && "scale-[1.015]")}>
-            <Envelope open={open} invite={!peeked} question={copy.isQuestion}>
+            <Envelope open={open} invite={!peeked} question={copy.isQuestion || copy.ruler !== undefined}>
               <SecretCard copy={copy} />
             </Envelope>
           </span>
@@ -49,7 +52,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
       </div>
 
       <span role="status" className="sr-only">
-        {open ? `${copy.lead}. ${copy.text}. ${copy.foot}` : ""}
+        {open ? sayCard(copy) : ""}
       </span>
 
       {/* The instruction gives its place to the button once somebody has looked. */}
@@ -81,7 +84,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
       </div>
 
       <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg">
-        <span>{latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure de novo, ou" : "ou"}</span>
+        <span>{latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure, ou" : "ou"}</span>
         <button
           type="button"
           aria-pressed={latched}
@@ -123,11 +126,12 @@ function Waiting() {
 
 /** Nothing to open: the sealed envelope is all the audience gets. */
 function Audience() {
-  const { my } = useRound();
+  const { my, round } = useRound();
   const { done, total } = useMissing();
   return (
     <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-6">
       <Limelight />
+      {round.scale ? <ScaleSign scale={round.scale} slim className="mt-1 max-w-xl shrink-0" /> : null}
       <div className={cn("relative grid w-full min-h-0 flex-1 place-items-center opacity-90", styles.scene)}>
         <Envelope open={false} />
       </div>

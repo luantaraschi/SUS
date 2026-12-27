@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { playSfx } from "@/director/audio";
 import { useRound } from "@/game/GameProvider";
+import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { Sheet } from "@/ui";
 import { useMarks, useMaterial } from "./material";
@@ -66,16 +67,18 @@ export function Script({ className, shown = true }: { className?: string; shown?
 
 /** The whole page at full height, for big tables on small phones. */
 export function ScriptSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { title, isQuestion, noun } = useMaterial();
+  const { scale } = useRound().round;
+  const { title, isQuestion, noun, talk } = useMaterial();
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={title ?? noun}
-      description={`Toque numa ${isQuestion ? "resposta" : "pista"} para grifar. Só você vê.`}
+      title={scale ? talk.title : (title ?? noun)}
+      description={`${isQuestion ? "Toque numa resposta para grifar." : talk.tap} Só você vê.`}
       wide
     >
-      <div className="paper px-3 py-3 sm:px-6 sm:py-5">
+      {scale ? <ScaleSign scale={scale} slim className="z-1 mx-auto max-w-2xl" /> : null}
+      <div className={cn("paper px-3 py-3 sm:px-6 sm:py-5", scale && "-mt-2 pt-5 sm:pt-7")}>
         <Script className={cn("gap-x-6", isQuestion ? "sm:columns-2" : "columns-2 sm:columns-3")} />
       </div>
     </Sheet>

@@ -5,9 +5,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSfx } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
 import { useRound } from "@/game/GameProvider";
+import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
 import { IconButton } from "@/ui";
+import type { Talk as TalkWords } from "../modes";
 import { PeekSecret } from "./opening/PeekSecret";
 import { CallVote } from "./table/CallVote";
 import { DrawingBoard } from "./table/DrawingBoard";
@@ -19,6 +21,9 @@ const FALL_AT = 500;
 const FALL_MS = 380;
 /** The question alone on stage, long enough to be read out loud. */
 const SETTLE_AT = 3000;
+
+/** Phones on their side: the ruler on one half, what was said on the other. */
+const BESIDE = "short:min-[36rem]:flex-row short:min-[36rem]:items-start short:min-[36rem]:gap-3";
 
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
@@ -88,7 +93,7 @@ function Talk() {
   return (
     <div ref={root} className="h-full">
       <div className="mx-auto flex h-full max-w-6xl flex-col gap-3 px-3 pb-2 short:gap-1 sm:px-6 lg:px-16">
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+        <div className={cn("flex min-h-0 flex-1 flex-col items-center justify-center", round.scale && BESIDE)}>
           {title ? (
             <div
               ref={seat}
@@ -96,19 +101,24 @@ function Talk() {
                 "relative z-2 w-full max-w-3xl shrink-0 transition-transform duration-700 ease-stage motion-reduce:transition-none",
                 step === 0 && "invisible",
                 !settled && "translate-y-(--to-centre) scale-104 lg:scale-125",
+                round.scale && "short:min-[36rem]:w-[46%]",
               )}
             >
-              <div ref={slip} className="felt felt-velvet origin-bottom px-9 py-3 short:py-2 text-center [--radius-felt:0.7rem] sm:px-10 sm:py-6">
-                <h2
-                  className={cn(
-                    "display display-shadow text-paper wrap-anywhere",
-                    title.length > 90 ? "text-xl sm:text-3xl" : "text-[1.4rem] [@media(min-height:44rem)]:text-[1.75rem] sm:text-5xl short:text-2xl",
-                    "leading-none",
-                  )}
-                >
-                  {title}
-                </h2>
-              </div>
+              {round.scale ? (
+                <ScaleSign scale={round.scale} />
+              ) : (
+                <div ref={slip} className="felt felt-velvet origin-bottom px-9 py-3 short:py-2 text-center [--radius-felt:0.7rem] sm:px-10 sm:py-6">
+                  <h2
+                    className={cn(
+                      "display display-shadow text-paper wrap-anywhere",
+                      title.length > 90 ? "text-xl sm:text-3xl" : "text-[1.4rem] [@media(min-height:44rem)]:text-[1.75rem] sm:text-5xl short:text-2xl",
+                      "leading-none",
+                    )}
+                  >
+                    {title}
+                  </h2>
+                </div>
+              )}
             </div>
           ) : null}
 
@@ -137,6 +147,7 @@ function Talk() {
 
 /** The page under the question. Offers full height only when it does not fit. */
 function Page({ shown }: { shown: boolean }) {
+  const { round } = useRound();
   const { isQuestion, noun } = useMaterial();
   const scroller = useRef<HTMLDivElement>(null);
   const [isCut, setIsCut] = useState(false);
@@ -155,7 +166,7 @@ function Page({ shown }: { shown: boolean }) {
     <div
       inert={!shown}
       className={cn(
-        "paper -mt-2 flex min-h-0 w-full flex-col transition-[opacity,transform] duration-600 ease-stage motion-reduce:transition-none",
+        "paper -mt-2 flex max-h-full min-h-0 w-full min-w-0 flex-col transition-[opacity,transform] duration-600 ease-stage motion-reduce:transition-none",
         !shown && "-translate-y-16 opacity-0",
       )}
     >
@@ -168,7 +179,7 @@ function Page({ shown }: { shown: boolean }) {
       >
         <Script
           shown={shown}
-          className={cn("gap-x-8", isQuestion ? "sm:columns-2 lg:columns-3" : "columns-2 sm:columns-3")}
+          className={cn("gap-x-8", isQuestion ? "sm:columns-2 lg:columns-3" : "columns-2 sm:columns-3", round.scale && "short:max-lg:columns-2")}
         />
       </div>
       {isCut ? (
@@ -185,9 +196,9 @@ function Page({ shown }: { shown: boolean }) {
   );
 }
 
-const PROMPTS = [
+const promptsFor = ({ the }: TalkWords) => [
   "Quem falou pouco demais?",
-  "Quem copiou a pista de alguém?",
+  `Quem copiou ${the} de alguém?`,
   "Quem respirou fundo antes de falar?",
   "Quem tá concordando com todo mundo?",
   "Quem ainda não acusou ninguém?",
@@ -196,10 +207,12 @@ const PROMPTS = [
 /** Nothing was written down: give the conversation a push instead. */
 function OutLoud() {
   const { round } = useRound();
+  const { talk } = useMaterial();
+  const prompts = promptsFor(talk);
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-      <p className="display display-shadow max-w-2xl text-5xl sm:text-7xl">{PROMPTS[round.number % PROMPTS.length]}</p>
-      <p className="text-lg text-sand">As pistas foram ditas em voz alta. Puxa pela memória.</p>
+    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center [@media(max-height:44rem)]:py-4 short:py-3">
+      <p className={cn("display display-shadow max-w-2xl text-5xl sm:text-7xl short:text-4xl", round.scale && "[@media(max-height:44rem)]:text-4xl")}>{prompts[round.number % prompts.length]}</p>
+      <p className="text-lg text-sand">{talk.outLoud}</p>
     </div>
   );
 }

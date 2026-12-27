@@ -9,7 +9,9 @@ import { playSfx } from "@/director/audio";
 import { CastMember } from "@/game/CastMember";
 import { Ledge } from "@/game/CastRow";
 import { useGameMutation, useRound } from "@/game/GameProvider";
+import { capitalize } from "@/game/modes";
 import { Paper } from "@/game/drawing/Paper";
+import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz } from "@/stage";
 import { Button } from "@/ui";
@@ -43,7 +45,7 @@ export function Voting() {
   const candidates = round.candidateIds
     .flatMap((id) => player(id) ?? [])
     .sort((a, b) => Number(a.id === me.id) - Number(b.id === me.id));
-  const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined, drawing !== null);
+  const { rows, seat } = useSeats(candidates.length, isRunoff ? 1 : undefined, drawing !== null, round.scale !== null);
   const saved = my.voteTargetId;
   const isSaved = picked !== null && picked === saved && !casting;
   // My own vote only counts once the paper is in the box.
@@ -74,6 +76,11 @@ export function Voting() {
 
   const booth = (
     <div className="flex h-full flex-col short:flex-row">
+      {round.scale ? (
+        <div className="shrink-0 px-3 pt-1 short:hidden">
+          <ScaleSign scale={round.scale} slim className="mx-auto max-w-2xl" />
+        </div>
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col justify-center short:basis-[58%]">
         {chunkRows(candidates, rows).map((row, index) => (
           <Row
@@ -93,6 +100,7 @@ export function Voting() {
           "short:mx-0 short:w-[42%] short:justify-center",
         )}
       >
+        {round.scale ? <ScaleSign scale={round.scale} slim className="hidden short:block" /> : null}
         <div className={cn("flex h-40 items-end gap-2 sm:h-48 sm:gap-6 short:h-36", drawing && "[@media(min-height:47.5rem)]:max-lg:h-52")}>
           <div className="relative h-full min-w-0 flex-1">
             {target ? (
@@ -293,7 +301,7 @@ function Idle({
 
 /** Everything said this round, without leaving the ballot. */
 function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isQuestion, hasWords, noun, drawing } = useMaterial();
+  const { isQuestion, hasWords, noun, talk, drawing } = useMaterial();
   if (drawing) {
     return (
       <>
@@ -312,7 +320,7 @@ function ReadAll({ target, open, onOpenChange }: { target: PlayerId | null; open
     <>
       <Button tone="dark" onClick={() => onOpenChange(true)} aria-label={`Ler todas as ${noun}`} className="min-h-14 shrink-0 px-4">
         <ScrollText className="size-6" strokeWidth={2.5} aria-hidden />
-        <span className="hidden sm:inline short:hidden">{isQuestion ? "Respostas" : "Pistas"}</span>
+        <span className="hidden sm:inline short:hidden">{isQuestion ? "Respostas" : capitalize(talk.many)}</span>
       </Button>
       <ScriptSheet open={open} onOpenChange={onOpenChange} />
     </>

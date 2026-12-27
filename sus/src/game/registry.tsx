@@ -30,6 +30,9 @@ export type PhaseDef = {
   bare?: boolean;
 };
 
+/** A second bench does not fit on a phone together with the scale of the round. */
+const isCrowded = ({ scale }: RoundView, onLedge: number) => scale !== null && onLedge > 6;
+
 /**
  * Every phase the client knows how to play. A new mode reuses these by listing
  * phase ids on the server; a new kind of phase is one screen plus one line here
@@ -43,6 +46,7 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
     title: "Rodada de pistas",
     Screen: Speaking,
     cast: "ledge",
+    slim: (round) => isCrowded(round, round.participantIds.length - 1),
     borrows: ({ speaking }) => (speaking ? [speaking.order[speaking.index]] : []),
   },
   drawing: {
@@ -54,7 +58,7 @@ export const PHASES: Record<PhaseId, PhaseDef> = {
   },
   answering: { title: "Responda", Screen: Answering, cast: "ledge" },
   reveal: { title: "As respostas", Screen: Reveal, cast: "screen" },
-  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: ({ drawing }) => drawing !== null },
+  discussion: { title: "Debate", Screen: Discussion, cast: "ledge", slim: (round) => round.drawing !== null || isCrowded(round, round.participantIds.length) },
   voting: { title: "Votação", Screen: Voting, cast: "screen" },
   runoff: { title: "Desempate", Screen: Voting, cast: "screen" },
   verdict: { title: "Veredito", Screen: Verdict, cast: "screen", bare: true },

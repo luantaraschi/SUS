@@ -45,13 +45,17 @@ export function useScreen() {
   return { width, height };
 }
 
-/** `picture`: the ballot carries a drawing, and wide screens hang the sheet on the right. */
-export function useSeats(count: number, maxRows?: number, picture = false) {
+/**
+ * `picture`: the ballot carries a drawing, and wide screens hang the sheet on the right.
+ * `sign`: the scale of the round hangs over the puppets, except where it goes beside them.
+ */
+export function useSeats(count: number, maxRows?: number, picture = false, sign = false) {
   const { width, height } = useScreen();
   const isShort = height <= 480;
   const isBeside = picture && !isShort && width >= 1024;
   const taller = picture && !isBeside && height >= 760 ? 48 : 0;
+  const above = !sign || isShort ? 0 : width < 640 ? 104 : 164;
   const panel = isShort ? 0 : (height < 760 ? 246 : height < 900 ? 300 : 340) + taller;
   const room = isShort || isBeside ? width * 0.56 : Math.min(width - 12, 1500);
-  return { ...arrange(count, room, height - BAR - panel, maxRows), isShort };
+  return { ...arrange(count, room, height - BAR - panel - above, maxRows), isShort };
 }

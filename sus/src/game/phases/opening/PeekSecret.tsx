@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { useRound } from "../../GameProvider";
 import styles from "./opening.module.css";
-import { secretCopy } from "./secret";
+import { sayCard, secretCopy } from "./secret";
 import { SecretCard } from "./SecretCard";
 import { useHold } from "./useHold";
 
@@ -30,10 +30,10 @@ function spotFor(box: DOMRect): Spot {
  * Hold to keep the card up; a short tap shows it for a moment by itself.
  */
 export function PeekSecret({ className, label = "Espiar" }: { className?: string; label?: string }) {
-  const { my, room, nameOf } = useRound();
+  const { my, room, round, nameOf } = useRound();
   const { open, bind } = useHold({ tapMs: 2600 });
   const [spot, setSpot] = useState<Spot | null>(null);
-  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as Parameters<typeof nameOf>[0]));
+  const copy = secretCopy(my, room.modeId, (id) => nameOf(id as Parameters<typeof nameOf>[0]), round.scale);
   if (!copy) return null;
 
   const place = (el: HTMLElement) => setSpot(spotFor(el.getBoundingClientRect()));
@@ -70,7 +70,7 @@ export function PeekSecret({ className, label = "Espiar" }: { className?: string
         <span className="text-base font-semibold leading-none">{label}</span>
       </button>
       <span role="status" className="sr-only">
-        {open ? `${copy.lead}. ${copy.text}. ${copy.foot}` : ""}
+        {open ? sayCard(copy) : ""}
       </span>
       {createPortal(
         <AnimatePresence>
