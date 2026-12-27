@@ -25,7 +25,7 @@ const DARK_MS = 1000;
 const COMMENT_MS = 2300;
 const STALE_MS = 1500;
 
-type Act = "urn" | "count" | "hush" | "dimming" | "dark" | "answer" | "comment";
+export type Act = "urn" | "count" | "hush" | "dimming" | "dark" | "answer" | "comment";
 
 export function VerdictShow({ verdict, startedAt }: { verdict: VerdictView; startedAt: number }) {
   const game = useRound();
@@ -286,7 +286,7 @@ function OddCard({ secret }: { secret: NonNullable<MyRoundView["secret"]> }) {
 }
 
 /** The painted front of the little theatre. What is said here is the caption. */
-function Counter({ children }: { children: React.ReactNode }) {
+export function Counter({ children }: { children: React.ReactNode }) {
   return (
     <m.div
       initial={{ y: "100%" }}
@@ -302,7 +302,7 @@ function Counter({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Ellipsis() {
+export function Ellipsis() {
   return (
     <span aria-hidden className="flex gap-[0.28em] text-6xl">
       {[0, 1, 2].map((dot) => (
@@ -319,7 +319,7 @@ function Ellipsis() {
 }
 
 /** The accused left the room before hearing it. The light stays on the mic. */
-function Vacant() {
+export function Vacant() {
   return (
     <div className="grid aspect-square w-full place-items-end justify-center">
       {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
@@ -331,16 +331,19 @@ function Vacant() {
 type Column = { id: PlayerId; player: PublicPlayer | undefined; name: string; voters: string[] };
 
 /** Ballots leave the box one by one and pile up under whoever they name. */
-function Count({
+export function Count({
   ballots,
   read,
   act,
   accusedId,
+  taken,
 }: {
   ballots: Ballot[];
   read: number;
   act: Act;
   accusedId: PlayerId | null;
+  /** Puppets the scene that comes next already has in hand. Given, a tie does not stay up here. */
+  taken?: readonly PlayerId[];
 }) {
   const game = useRound();
   const closing = act !== "urn" && act !== "count";
@@ -360,7 +363,7 @@ function Count({
   const current = ballots[read - 1];
   const weight = ballots.length > 1 ? (read - 1) / (ballots.length - 1) : 1;
   // A tie keeps the leaders standing, side by side, on equal piles.
-  const isTie = closing && !accusedId && !isEmpty;
+  const isTie = closing && !accusedId && !isEmpty && !taken;
   const standing = isTie ? columns.filter((column) => leaders.includes(column.id)) : columns;
 
   return (
@@ -450,7 +453,7 @@ function Count({
                 aria-label={`${column.name}: ${plural(column.voters.length, "voto", "votos")}, de ${column.voters.join(", ")}`}
                 className="flex w-[min(7rem,100%/var(--per-row))] flex-col items-center px-1 sm:w-[min(9.5rem,100%/var(--per-row))] lg:w-[min(11rem,100%/var(--per-row))] 2xl:w-[min(14rem,100%/var(--per-row))] short:w-[min(6rem,100%/var(--per-row))]"
               >
-                <Pile column={column} middle={(standing.length - 1) / 2 - index} hideActor={closing && column.id === accusedId} />
+                <Pile column={column} middle={(standing.length - 1) / 2 - index} hideActor={closing && (column.id === accusedId || (taken?.includes(column.id) ?? false))} />
               </m.li>
             ))}
           </AnimatePresence>
@@ -498,7 +501,7 @@ function Pile({ column, middle, hideActor }: { column: Column; middle: number; h
   );
 }
 
-function leadersOf(ballots: Ballot[]): PlayerId[] {
+export function leadersOf(ballots: Ballot[]): PlayerId[] {
   const counts = new Map<PlayerId, number>();
   for (const { targetId } of ballots) counts.set(targetId, (counts.get(targetId) ?? 0) + 1);
   const top = Math.max(0, ...counts.values());

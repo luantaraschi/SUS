@@ -19,6 +19,8 @@ export type Seat = {
   isOut: boolean;
   isBot: boolean;
   isOnline: boolean;
+  /** Knockout modes: lives in hand when the round started. None for jurors. */
+  lives: number;
 };
 
 /** Everything the pure rules may look at, loaded once per step. */
@@ -30,16 +32,18 @@ export type Table = {
 };
 
 export type RoundPatch = Partial<
-  Pick<Doc<"gameRounds">, "candidateIds" | "speaking" | "verdict" | "guessDraft" | "result">
+  Pick<Doc<"gameRounds">, "candidateIds" | "content" | "speaking" | "quiz" | "verdict" | "guessDraft" | "result" | "duel">
 >;
 
 export type RoundContent = NonNullable<Doc<"gameRounds">["content"]>;
-export type BotAct = "clue" | "stroke" | "answer" | "vote" | "guess";
+export type BotAct = "clue" | "stroke" | "ask" | "answer" | "vote" | "guess" | "gesture";
 
 export type PhaseSpec = {
   /** Milliseconds; null hides the clock but the engine still keeps a safety net. */
   duration: (table: Table) => number | null;
   gate: GateView["kind"];
+  /** When the gate starts to count. Left out, from the start of the phase. */
+  gateOpen?: (table: Table) => boolean;
   /** Who the phase waits for. Frozen on entry. */
   eligible: (table: Table) => PlayerId[];
   next: (table: Table) => PhaseId | "end";
@@ -48,12 +52,20 @@ export type PhaseSpec = {
   isComplete?: (table: Table) => boolean;
   /** A complete gate shortens the clock to this instead of moving on at once. */
   graceMs?: number;
+  /** With fewer of the candidates still here, there is nothing left to wait for. */
+  minCandidates?: number;
+  /** Entering draws new content, whatever the round had. */
+  redeals?: boolean;
   /** Players act one at a time, following `round.speaking`. Says what each turn leaves. */
   turns?: "clue" | "stroke";
+  /** One person writes a question for the table. The engine picks who, and deals them ready ones. */
+  asks?: true;
   /** Where a majority asking for the ballot goes. */
   callVoteTo?: PhaseId;
   /** When the ballot may be called. Left out, any time during the phase. */
   callVoteOpen?: (table: Table) => boolean;
+  /** Who already asked for it in the phase before still counts, where phases are short. */
+  keepsCalls?: true;
   /** The outcome is settled: people leaving no longer voids the round. */
   decided?: boolean;
   /**
@@ -61,8 +73,17 @@ export type PhaseSpec = {
    * the view keeps it, so no browser knows before the table does.
    */
   revealAt?: (table: Table) => number;
+  /** What to write then. Left out, that the verdict is out. Leaving earlier writes it too. */
+  tell?: (round: Table["round"]) => RoundPatch;
+  /** Entering hands the secrets out again, from the content as `enter` left it. */
+  deals?: boolean;
   /** Same delay for every role, so a bot's timing says nothing. */
-  bots?: { act: BotAct; delay: (table: Table) => [min: number, max: number] };
+  bots?: {
+    act: BotAct;
+    delay: (table: Table) => [min: number, max: number];
+    /** Left out, whoever the phase waits for. */
+    who?: (table: Table) => PlayerId[];
+  };
 };
 
 export type ModeDefinition = {
@@ -70,7 +91,11 @@ export type ModeDefinition = {
   content: ContentKind;
   minPlayers: number;
   hasMaster: boolean;
+  /** No impostor and no number of rounds: people lose lives until one is left. See `lives.ts`. */
+  isKnockout?: boolean;
   firstPhase: PhaseId;
+  /** How much of a pack one round takes. Left out, one item. */
+  itemsPerRound?: (settings: Doc<"gameRooms">["settings"]) => number;
   /** Entering this phase draws the content (if nobody wrote it) and hands out secrets. */
   dealAt: PhaseId;
   phases: Partial<Record<PhaseId, PhaseSpec>>;
@@ -81,6 +106,13 @@ export type ModeDefinition = {
    * anything about the secret.
    */
   clueProblem?: (clue: string, seat: Seat) => string | null;
+  /**
+   * Why a question or an answer is refused, in Portuguese, or null. It may only
+   * depend on the text and on the card of whoever writes.
+   */
+  answerProblem?: (text: string, seat: Seat, content: RoundContent) => string | null;
+  /** Letters an answer may have, where the usual limit is too long. */
+  answerLength?: number;
   /** The impostor plays as crew, and finds out with everybody else at the reveal. */
   impostorIsUnaware: boolean;
   isQuestionPublic: (phase: PhaseId) => boolean;

@@ -2,7 +2,7 @@ import type { Award, PublicPlayer } from "../../convex/game/types";
 import { castImage, resolveCast } from "@/stage/cast";
 import type { ModeInfo } from "./modes";
 import { plural } from "./phases/finale/people";
-import { AWARDS, headline, seatsOf, stepsOf, subline, type Standing, type Step } from "./phases/finale/standings";
+import { AWARDS, scoreText, seatsOf, speechOf, stepsOf, type Standing, type Step } from "./phases/finale/standings";
 
 /**
  * The podium as a 4:5 picture, painted on this device and only on request.
@@ -85,11 +85,13 @@ export async function paintPoster({
   standings,
   awards,
   secret,
+  isKnockout,
   host,
 }: {
   standings: Standing[];
   awards: Award[];
   secret: ModeInfo["secret"];
+  isKnockout: boolean;
   host: string;
 }): Promise<File> {
   const canvas = document.createElement("canvas");
@@ -102,7 +104,7 @@ export async function paintPoster({
   const big = (size: number) => `900 ${size}px ${display}`;
   const text = (size: number, weight = 600) => `${weight} ${size}px ${body}`;
   const steps = stepsOf(standings);
-  const winners = steps[0]?.standings ?? [];
+  const speech = speechOf(standings, isKnockout);
   const onStage = steps.flatMap((step) => step.standings.slice(0, 4));
 
   const [set, ledge, logo, trophy, puppets] = await Promise.all([
@@ -129,10 +131,10 @@ export async function paintPoster({
   ctx.shadowColor = INK;
   ctx.shadowOffsetY = 6;
   ctx.fillStyle = PAPER;
-  ctx.fillText(fit(ctx, headline(winners), big, 118, 860, 46), WIDTH / 2, 392);
+  ctx.fillText(fit(ctx, speech.title, big, 118, 860, 46), WIDTH / 2, 392);
   ctx.shadowOffsetY = 0;
   ctx.fillStyle = SAND;
-  ctx.fillText(fit(ctx, subline(winners), text, 36, 860), WIDTH / 2, 444);
+  ctx.fillText(fit(ctx, speech.note, text, 36, 860), WIDTH / 2, 444);
 
   paintSteps();
   plank(ctx, ledge, 0, FLOOR, WIDTH, 74);
@@ -228,7 +230,8 @@ export async function paintPoster({
     const line = Math.min(46, 180 / perColumn);
     const size = Math.min(34, line * 0.86);
     const left = (WIDTH - width * columns - 60 * (columns - 1)) / 2;
-    standings.forEach(({ player, place, score }, index) => {
+    standings.forEach((standing, index) => {
+      const { player, place } = standing;
       const x = left + Math.floor(index / perColumn) * (width + 60);
       const y = FLOOR + 118 + (index % perColumn) * line;
       ctx.textAlign = "left";
@@ -236,11 +239,11 @@ export async function paintPoster({
       ctx.font = big(size);
       ctx.fillText(String(place), x, y);
       ctx.fillStyle = PAPER;
-      ctx.fillText(fit(ctx, player.name, text, size, width - 130, 20), x + 50, y);
+      ctx.fillText(fit(ctx, player.name, text, size, width - (isKnockout ? 190 : 130), 20), x + 50, y);
       ctx.textAlign = "right";
       ctx.fillStyle = TUNGSTEN;
       ctx.font = big(size * 1.1);
-      ctx.fillText(String(score), x + width, y);
+      ctx.fillText(scoreText(standing, isKnockout), x + width, y);
     });
     ctx.textAlign = "center";
     ctx.fillStyle = SAND;
@@ -248,14 +251,15 @@ export async function paintPoster({
     const owner = prize && standings.find((entry) => entry.player.id === prize.playerId);
     const line2 = owner
       ? `${AWARDS[prize.id].title}: ${owner.player.name} ${AWARDS[prize.id].fact(prize.value, secret)}`
-      : "Tem alguém mentindo nessa mesa";
+      : isKnockout
+        ? "Uma letra, um tema e ninguém se entende"
+        : "Tem alguém mentindo nessa mesa";
     ctx.fillText(fit(ctx, `${line2}.  ${host}`, text, 28, 960, 20), WIDTH / 2, HEIGHT - 26);
   }
 }
 
 /** Plain text for chats that do not take pictures. */
-export function posterText(standings: Standing[], origin: string): string {
-  const winners = stepsOf(standings)[0]?.standings ?? [];
-  const table = standings.map(({ player, place, score }) => `${place}. ${player.name}: ${score}`);
-  return [`SUS: ${headline(winners)}`, ...table, `Monta a sua mesa: ${origin}`].join("\n");
+export function posterText(standings: Standing[], isKnockout: boolean, origin: string): string {
+  const table = standings.map((standing) => `${standing.place}. ${standing.player.name}: ${scoreText(standing, isKnockout)}`);
+  return [`SUS: ${speechOf(standings, isKnockout).title}`, ...table, `Monta a sua mesa: ${origin}`].join("\n");
 }

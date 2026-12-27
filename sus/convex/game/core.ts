@@ -274,14 +274,27 @@ export function computeAwards<Id extends string>(
   rounds: readonly FinishedRound<Id>[]
 ): { id: Award["id"]; playerId: Id; value: number }[] {
   const stats = playerIds.map((playerId) => ({ playerId, stats: statsOf(playerId, rounds) }));
+  return spreadAwards(
+    AWARD_RULES.map(({ id, min, value }) => ({
+      id,
+      min,
+      entries: stats.map((entry) => ({ playerId: entry.playerId, value: value(entry.stats) })),
+    }))
+  );
+}
+
+/** Each prize to whoever has the most of what it counts. */
+export function spreadAwards<Id extends string>(
+  rules: readonly { id: Award["id"]; min: number; entries: readonly { playerId: Id; value: number }[] }[]
+): { id: Award["id"]; playerId: Id; value: number }[] {
   const received = new Map<Id, number>();
   const awards: { id: Award["id"]; playerId: Id; value: number }[] = [];
-  for (const rule of AWARD_RULES) {
-    const best = Math.max(0, ...stats.map((entry) => rule.value(entry.stats)));
+  for (const rule of rules) {
+    const best = Math.max(0, ...rule.entries.map((entry) => entry.value));
     if (best < rule.min) continue;
     // Among equals, spread the prizes around the table.
-    const winner = stats
-      .filter((entry) => rule.value(entry.stats) === best)
+    const winner = rule.entries
+      .filter((entry) => entry.value === best)
       .reduce((left, right) =>
         (received.get(right.playerId) ?? 0) < (received.get(left.playerId) ?? 0) ? right : left
       );

@@ -1,15 +1,19 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel.js";
 import { internalMutation } from "../_generated/server.js";
+import { findReady } from "../readyQuestions.js";
 import { pickOne } from "./core.js";
 import { officialPacks } from "./content.js";
 import { currentSpeaker, loadTable, maybeAdvance, type LiveTable } from "./machine.js";
 import { seatOf } from "./modes/shared.js";
 import { doodle } from "./ink.js";
+import { lettersOf } from "./letter.js";
 import type { Seat } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
-import { castVote, drawStroke, sendAnswer, speak, tryGuess } from "./moves.js";
+import { botGesture } from "./orders.js";
+import { askQuestion, castVote, drawStroke, record, sendAnswer, speak, tryGuess } from "./moves.js";
 import { readHint, TOP } from "./scale.js";
+import { SILLY_PICKS } from "./sillyPicks.js";
 import { clueLeaksWord } from "./text.js";
 import { LIMITS, type ModeId, type RoomSettings } from "./types.js";
 
@@ -44,13 +48,28 @@ const ANSWERS = [
   "Um clássico dos anos 90",
 ];
 
+// To what a person wrote, the way it asks is all a bot can go by.
+const REPLIES: readonly (readonly [asks: RegExp, replies: readonly string[]])[] = [
+  [/quant|preço|custa/i, ["Uns três", "Mais do que devia", "Dez, por baixo", "Perdi a conta", "Quase nada", "Uns cinquenta", "Um só", "Metade disso", "Uma dúzia", "Muito mais que eu"]],
+  [/onde|lugar|cidade|país/i, ["No interior", "Bem longe daqui", "Perto de casa", "Na praia", "Lá em Minas", "No centro", "Na casa da minha avó", "Em qualquer canto", "Na beira da estrada", "Onde tiver sombra"]],
+  [/quando|que horas|idade|que ano/i, ["Faz tempo", "Ontem mesmo", "No fim do ano", "De madrugada", "Quando der", "Logo cedo", "Nos anos 90", "Depois do almoço", "Na sexta", "Só nas férias"]],
+  [/quem|com quem/i, ["Minha mãe", "Um primo meu", "Ninguém", "Todo mundo", "Eu mesmo", "Meu vizinho", "O mais novo", "Um desconhecido", "A turma toda", "Meu chefe"]],
+  [/por ?qu[eê]/i, ["Porque sim", "É mais forte que eu", "Costume", "Por causa do preço", "Nunca entendi", "Falta de opção", "Pelo charme", "Porque combina", "Culpa da pressa", "Por amor"]],
+];
+const SHRUGS = [
+  "Acho que sim", "Nem pensar", "Depende do dia", "Com certeza", "Só no fim de semana", "Mais ou menos",
+  "Já fez isso", "O básico", "Um clássico", "Algo bem brasileiro", "O de sempre", "Só com companhia",
+];
+
 /** How far from the number a bot may point. Sharper, and one of its clues would hand the number over. */
 const AIM = 2;
 const HINT_CLUE_CHANCE = 0.25;
 const SILENT_CHANCE = 0.15;
 const RIGHT_GUESS_CHANCE = 0.3;
+/** The rest of the time a bot writes nonsense: somebody has to be the worst. */
+const GOOD_PICK_CHANCE = 0.6;
 
-function fresh(options: string[], used: Doc<"submissions">[], kind: "clue" | "answer"): string {
+function fresh(options: readonly string[], used: Doc<"submissions">[], kind: "clue" | "answer"): string {
   const taken = new Set(used.filter((entry) => entry.kind === kind).map((entry) => entry.text));
   const left = options.filter((option) => !taken.has(option));
   return pickOne(left.length > 0 ? left : options, Math.random);
@@ -84,6 +103,26 @@ export function heightsFor(secret: Seat["secret"], random: () => number): readon
   return HEIGHTS.find(([upTo]) => spot <= upTo)![1];
 }
 
+/** What everybody may answer to a question, without a name anybody holds in it. */
+export function safeReplies(question: string, content: Content | null): readonly string[] {
+  const names = content ? [content.main, content.alt ?? "", ...content.aliases, ...(content.altAliases ?? [])] : [];
+  const isSafe = (text: string) => !names.some((name) => clueLeaksWord(text, name, []));
+  const asked = findReady(question)?.answers ?? REPLIES.find(([asks]) => asks.test(question))?.[1] ?? [];
+  // A full table needs more than one question comes with. Shrugs fit after those run out.
+  return [...asked, ...SHRUGS].filter(isSafe);
+}
+
+/** Its own words first, in luck's order, and a shrug only when they are all said. */
+function replyFor(table: LiveTable): string {
+  const { quiz, content } = table.round;
+  const lap = quiz?.turns.length;
+  const said = new Set(table.submissions.flatMap((entry) => (entry.lap === lap && entry.text ? [entry.text] : [])));
+  const replies = safeReplies(quiz?.turns.at(-1)?.text ?? "", content ?? null);
+  const left = replies.filter((reply) => !said.has(reply));
+  const own = left.filter((reply) => !SHRUGS.includes(reply));
+  return pickOne(own.length > 0 ? own : left.length > 0 ? left : replies, Math.random);
+}
+
 function clueFor(table: LiveTable, seat: Seat): string | null {
   if (Math.random() < SILENT_CHANCE) return null;
   const { content } = table.round;
@@ -97,6 +136,25 @@ function clueFor(table: LiveTable, seat: Seat): string | null {
     if (!isSaid && !clueLeaksWord(hint, content.main, content.aliases)) return hint;
   }
   return fresh(safeClues(table.round.modeId, content ?? null, table.settings), table.submissions, "clue");
+}
+
+/** Something that starts with the letter, and with luck even fits the theme. */
+export function picksFor({ main, letter }: Content, isGood: boolean): string[] {
+  const examples = officialPacks("theme")
+    .flatMap((pack) => pack.items)
+    .filter((item) => item.main === main)
+    .flatMap((item) => item.examples ?? [])
+    .filter((example) => lettersOf(example).includes(letter!));
+  return isGood && examples.length > 0 ? examples : [...SILLY_PICKS[letter!]!];
+}
+
+function answerFor(table: LiveTable): string {
+  const { content } = table.round;
+  if (!content?.letter) return fresh(ANSWERS, table.submissions, "answer");
+  const isGood = Math.random() < GOOD_PICK_CHANCE;
+  const said = new Set(table.submissions.map((entry) => entry.text));
+  const isUsedUp = isGood && picksFor(content, true).every((pick) => said.has(pick));
+  return fresh(picksFor(content, isGood && !isUsedUp), table.submissions, "answer");
 }
 
 function guessFor(table: LiveTable): string {
@@ -113,10 +171,12 @@ export const act = internalMutation({
     step: v.union(v.number(), v.null()),
     act: v.union(
       v.literal("clue"),
+      v.literal("ask"),
       v.literal("stroke"),
       v.literal("answer"),
       v.literal("vote"),
-      v.literal("guess")
+      v.literal("guess"),
+      v.literal("gesture")
     ),
   },
   handler: async (ctx, args): Promise<null> => {
@@ -139,9 +199,20 @@ export const act = internalMutation({
       );
       await drawStroke(ctx, table, seat.playerId, doodle(drawn, Math.random));
     } else if (args.act === "answer") {
-      await sendAnswer(ctx, table, seat.playerId, fresh(ANSWERS, table.submissions, "answer"));
+      await sendAnswer(ctx, table, seat.playerId, round.quiz ? replyFor(table) : answerFor(table));
+    } else if (args.act === "ask") {
+      const offers = round.quiz?.turns.at(-1)?.offers ?? [];
+      if (offers.length === 0 || !round.eligibleIds.includes(seat.playerId)) return null;
+      await askQuestion(ctx, table, seat.playerId, pickOne([...offers], Math.random));
     } else if (args.act === "guess") {
       await tryGuess(ctx, table, seat.playerId, guessFor(table));
+    } else if (args.act === "gesture") {
+      const orders = round.content?.orders;
+      const order = orders?.list[orders.at];
+      const present = table.seats.filter((other) => !other.isOut).map((other) => other.playerId);
+      const done = order && botGesture(order, { knows: seat.role !== "impostor", me: seat.playerId, table: present }, Math.random);
+      if (!orders || !done) return null;
+      await record(ctx, table, seat.playerId, "gesture", { ...done, lap: orders.at + 1 });
     } else {
       const options = round.candidateIds.filter(
         (id) => id !== seat.playerId && !seatOf(table, id)?.isOut

@@ -14,11 +14,13 @@ import { internal } from "../_generated/api.js";
 import type { Doc, Id } from "../_generated/dataModel.js";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server.js";
 import type { PlayerDoc, RoomDoc } from "./access.js";
+import { openQuestion } from "./asking.js";
 import { drawContent, snapshotPack } from "./content.js";
 import { majorityOf } from "./core.js";
 import { fail } from "./errors.js";
 import { finishMatch } from "./finish.js";
 import { cancelJob } from "./jobs.js";
+import { contenders, DEFAULT_LIVES, isKnockoutOver } from "./lives.js";
 import type { PhaseSpec, Table } from "./modes/definition.js";
 import { MODES } from "./modes/index.js";
 import { isAbsent, isVoter, seatOf } from "./modes/shared.js";
@@ -31,9 +33,11 @@ import {
   whoLeft,
 } from "./roster.js";
 import { seatRound, whyNotReady } from "./seating.js";
+import { DEFAULT_GESTURES } from "./orders.js";
 import type { PhaseId, PlayerId, RoomSettings } from "./types.js";
 
 export const DEFAULT_DRAW_LAPS = 2;
+export const DEFAULT_QUESTIONS = 3;
 /** Hidden deadline for turns the host left without a clock. */
 const NO_CLOCK_SAFETY_MS = 5 * 60 * 1000;
 /** Worst case is every seat absent for every lap, so this is generous. */
@@ -43,7 +47,13 @@ export type LiveTable = Table & { room: RoomDoc };
 
 /** Rooms saved before a setting existed play with its default. */
 export function settingsOf(room: RoomDoc): RoomSettings {
-  return { ...room.settings, drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS };
+  return {
+    ...room.settings,
+    drawLaps: room.settings.drawLaps ?? DEFAULT_DRAW_LAPS,
+    lives: room.settings.lives ?? DEFAULT_LIVES,
+    questions: room.settings.questions ?? DEFAULT_QUESTIONS,
+    gestures: room.settings.gestures ?? DEFAULT_GESTURES,
+  };
 }
 
 export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable | null> {
@@ -75,6 +85,7 @@ export async function loadTable(ctx: QueryCtx, room: RoomDoc): Promise<LiveTable
         isOut: seat.isOut || !person,
         isBot: person?.isBot ?? false,
         isOnline: person?.isOnline ?? false,
+        lives: seat.lives ?? 0,
       };
     }),
   };
@@ -102,7 +113,7 @@ async function scheduleDeadline(ctx: MutationCtx, round: Doc<"gameRounds">, dela
 async function scheduleBots(ctx: MutationCtx, table: LiveTable, spec: PhaseSpec) {
   if (!spec.bots) return;
   const [min, max] = spec.bots.delay(table);
-  const waiting = spec.turns ? [currentSpeaker(table)] : table.round.eligibleIds;
+  const waiting = spec.turns ? [currentSpeaker(table)] : (spec.bots.who?.(table) ?? table.round.eligibleIds);
   for (const playerId of waiting) {
     const seat = seatOf(table, playerId);
     if (!seat?.isBot || seat.isOut) continue;
@@ -123,9 +134,13 @@ async function scheduleBots(ctx: MutationCtx, table: LiveTable, spec: PhaseSpec)
 
 // --------------------------------------------------------------------- phases
 
-async function dealSecrets(ctx: MutationCtx, table: LiveTable): Promise<Doc<"gameRounds">> {
+async function dealSecrets(
+  ctx: MutationCtx,
+  table: LiveTable,
+  redeals = false
+): Promise<Doc<"gameRounds">> {
   const mode = MODES[table.round.modeId];
-  let content = table.round.content;
+  let content = redeals ? null : table.round.content;
   if (!content) {
     content = await drawContent(ctx, table.room, mode.content);
     await ctx.db.patch("gameRounds", table.round._id, { content });
@@ -133,16 +148,22 @@ async function dealSecrets(ctx: MutationCtx, table: LiveTable): Promise<Doc<"gam
       await announce(ctx, table.room._id, "O mestre não mandou a pergunta. Vai uma da casa!");
     }
   }
+  const dealt = { ...table.round, content };
+  await handSecrets(ctx, { ...table, round: dealt });
+  return dealt;
+}
+
+async function handSecrets(ctx: MutationCtx, { round, settings }: LiveTable): Promise<void> {
+  if (!round.content) return;
   const seats = await ctx.db
     .query("roundSeats")
-    .withIndex("by_round", (q) => q.eq("roundId", table.round._id))
+    .withIndex("by_round", (q) => q.eq("roundId", round._id))
     .take(20);
   for (const seat of seats) {
     await ctx.db.patch("roundSeats", seat._id, {
-      secret: mode.secretFor(seat.role, content, table.settings),
+      secret: MODES[round.modeId].secretFor(seat.role, round.content, settings),
     });
   }
-  return { ...table.round, content };
 }
 
 export async function enterPhase(
@@ -154,18 +175,21 @@ export async function enterPhase(
   const spec = specOf(table, phase);
   await cancelJob(ctx, table.round.jobId);
   const dealt =
-    MODES[table.round.modeId].dealAt === phase ? await dealSecrets(ctx, table) : table.round;
+    spec.redeals || MODES[table.round.modeId].dealAt === phase
+      ? await dealSecrets(ctx, table, spec.redeals)
+      : table.round;
 
   const entered: Doc<"gameRounds"> = {
     ...dealt,
     candidateIds: [],
+    ...(spec.asks ? { quiz: await openQuestion(ctx, table.room, { ...table, round: dealt }) } : {}),
     ...spec.enter?.({ ...table, round: dealt }, now, Math.random),
     phase,
     phaseSeq: dealt.phaseSeq + 1,
     lastVisits: { ...dealt.lastVisits, [phase]: dealt.phaseSeq + 1 },
     step: 0,
     phaseStartedAt: now,
-    callVoteIds: [],
+    callVoteIds: spec.keepsCalls ? dealt.callVoteIds : [],
     isClosing: false,
   };
   const after: LiveTable = { ...table, round: entered };
@@ -177,6 +201,7 @@ export async function enterPhase(
   }
   entered.jobId = await scheduleDeadline(ctx, entered, duration ?? NO_CLOCK_SAFETY_MS);
   await ctx.db.replace("gameRounds", entered._id, entered);
+  if (spec.deals) await handSecrets(ctx, after);
   if (spec.revealAt) {
     await ctx.scheduler.runAfter(spec.revealAt(after), internal.game.machine.reveal, {
       roundId: entered._id,
@@ -187,9 +212,12 @@ export async function enterPhase(
 }
 
 async function leavePhase(ctx: MutationCtx, table: LiveTable): Promise<void> {
-  const next = specOf(table).next(table);
-  if (next === "end") await endRound(ctx, table);
-  else await enterPhase(ctx, table, next);
+  const { next, tell } = specOf(table);
+  const phase = next(table);
+  // Skipped before its time: what the table played for is still read out.
+  const left = tell ? { ...table, round: { ...table.round, ...tell(table.round) } } : table;
+  if (phase === "end") await endRound(ctx, left);
+  else await enterPhase(ctx, left, phase);
 }
 
 /** The stroke on the pen of whoever has the turn. Older ones no longer match. */
@@ -302,11 +330,16 @@ export async function startRound(
   return true;
 }
 
+export const isLastRound = (table: Table): boolean =>
+  MODES[table.round.modeId].isKnockout
+    ? isKnockoutOver(table)
+    : table.round.number >= table.settings.rounds;
+
 async function endRound(ctx: MutationCtx, table: LiveTable): Promise<void> {
   const room = (await ctx.db.get("gameRooms", table.room._id))!;
   await cancelJob(ctx, table.round.jobId);
   await ctx.db.patch("gameRounds", table.round._id, { jobId: null });
-  const isLast = table.round.number >= room.settings.rounds;
+  const isLast = isLastRound(table);
   const people = await peopleIn(ctx, room._id);
   // Nobody watching: stop instead of dealing rounds to an empty house.
   if (!isLast && people.some(isOnlineHuman)) {
@@ -417,10 +450,12 @@ export function gateProgress(table: Table): { sent: PlayerId[]; counted: PlayerI
 
 function isGateComplete(table: Table): boolean {
   const spec = specOf(table);
+  if (spec.gateOpen && !spec.gateOpen(table)) return false;
   if (spec.isComplete) return spec.isComplete(table);
   if (spec.gate === "none") return false;
-  // Everybody the table was choosing between is gone.
-  if (spec.gate === "vote" && !table.round.candidateIds.some((id) => isHere(table, id))) return true;
+  // Whoever the table was choosing between is gone.
+  const least = spec.minCandidates ?? (spec.gate === "vote" ? 1 : 0);
+  if (table.round.candidateIds.filter((id) => isHere(table, id)).length < least) return true;
   const { sent, counted } = gateProgress(table);
   // With everybody gone there is nobody to hurry for: let the clock run.
   if (counted.length === 0) return false;
@@ -439,11 +474,14 @@ function isGateComplete(table: Table): boolean {
 function canStillPlay(table: Table): boolean {
   const mode = MODES[table.round.modeId];
   const voters = table.seats.filter((seat) => isVoter(seat) && !seat.isOut);
+  const present = voters.filter((seat) => !isAbsent(seat)).length;
+  // The final is for two, with or without a jury, and a drop there costs a life.
+  if (mode.isKnockout) return contenders(table).length >= 2 && present >= 1;
   return (
-    voters.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
     voters.some((seat) => seat.role === "impostor") &&
     voters.some((seat) => seat.role === "crew") &&
-    voters.filter((seat) => !isAbsent(seat)).length >= 2
+    voters.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
+    present >= 2
   );
 }
 
@@ -555,15 +593,17 @@ export const deadline = internalMutation({
   },
 });
 
-/** The suspense is over: from here on the view tells what was decided. */
+/** The suspense is over: from here on the view tells what it was holding back. */
 export const reveal = internalMutation({
   args: { roundId: v.id("gameRounds"), phaseSeq: v.number() },
   handler: async (ctx, args): Promise<null> => {
     const round = await ctx.db.get("gameRounds", args.roundId);
-    if (!round?.verdict || round.phaseSeq !== args.phaseSeq) return null;
-    await ctx.db.patch("gameRounds", round._id, {
-      verdict: { ...round.verdict, isRevealed: true },
-    });
+    if (!round || round.phaseSeq !== args.phaseSeq) return null;
+    const { tell } = MODES[round.modeId].phases[round.phase] ?? {};
+    if (tell) await ctx.db.patch("gameRounds", round._id, tell(round));
+    else if (round.verdict) {
+      await ctx.db.patch("gameRounds", round._id, { verdict: { ...round.verdict, isRevealed: true } });
+    }
     return null;
   },
 });

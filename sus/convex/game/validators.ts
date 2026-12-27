@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { ORDER_KINDS } from "./orders.js";
 import { MODE_IDS, PHASE_IDS } from "./types.js";
 
 // Derived from the contract, so a new mode or phase id never touches schema.ts.
@@ -20,6 +21,12 @@ export const settingsValidator = v.object({
   laps: v.number(),
   /** Rooms opened before the draw mode do not have it. */
   drawLaps: v.optional(v.number()),
+  /** Nor this one, before the knockout modes. */
+  lives: v.optional(v.number()),
+  /** Nor before the double mode. */
+  questions: v.optional(v.number()),
+  /** Nor this one, before the three mode. */
+  gestures: v.optional(v.number()),
   turnTime: v.number(),
   discussionTime: v.number(),
   votingTime: v.number(),
@@ -36,7 +43,14 @@ export const packRefValidator = v.union(
 export const roleValidator = v.union(
   v.literal("crew"),
   v.literal("impostor"),
-  v.literal("master")
+  v.literal("master"),
+  v.literal("juror")
+);
+
+export const lossReasonValidator = v.union(
+  v.literal("blank"),
+  v.literal("vote"),
+  v.literal("lot")
 );
 
 export const secretValidator = v.object({
@@ -48,13 +62,48 @@ export const roundContentValidator = v.object({
   main: v.string(),
   alt: v.union(v.string(), v.null()),
   aliases: v.array(v.string()),
+  /** Other names of `alt`, where a text is held against the card of whoever writes it. */
+  altAliases: v.optional(v.array(v.string())),
   category: v.union(v.string(), v.null()),
   scale: v.optional(v.object({ topic: v.string(), low: v.string(), high: v.string() })),
+  /** What the answers must start with. `main` is then the theme. */
+  letter: v.optional(v.string()),
+  orders: v.optional(
+    v.object({
+      list: v.array(
+        v.object({
+          kind: v.union(...ORDER_KINDS.map((kind) => v.literal(kind))),
+          text: v.string(),
+          /** What suits it, for the bots. Never leaves the server. */
+          fits: v.optional(v.array(v.string())),
+        })
+      ),
+      /** The one at hand; -1 before the first. */
+      at: v.number(),
+      /** How many were read out to everybody. */
+      told: v.number(),
+    })
+  ),
 });
 
 export const ballotValidator = v.object({
   voterId: v.id("gamePlayers"),
   targetId: v.id("gamePlayers"),
+});
+
+/** Questions asked in turns. The answers are submissions, with the number of the question as lap. */
+export const quizValidator = v.object({
+  total: v.number(),
+  turns: v.array(
+    v.object({
+      askerId: v.id("gamePlayers"),
+      offers: v.array(v.string()),
+      text: v.union(v.string(), v.null()),
+      isHouse: v.boolean(),
+      /** The answers were read out. A question cut short by the ballot never is. */
+      isRead: v.boolean(),
+    })
+  ),
 });
 
 export const speakingValidator = v.object({
@@ -70,6 +119,8 @@ export const verdictValidator = v.object({
   ballots: v.array(ballotValidator),
   accusedId: v.union(v.id("gamePlayers"), v.null()),
   accusedIsImpostor: v.boolean(),
+  how: v.optional(lossReasonValidator),
+  drawIds: v.optional(v.array(v.id("gamePlayers"))),
   timeline: v.object({
     firstBallotAt: v.number(),
     ballotEvery: v.number(),
@@ -82,7 +133,12 @@ export const verdictValidator = v.object({
 /** Ranking and awards as they stood when the match ended. */
 export const podiumValidator = v.object({
   ranking: v.array(
-    v.object({ playerId: v.id("gamePlayers"), place: v.number(), score: v.number() })
+    v.object({
+      playerId: v.id("gamePlayers"),
+      place: v.number(),
+      score: v.number(),
+      outAt: v.optional(v.number()),
+    })
   ),
   awards: v.array(
     v.object({
@@ -92,7 +148,10 @@ export const podiumValidator = v.object({
         v.literal("scapegoat"),
         v.literal("wordThief"),
         v.literal("chameleon"),
-        v.literal("magnet")
+        v.literal("magnet"),
+        v.literal("blank"),
+        v.literal("duelist"),
+        v.literal("taste")
       ),
       playerId: v.id("gamePlayers"),
       value: v.number(),
@@ -107,6 +166,8 @@ export const roundResultValidator = v.object({
     v.literal("escaped"),
     v.literal("tied"),
     v.literal("silent"),
+    v.literal("dropped"),
+    v.literal("spared"),
     v.literal("void")
   ),
   impostorIds: v.array(v.id("gamePlayers")),
@@ -126,6 +187,13 @@ export const roundResultValidator = v.object({
       points: v.number(),
     })
   ),
+  /** Knockout modes only. */
+  losses: v.optional(
+    v.array(v.object({ playerId: v.id("gamePlayers"), reason: lossReasonValidator }))
+  ),
+  /** Who was in the last duel of the round. */
+  duelIds: v.optional(v.array(v.id("gamePlayers"))),
+  hasFled: v.optional(v.boolean()),
 });
 
 export const submissionKindValidator = v.union(
@@ -133,6 +201,7 @@ export const submissionKindValidator = v.union(
   v.literal("answer"),
   v.literal("clue"),
   v.literal("stroke"),
+  v.literal("gesture"),
   v.literal("vote"),
   v.literal("guess"),
   v.literal("note")

@@ -81,7 +81,7 @@ export function Lobby() {
       <Ticket
         packTitle={desk.pack?.title ?? null}
         packSize={desk.pack ? packSize(desk.pack.count, desk.mode) : null}
-        lines={summarize(desk.mode, desk.settings, masterName)}
+        lines={summarize(desk.mode, desk.settings, masterName, people.length)}
         canEdit={isHost}
         onOpenPack={() => {
           playSfx("tap");

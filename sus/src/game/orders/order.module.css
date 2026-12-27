@@ -1,0 +1,38 @@
+.sign {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem 1.25rem 0.25rem 0.5rem;
+  border-radius: var(--radius-felt);
+  background: rgb(26 15 18 / 0.7);
+}
+.beside {
+  width: 9rem;
+  flex-shrink: 0;
+}
+
+/* Low windows: the envelope keeps the height, and the rest stands at its sides. Lower
+   still (`flat`), Deal.tsx gives them a column of their own. */
+@media (min-width: 40rem) and (min-height: 27.01rem) and (max-height: 44rem) {
+  .sign,
+  .beside {
+    position: absolute;
+    top: 0.75rem;
+    width: 9.5rem;
+  }
+  .sign {
+    left: 0.5rem;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0.6rem 0.75rem 0.7rem;
+    text-align: center;
+  }
+  .beside {
+    right: 0.5rem;
+  }
+}

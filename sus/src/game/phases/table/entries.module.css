@@ -1,0 +1,91 @@
+/* Rows share the height that is left, never thinner than a finger. */
+.entries {
+  --columns: 1;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(2.75rem, 8.5rem);
+  gap: clamp(0.3rem, 1.2dvh, 1rem) clamp(0.5rem, 2vw, 1.75rem);
+}
+.entries[data-size="table"],
+.entries[data-size="crowd"] {
+  --columns: 2;
+}
+@media (min-width: 48rem) and (min-height: 30.01rem) {
+  .entries {
+    --columns: 2;
+  }
+  .entries[data-size="crowd"] {
+    --columns: 3;
+  }
+}
+@media (min-width: 64rem) and (min-height: 30.01rem) {
+  .entries:not([data-size="pair"]) {
+    --columns: 3;
+  }
+  .entries[data-size="few"],
+  .entries[data-size="pair"] {
+    grid-auto-rows: minmax(2.75rem, 11rem);
+  }
+}
+
+.entry {
+  container-type: size;
+}
+.puppet {
+  width: min(100cqh, 38cqw);
+  margin-right: -0.35rem;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(0.15rem, 6cqh, 0.8rem) clamp(0.5rem, 5cqw, 1.4rem) clamp(0.15rem, 6cqh, 0.8rem) clamp(0.6rem, 5cqw, 1.4rem);
+}
+.name {
+  flex-shrink: 0;
+  font-size: clamp(0.95rem, min(20cqh, 9.5cqw), 1.75rem);
+  line-height: 1.1;
+}
+.answer {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: clamp(0.95rem, min(30cqh, 13cqw), 3rem);
+  line-height: 1.08;
+}
+.answer[data-long] {
+  font-size: clamp(0.875rem, min(20cqh, 7cqw), 1.9rem);
+}
+@container (min-height: 5.2rem) {
+  .answer {
+    -webkit-line-clamp: 4;
+  }
+}
+/* Two lines of text in all: the paper of the ballot has the rest. */
+@container (max-height: 4.2rem) {
+  .answer {
+    -webkit-line-clamp: 1;
+  }
+  .answer[data-long] {
+    -webkit-line-clamp: 2;
+    line-height: 1;
+  }
+}
+@container (max-height: 3.1rem) {
+  .card {
+    padding-block: 0;
+  }
+  .name:has(+ .answer[data-long]) {
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+  .answer[data-long] {
+    font-size: 0.8rem;
+  }
+}
+/* A wide card fits it in one line or two. */
+@container (min-width: 20rem) {
+  .answer[data-long] {
+    font-size: clamp(1rem, min(19cqh, 7cqw), 1.9rem);
+  }
+}

@@ -38,14 +38,21 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
   const over = phase === "results";
   const questionIsOut = ["discussion", "voting", "runoff", "verdict", "results"].includes(phase);
 
-  if (content && !over && view.my?.role !== "master") {
+  if (content?.orders && !over) {
+    const { list, told } = content.orders;
+    const mayRead = view.my?.role === "crew" && phase !== "intro" ? list[content.orders.at] : undefined;
+    const untold = list.slice(told).filter((order) => order !== mayRead);
+    for (const order of untold) expect(text).not.toContain(JSON.stringify(order.text).slice(1, -1));
+    expect(text).not.toContain('"fits"');
+  } else if (content && !over && view.my?.role !== "master") {
     const isWord = view.room.modeId !== "question" && view.room.modeId !== "master";
     const mayKnowMain =
       (view.me && !impostors.includes(name) && view.my?.role !== "spectator") ||
       (!isWord && questionIsOut);
-    // A number shows up inside dates and ids: there, look for the whole value.
+    // A number shows up inside dates and ids, and a name inside a ready question:
+    // there, look for the whole value.
     const secret = JSON.stringify(content.main);
-    if (!mayKnowMain) expect(text).not.toContain(content.scale ? secret : secret.slice(1, -1));
+    if (!mayKnowMain) expect(text).not.toContain(content.scale || view.round.quiz ? secret : secret.slice(1, -1));
     if (content.alt && !impostors.includes(name)) {
       expect(view.my?.secret?.text).not.toBe(content.alt);
     }
@@ -56,7 +63,11 @@ async function checkSecrets(game: Game, name: string, view: GameView) {
     if (name !== master) expect(text).not.toContain('"impostorIds":[');
     if (view.room.modeId === "master") expect(text).not.toContain('"role":"impostor"');
   }
-  if (phase === "verdict") expect(view.round.verdict!.accusedId).toBe(verdict!.accusedId);
+  if (phase === "verdict") {
+    // Who a draw falls on is a secret until the light stops.
+    const isSealed = verdict!.how === "lot" && !verdict!.isRevealed;
+    expect(view.round.verdict!.accusedId).toBe(isSealed ? null : verdict!.accusedId);
+  }
   if (["intro", "deal", "answering"].includes(phase)) expect(view.round.answers).toEqual([]);
 }
 
@@ -72,7 +83,7 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
   const game = await Game.open(names, {
     modeId,
     bots: seed % 3,
-    settings: { rounds: 3, impostors: 2, laps: 2, drawLaps: 1, turnTime: seed % 2 ? 20 : 0, discussionTime: 30 },
+    settings: { rounds: 3, impostors: 2, laps: 2, drawLaps: 1, gestures: 2, turnTime: seed % 2 ? 20 : 0, discussionTime: 30 },
   });
   await game.start();
   const startedAt = Date.now();
@@ -102,6 +113,8 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
             clue: "pista",
             ink: encodeInk([[100, 100], [300, 260]]),
           }),
+        ask: () => game.t.mutation(api.game.match.ask, { ...who, text: "Serve para quê" }),
+        swap: () => game.t.mutation(api.game.match.swapQuestions, who),
         guess: () => game.t.mutation(api.game.match.guess, { ...who, text: "palpite" }),
         call: () => game.call(name),
         write: () =>
@@ -113,7 +126,9 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
         skip: () => game.t.mutation(api.game.match.hostSkip, who),
         restart: () => game.t.mutation(api.game.match.restartRound, who),
       };
-      const keys = Object.keys(moves) as (keyof typeof moves)[];
+      const keys = (Object.keys(moves) as (keyof typeof moves)[]).filter(
+        (move) => modeId === "double" || (move !== "ask" && move !== "swap")
+      );
       const key = keys[Math.floor(random() * keys.length)]!;
       if (key === "restart" && !chance(0.05)) continue;
       // Refusals are fine as long as they are ours, written for people.
@@ -135,4 +150,5 @@ test.each(cases)("%s, seed %i", async (modeId, seed) => {
   expect(view.room.status).toBe("finished");
   expect(view.match!.ranking.length).toBeGreaterThan(0);
   expect(view.players.filter((player) => player.isHost && player.isOnline)).toHaveLength(1);
-});
+  // A whole evening is slow when every other file runs at the same time.
+}, 30_000);

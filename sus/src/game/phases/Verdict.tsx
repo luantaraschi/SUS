@@ -2,9 +2,12 @@
 
 import { useRound } from "../GameProvider";
 import { VerdictShow } from "./finale/VerdictShow";
+import { WorstShow } from "./finale/WorstShow";
 
 /** The whole table watches this together: every beat follows the server clock. */
 export function Verdict() {
   const { round } = useRound();
-  return round.verdict ? <VerdictShow verdict={round.verdict} startedAt={round.phaseStartedAt} /> : null;
+  if (!round.verdict) return null;
+  const Show = round.lives ? WorstShow : VerdictShow;
+  return <Show verdict={round.verdict} startedAt={round.phaseStartedAt} />;
 }

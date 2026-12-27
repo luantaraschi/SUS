@@ -8,8 +8,9 @@ import { api } from "../../_generated/api.js";
 import type { Doc } from "../../_generated/dataModel.js";
 import { impostorCap } from "../core.js";
 import { encodeInk } from "../ink.js";
+import { livesLeft } from "../lives.js";
 import { MODES } from "../modes/index.js";
-import type { GameView, ModeId, PhaseId } from "../types.js";
+import type { GameView, LifeLoss, ModeId, PhaseId } from "../types.js";
 import { Game } from "./harness.helper.js";
 
 export async function leave(game: Game, ...names: string[]) {
@@ -33,19 +34,34 @@ const SEEDS = Number(process.env.CHAOS ?? 3);
 const IDLE_LIMIT_MS = 6 * 60 * 60 * 1000;
 
 const NEXT: Record<PhaseId, readonly PhaseId[]> = {
-  intro: ["deal", "writing"],
+  intro: ["deal", "writing", "order"],
+  order: ["count", "voting"],
+  count: ["order", "discussion", "voting"],
   writing: ["answering"],
-  deal: ["speaking", "drawing", "answering"],
+  deal: ["speaking", "drawing", "answering", "asking"],
   speaking: ["discussion", "voting"],
   drawing: ["discussion", "voting"],
-  answering: ["reveal"],
-  reveal: ["discussion"],
+  asking: ["answering", "voting"],
+  answering: ["reveal", "voting"],
+  reveal: ["discussion", "asking", "voting"],
   discussion: ["voting"],
   voting: ["runoff", "verdict"],
+  duel: [],
   runoff: ["verdict"],
   verdict: ["guess", "results"],
   guess: ["results"],
   results: [],
+};
+
+const NEXT_KNOCKOUT: Partial<Record<PhaseId, readonly PhaseId[]>> = {
+  intro: ["answering"],
+  answering: ["reveal", "results"],
+  reveal: ["discussion", "results"],
+  discussion: ["voting"],
+  voting: ["duel", "verdict", "results"],
+  duel: ["runoff", "duel", "verdict", "results"],
+  runoff: ["duel", "verdict", "results"],
+  verdict: ["results"],
 };
 
 function seeded(seed: number) {
@@ -178,10 +194,17 @@ class Referee {
       new Set(now.seats.map((seat) => seat.playerId)).size === now.seats.length,
       "nobody sits twice"
     );
+    const { isKnockout = false } = mode;
+    const standing = now.seats.filter((seat) => (seat.lives ?? 0) > 0 && !seat.isOut);
     demand(
-      impostors.length >= 1 &&
+      now.seats.every((seat) => (seat.role === "juror") === (isKnockout && !seat.lives)),
+      "jurors are the ones without lives, in knockout modes only"
+    );
+    demand(!isKnockout || (round.duel?.number ?? 0) <= 2, "a tie does not go on forever");
+    demand(
+      (isKnockout && impostors.length === 0 && round.impostorCount === 0) || (impostors.length >= 1 &&
         impostors.length === round.impostorCount &&
-        impostors.length <= impostorCap(voters.length),
+        impostors.length <= impostorCap(voters.length)),
       "the impostor count respects the cap",
       { impostors: impostors.length, voters: voters.length }
     );
@@ -193,7 +216,7 @@ class Referee {
       const left = voters.filter((seat) => !seat.isOut);
       demand(
         left.length >= mode.minPlayers - (mode.hasMaster ? 1 : 0) &&
-          left.some((seat) => seat.role === "impostor") &&
+          (isKnockout ? standing.length >= 2 : left.some((seat) => seat.role === "impostor")) &&
           left.filter(isUp).length >= 2,
         "a round that cannot be played is over",
         phase
@@ -220,7 +243,7 @@ class Referee {
     if (round.phaseSeq === before.phaseSeq) demand(phase === before.phase, "a new phase is counted");
     if (round.phaseSeq === before.phaseSeq + 1) {
       demand(
-        NEXT[before.phase].includes(phase) || (phase === "results" && round.voided),
+        (isKnockout ? NEXT_KNOCKOUT : NEXT)[before.phase]?.includes(phase) || (phase === "results" && round.voided),
         "phases follow the script",
         [before.phase, phase]
       );
@@ -272,6 +295,7 @@ class Referee {
     }
     // Seats are only at hand for the round still on stage.
     if (now.room.currentRoundId !== round._id) return;
+    if (MODES[round.modeId].isKnockout) return this.checkLosses(now, result.losses ?? [], result.outcome, demand);
     const present = new Set(
       now.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId as string)
     );
@@ -318,6 +342,22 @@ class Referee {
     );
   }
 
+  private checkLosses(now: Snapshot, losses: LifeLoss[], outcome: string, demand: Demand) {
+    const ids = losses.map((loss) => loss.playerId);
+    demand(new Set(ids).size === ids.length, "a round takes one life from each at most", losses);
+    demand((losses.length > 0) === (outcome === "dropped"), "the outcome tells whether lives were lost");
+    const seats = now.seats.map((seat) => ({ ...seat, lives: seat.lives ?? 0 }));
+    demand(
+      ids.every((id) => seats.some((seat) => seat.playerId === id && seat.lives > 0 && !seat.isOut)),
+      "only whoever still has lives can lose one",
+      losses
+    );
+    const left = [...livesLeft({ seats, losses }).values()];
+    demand(left.some((lives) => lives > 0), "somebody is always left standing", losses);
+    const chosen = losses.filter((loss) => loss.reason !== "blank");
+    demand(chosen.length <= 1, "the table takes one life a round", losses);
+  }
+
   private checkViews(now: Snapshot, views: Map<string, GameView>, demand: Demand) {
     for (const [name, view] of views) {
       demand(view.me?.name === name, "everybody in the room sees themself", name);
@@ -332,6 +372,8 @@ class Referee {
             ...round.gate.eligibleIds,
             ...round.clues.map((clue) => clue.playerId),
             ...round.answers.map((answer) => answer.playerId),
+            ...(round.quiz?.turns ?? []).flatMap((turn) => [turn.askerId, ...turn.answers.map((answer) => answer.playerId)]),
+            ...(round.orders?.gestures.flatMap(({ playerId, targetId }) => [playerId, targetId ?? playerId]) ?? []),
             ...(round.speaking?.order ?? []),
             ...(round.result?.impostorIds ?? []),
             ...(round.result?.points.map((entry) => entry.playerId) ?? []),
@@ -407,9 +449,10 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
   );
   if (!someone) return "nothing";
   const secret = view.round ? ((await game.round()).content?.main.slice(0, 40) ?? "nada") : "nada";
+  const letter = view.round?.prompt?.letter;
   const moves = {
     ready: () => game.t.mutation(play.ready, who),
-    answer: () => game.t.mutation(play.answer, { ...who, text: `resposta ${name}` }),
+    answer: () => game.t.mutation(play.answer, { ...who, text: letter && random() < 0.9 ? `${letter}resposta ${name}` : `resposta ${name}` }),
     vote: () => game.t.mutation(play.vote, { ...who, targetId: someone }),
     pass: () =>
       game.t.mutation(play.passTurn, {
@@ -419,6 +462,8 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
       }),
     sketch: () => game.t.mutation(play.sketch, { ...who, ink: random() < 0.8 ? INK_LINE : "" }),
     guess: () => game.t.mutation(play.guess, { ...who, text: random() < 0.5 ? secret : "palpite" }),
+    ask: () => game.t.mutation(play.ask, { ...who, text: view.round?.quiz?.offers[0] ?? "E aí" }),
+    swap: () => game.t.mutation(play.swapQuestions, who),
     draft: () => game.t.mutation(play.guessDraft, { ...who, text: "pal" }),
     call: () => game.t.mutation(play.toggleCallVote, who),
     note: () => game.t.mutation(play.note, { ...who, text: "bilhete" }),
@@ -444,9 +489,14 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     finished: ["rematch", "rematch", "rematch", "lobby"],
     writing: ["note", "write", "write"],
     deal: ["ready"],
+    order: ["ready", "ready", "ready", "call"],
+    count: ["ready", "ready", "ready", "call"],
     speaking: ["pass", "pass", "pass", "call"],
     drawing: ["pass", "pass", "sketch", "call"],
+    asking: ["ask", "ask", "swap", "call"],
     answering: ["answer"],
+    duel: ["answer"],
+    reveal: ["call"],
     discussion: ["call"],
     voting: ["vote"],
     runoff: ["vote"],
@@ -454,14 +504,17 @@ async function act(game: Game, name: string, view: GameView, random: () => numbe
     results: ["ready", "ready", "ready", "restart"],
   };
   const now = view.room.status === "playing" ? view.round!.phase : view.room.status;
+  if (view.room.modeId !== "double") delete fitting.reveal;
   const roll = random();
+  // Out of the hat elsewhere, or the evenings of the other modes would not repeat.
+  const quizOnly: Move[] = view.room.modeId === "double" ? [] : ["ask", "swap"];
   const rare: Move[] = ["restart", "lobby", "kick", "skip", "master"];
   const key =
     roll < 0.86
       ? pick(fitting[now] ?? ["skip"])!
       : roll < 0.9
         ? pick(rare)!
-        : pick((Object.keys(moves) as Move[]).filter((move) => !rare.includes(move)))!;
+        : pick((Object.keys(moves) as Move[]).filter((move) => ![...rare, ...quizOnly].includes(move)))!;
   const times = random() < 0.15 ? 2 : 1;
   for (let tap = 0; tap < times; tap += 1) {
     await moves[key]().catch((error: unknown) => {
@@ -484,6 +537,9 @@ async function runChaos(modeId: ModeId, seed: number): Promise<Record<string, st
       impostors: 1 + (seed % 3),
       laps: 1 + (seed % 2),
       drawLaps: 1 + (seed % 2),
+      lives: 1 + (seed % 3),
+      questions: 1 + (seed % 3),
+      gestures: 1 + (seed % 5),
       turnTime: seed % 3 ? 20 : 0,
       discussionTime: 30,
       votingTime: 20,

@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSfx } from "@/director/audio";
 import { useBeats, useTimeline } from "@/director/clock";
 import { useRound } from "@/game/GameProvider";
+import { PromptSign } from "@/game/letter/PromptSign";
+import { QuizBoard } from "@/game/quiz/QuizBoard";
 import { ScaleSign } from "@/game/scale/ScaleSign";
 import { cn } from "@/lib/cn";
 import { buzz, stage } from "@/stage";
@@ -15,19 +17,33 @@ import { CallVote } from "./table/CallVote";
 import { DrawingBoard } from "./table/DrawingBoard";
 import { EASE_FALL, play, thump } from "./table/fx";
 import { useMaterial } from "./table/material";
-import { Script, ScriptSheet } from "./table/Script";
+import { OrdersTalk } from "./table/OrdersTalk";
+import { PICKS, Script, ScriptSheet } from "./table/Script";
 
 const FALL_AT = 500;
 const FALL_MS = 380;
 /** The question alone on stage, long enough to be read out loud. */
 const SETTLE_AT = 3000;
 
-/** Phones on their side: the ruler on one half, what was said on the other. */
+/** Phones on their side: the sign of the round on one half, what was said on the other. */
 const BESIDE = "short:min-[36rem]:flex-row short:min-[36rem]:items-start short:min-[36rem]:gap-3";
 
 /** The table talks; the screen holds the evidence. */
 export function Discussion() {
-  const { drawing } = useMaterial();
+  const { drawing, quiz, orders } = useMaterial();
+  if (quiz) {
+    return (
+      <div className="mx-auto flex h-full max-w-6xl flex-col gap-3 px-3 pb-2 short:gap-1.5 sm:px-6 lg:px-16">
+        <QuizBoard className="flex-1" />
+        <div className="mx-auto w-full max-w-xl shrink-0">
+          <CallVote>
+            <PeekSecret />
+          </CallVote>
+        </div>
+      </div>
+    );
+  }
+  if (orders) return <OrdersTalk orders={orders} />;
   if (!drawing) return <Talk />;
   return (
     <DrawingBoard drawing={drawing} canGrow className="mx-auto h-full max-w-7xl px-3 pb-2 sm:px-6 lg:px-16 short:pr-18">
@@ -54,8 +70,8 @@ function Talk() {
     if (!root.current || !seat.current) return;
     const stageBox = root.current.getBoundingClientRect();
     const middle = stageBox.top + stageBox.height * 0.46;
-    const { offsetHeight } = seat.current;
-    const top = seat.current.parentElement!.getBoundingClientRect().top + seat.current.offsetTop - seat.current.parentElement!.offsetTop;
+    const { offsetHeight, offsetTop, offsetParent } = seat.current;
+    const top = offsetParent!.getBoundingClientRect().top + offsetTop;
     seat.current.style.setProperty("--to-centre", `${Math.round(middle - top - offsetHeight / 2)}px`);
   }, []);
 
@@ -90,37 +106,53 @@ function Talk() {
       : [],
   );
 
+  const head = title ? (
+    <div
+      ref={seat}
+      className={cn(
+        "relative z-2 w-full max-w-3xl shrink-0 transition-transform duration-700 ease-stage motion-reduce:transition-none",
+        step === 0 && "invisible",
+        !settled && "translate-y-(--to-centre) scale-104 lg:scale-125",
+        round.scale && "short:min-[36rem]:w-[46%]",
+        round.prompt && ["mt-auto pt-2.5 short:mt-3 short:pt-0", !settled && "scale-140 lg:scale-175"],
+      )}
+    >
+      {round.scale ? (
+        <ScaleSign scale={round.scale} slim={!hasWords} className={hasWords ? undefined : "mx-auto max-w-xl [@media(max-height:39rem)]:[--ruler-h:2.2rem]"} />
+      ) : round.prompt ? (
+        // Pinned over the edge of the page. What it asks about is on the sign above.
+        <div ref={slip} className="felt felt-tungsten mx-auto w-fit origin-bottom -rotate-1 px-5 pb-1.5 pt-1 text-ink [--lift:0.2rem] [--radius-felt:0.6rem] after:hidden sm:px-7 sm:pb-2.5 sm:pt-2 lg:[@media(max-height:44rem)]:pb-1.5 lg:[@media(max-height:44rem)]:pt-1">
+          <h2 className="display text-[1.6rem] sm:text-4xl lg:[@media(max-height:44rem)]:text-3xl short:text-2xl">Quem deu o pior?</h2>
+        </div>
+      ) : (
+        <div ref={slip} className="felt felt-velvet origin-bottom px-9 py-3 short:py-2 text-center [--radius-felt:0.7rem] sm:px-10 sm:py-6">
+          <h2
+            className={cn(
+              "display display-shadow text-paper wrap-anywhere",
+              title.length > 90 ? "text-xl sm:text-3xl" : "text-[1.4rem] [@media(min-height:44rem)]:text-[1.75rem] sm:text-5xl short:text-2xl",
+              "leading-none",
+            )}
+          >
+            {title}
+          </h2>
+        </div>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div ref={root} className="h-full">
       <div className="mx-auto flex h-full max-w-6xl flex-col gap-3 px-3 pb-2 short:gap-1 sm:px-6 lg:px-16">
-        <div className={cn("flex min-h-0 flex-1 flex-col items-center justify-center", round.scale && BESIDE)}>
-          {title ? (
-            <div
-              ref={seat}
-              className={cn(
-                "relative z-2 w-full max-w-3xl shrink-0 transition-transform duration-700 ease-stage motion-reduce:transition-none",
-                step === 0 && "invisible",
-                !settled && "translate-y-(--to-centre) scale-104 lg:scale-125",
-                round.scale && "short:min-[36rem]:w-[46%]",
-              )}
-            >
-              {round.scale ? (
-                <ScaleSign scale={round.scale} slim={!hasWords} className={hasWords ? undefined : "mx-auto max-w-xl [@media(max-height:39rem)]:[--ruler-h:2.2rem]"} />
-              ) : (
-                <div ref={slip} className="felt felt-velvet origin-bottom px-9 py-3 short:py-2 text-center [--radius-felt:0.7rem] sm:px-10 sm:py-6">
-                  <h2
-                    className={cn(
-                      "display display-shadow text-paper wrap-anywhere",
-                      title.length > 90 ? "text-xl sm:text-3xl" : "text-[1.4rem] [@media(min-height:44rem)]:text-[1.75rem] sm:text-5xl short:text-2xl",
-                      "leading-none",
-                    )}
-                  >
-                    {title}
-                  </h2>
-                </div>
-              )}
+        <div className={cn("flex min-h-0 flex-1 flex-col items-center justify-center", (round.scale || round.prompt) && BESIDE, round.prompt && "short:min-[36rem]:flex-row-reverse")}>
+          {round.prompt ? (
+            // The sign hangs where the reveal and the ballot have it, and the rest centres below.
+            <div className="contents short:min-[36rem]:block short:min-[36rem]:w-[44%] short:min-[36rem]:shrink-0">
+              <PromptSign prompt={round.prompt} slim className="max-w-[40.5rem] shrink-0 pt-1" />
+              {head}
             </div>
-          ) : null}
+          ) : (
+            head
+          )}
 
           {isQuestion || hasWords ? (
             <Page shown={settled} />
@@ -148,7 +180,7 @@ function Talk() {
 /** The page under the question. Offers full height only when it does not fit. */
 function Page({ shown }: { shown: boolean }) {
   const { round } = useRound();
-  const { isQuestion, noun } = useMaterial();
+  const { lines, isBrief, noun } = useMaterial();
   const scroller = useRef<HTMLDivElement>(null);
   const [isCut, setIsCut] = useState(false);
   const [open, setOpen] = useState(false);
@@ -168,18 +200,20 @@ function Page({ shown }: { shown: boolean }) {
       className={cn(
         "paper -mt-2 flex max-h-full min-h-0 w-full min-w-0 flex-col transition-[opacity,transform] duration-600 ease-stage motion-reduce:transition-none",
         !shown && "-translate-y-16 opacity-0",
+        round.prompt && "not-short:mb-auto",
       )}
     >
       <div
         ref={scroller}
         className={cn(
           "min-h-0 overflow-y-auto overscroll-contain px-2 pb-3 pt-4 sm:px-6 sm:pb-5 sm:pt-7 short:pt-4",
+          round.prompt && "lg:[@media(max-height:44rem)]:pb-2 lg:[@media(max-height:44rem)]:pt-5",
           isCut && "mask-[linear-gradient(#000_calc(100%-2.5rem),transparent)] pb-12",
         )}
       >
         <Script
           shown={shown}
-          className={cn("gap-x-8", isQuestion ? "sm:columns-2 lg:columns-3" : "columns-2 sm:columns-3", round.scale && "short:max-lg:columns-2")}
+          className={cn("gap-x-8", round.prompt ? [PICKS, "gap-x-2 sm:gap-x-6 short:max-lg:grid-cols-2", lines.length > 3 && "lg:grid-cols-4"] : isBrief ? "columns-2 sm:columns-3" : "sm:columns-2 lg:columns-3", round.scale && "short:max-lg:columns-2")}
         />
       </div>
       {isCut ? (

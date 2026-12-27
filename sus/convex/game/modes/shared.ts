@@ -19,12 +19,15 @@ export const isAbsent = (seat: Seat) => seat.isOut || !seat.isOnline;
 export const isVoter = (seat: Seat) => seat.role !== "master";
 
 const none = () => [];
-const ids = (seats: Seat[]) => seats.map((seat) => seat.playerId);
+export const idsOf = (seats: Seat[]) => seats.map((seat) => seat.playerId);
 const seated = (table: Table) => table.seats.filter((seat) => !seat.isOut);
-const voters = (table: Table) => seated(table).filter(isVoter);
+export const voters = (table: Table) => seated(table).filter(isVoter);
+/** Whoever was to answer. The answer stays on the table even if the person left it. */
+export const papersOf = (table: Pick<Table, "seats">) =>
+  table.seats.filter((seat) => seat.role !== "master" && seat.role !== "juror");
 
 export function impostorIds(table: Table): PlayerId[] {
-  return ids(table.seats.filter((seat) => seat.role === "impostor"));
+  return idsOf(table.seats.filter((seat) => seat.role === "impostor"));
 }
 
 export function seatOf(table: Table, playerId: PlayerId | null): Seat | null {
@@ -36,7 +39,7 @@ export function seatOf(table: Table, playerId: PlayerId | null): Seat | null {
  * vote more than once in a round: only the latest visit to the phase counts.
  */
 function votesCast(table: Table, phase: PhaseId) {
-  const present = new Set(ids(seated(table)));
+  const present = new Set(idsOf(seated(table)));
   const visit = table.round.lastVisits?.[phase];
   return table.submissions.flatMap((entry) =>
     entry.kind === "vote" && entry.phaseSeq === visit && entry.targetId && present.has(entry.playerId)
@@ -66,7 +69,7 @@ export const intro = (next: PhaseId): PhaseSpec => ({
 export const deal = (next: PhaseId): PhaseSpec => ({
   duration: () => 40 * SECOND,
   gate: "ready",
-  eligible: (table) => ids(voters(table).filter((seat) => !seat.isBot)),
+  eligible: (table) => idsOf(voters(table).filter((seat) => !seat.isBot)),
   next: () => next,
 });
 
@@ -90,7 +93,7 @@ export const takingTurns = (laps: (settings: RoomSettings) => number): PhaseSpec
   callVoteTo: "voting",
   enter: (table, now, random) => ({
     speaking: {
-      order: shuffle(ids(voters(table)), random),
+      order: shuffle(idsOf(voters(table)), random),
       index: 0,
       lap: 1,
       laps: laps(table.settings),
@@ -109,13 +112,13 @@ export const speaking = (): PhaseSpec => ({
 export const answering = (): PhaseSpec => ({
   duration: () => 90 * SECOND,
   gate: "answer",
-  eligible: (table) => ids(voters(table)),
+  eligible: (table) => idsOf(voters(table)),
   bots: { act: "answer", delay: () => [8 * SECOND, 32 * SECOND] },
   next: () => "reveal",
 });
 
 export const reveal = (): PhaseSpec => ({
-  duration: (table) => 2600 + 2400 * voters(table).length,
+  duration: (table) => 2600 + 2400 * papersOf(table).length,
   gate: "none",
   eligible: none,
   next: () => "discussion",
@@ -134,9 +137,9 @@ const GRACE_MS = 3 * SECOND;
 export const voting = (): PhaseSpec => ({
   duration: ({ settings }) => settings.votingTime * SECOND,
   gate: "vote",
-  eligible: (table) => ids(voters(table)),
+  eligible: (table) => idsOf(voters(table)),
   graceMs: GRACE_MS,
-  enter: (table) => ({ candidateIds: ids(voters(table)) }),
+  enter: (table) => ({ candidateIds: idsOf(voters(table)) }),
   bots: {
     act: "vote",
     delay: ({ settings }) => [3 * SECOND, Math.round(settings.votingTime * SECOND * 0.6)],
@@ -148,24 +151,38 @@ export const voting = (): PhaseSpec => ({
 export const runoff = (): PhaseSpec => ({
   duration: () => 20 * SECOND,
   gate: "vote",
-  eligible: (table) => ids(voters(table)),
+  eligible: (table) => idsOf(voters(table)),
   graceMs: GRACE_MS,
   enter: (table) => {
     const { leaders } = tallyVotes(ballotsOf(table, "voting"));
     // In seat order: the order of the tally tells who the first voter chose.
-    return { candidateIds: ids(voters(table)).filter((id) => leaders.includes(id)) };
+    return { candidateIds: idsOf(voters(table)).filter((id) => leaders.includes(id)) };
   },
   bots: { act: "vote", delay: () => [3 * SECOND, 13 * SECOND] },
   next: () => "verdict",
 });
 
+/** Ballots read one by one, a held breath, and then the name. */
 const BALLOT_EVERY = 700;
 const FIRST_BALLOT_AT = 1800;
 const SUSPENSE = 2600;
 const REVELATION = 4200;
 
+export function timelineFor(ballots: number) {
+  const suspenseAt = FIRST_BALLOT_AT + BALLOT_EVERY * ballots;
+  return {
+    firstBallotAt: FIRST_BALLOT_AT,
+    ballotEvery: BALLOT_EVERY,
+    suspenseAt,
+    revealAt: suspenseAt + SUSPENSE,
+  };
+}
+
+export const readingTime = (table: Table) =>
+  (table.round.verdict?.timeline.revealAt ?? 0) + REVELATION;
+
 export const verdict = (next: (table: Table) => PhaseId): PhaseSpec => ({
-  duration: (table) => (table.round.verdict?.timeline.revealAt ?? 0) + REVELATION,
+  duration: readingTime,
   gate: "none",
   eligible: none,
   decided: true,
@@ -175,18 +192,12 @@ export const verdict = (next: (table: Table) => PhaseId): PhaseSpec => ({
     const ballots = ballotsOf(table, table.round.phase === "runoff" ? "runoff" : "voting");
     const { leaders } = tallyVotes(ballots);
     const accusedId = leaders.length === 1 ? leaders[0]! : null;
-    const suspenseAt = FIRST_BALLOT_AT + BALLOT_EVERY * ballots.length;
     return {
       verdict: {
         ballots: orderBallots(ballots, random),
         accusedId,
         accusedIsImpostor: seatOf(table, accusedId)?.role === "impostor",
-        timeline: {
-          firstBallotAt: FIRST_BALLOT_AT,
-          ballotEvery: BALLOT_EVERY,
-          suspenseAt,
-          revealAt: suspenseAt + SUSPENSE,
-        },
+        timeline: timelineFor(ballots.length),
       },
     };
   },
@@ -236,7 +247,7 @@ export const results = (
   duration: () => 45 * SECOND,
   gate: "ready",
   decided: true,
-  eligible: (table) => ids(seated(table).filter((seat) => !seat.isBot)),
+  eligible: (table) => idsOf(seated(table).filter((seat) => !seat.isBot)),
   enter: (table) => {
     const text = guessOf(table);
     const { content, verdict: read } = table.round;
@@ -256,7 +267,7 @@ export const results = (
     const points = score({
       outcome,
       impostorIds: impostorIds(table),
-      crewIds: ids(table.seats.filter((seat) => seat.role === "crew")),
+      crewIds: idsOf(table.seats.filter((seat) => seat.role === "crew")),
       masterId: table.round.masterId,
       accusedId: read?.accusedId ?? null,
       ballots: read?.ballots ?? [],

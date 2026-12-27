@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/ui";
 import { Ledge } from "../CastRow";
 import { useGame } from "../GameProvider";
+import { modeInfo } from "../modes";
 import css from "./lobby.module.css";
 
 /** The front of the counter: who we wait for, and the way into the show. */
@@ -29,7 +30,7 @@ export function Counter({
   const missing = reason ? (/[.!?]$/.test(reason) ? reason : `${reason}.`) : null;
   let status: string;
   if (me.isSpectator) status = isFull ? "Mesa cheia. Se vagar lugar, você entra." : "Você entra em cena quando começar.";
-  else if (isHost) status = missing ?? "Mesa pronta. É com você.";
+  else if (isHost) status = missing ?? modeInfo(room.modeId).needs ?? "Mesa pronta. É com você.";
   else if (host && !host.isOnline) status = `${host.name} caiu. Vamos ver se volta.`;
   else status = `${host?.name ?? "O host"} manda no show. ${missing ?? "Já dá para começar."}`;
 

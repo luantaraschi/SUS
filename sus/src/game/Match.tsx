@@ -10,8 +10,9 @@ import { CastRow } from "./CastRow";
 import { GameContext, useGameState, useRound, type GameState } from "./GameProvider";
 import { modeInfo, talkOf } from "./modes";
 import { PHASES } from "./registry";
+import { useLives } from "./useLives";
 import { SocialLayer } from "./social/SocialLayer";
-import { titleFor } from "./titles";
+import { quizTitle, titleFor } from "./titles";
 import { TopBar } from "./TopBar";
 
 /** The frame around every phase: bar, screen, troupe. */
@@ -19,13 +20,19 @@ export function Match() {
   const { room, round, my, players, me } = useRound();
   const phase = PHASES[round.phase];
   const mode = modeInfo(room.modeId);
-  const title = titleFor(round.phase, my.role) ?? (round.phase === "speaking" ? talkOf(mode).title : phase.title);
+  const title = quizTitle(round.phase, round.quiz) ?? titleFor(round.phase, my.role) ?? (round.phase === "speaking" ? talkOf(mode).title : phase.title);
   const cue = PHASE_CUES[round.phase];
-  const line = cue.line && (mode.lines?.[cue.line] ?? cue.line);
+  // A duel lost to a blank sheet, or to the lot after two of them, leaves no ballots to open.
+  const isUnvoted = round.phase === "verdict" && round.lives !== null && round.verdict?.ballots.length === 0 && (round.verdict.accusedId !== null || round.verdict.drawIds.length > 0);
+  // The same phases come back with every question. The announcer calls them once.
+  const isRepeat = (round.quiz?.turns.length ?? 0) > 1 && quizTitle(round.phase, round.quiz) !== null;
+  const line = isUnvoted || isRepeat ? undefined : cue.line && (mode.lines?.[cue.line] ?? cue.line);
   useDirector({ ...cue, line }, round.phaseSeq, round.phaseStartedAt);
 
   const borrowed = phase.borrows?.(round) ?? [];
   const troupe = players.filter((player) => round.participantIds.includes(player.id) && !borrowed.includes(player.id));
+
+  const livesOf = useLives();
 
   return (
     <LayoutGroup>
@@ -56,9 +63,10 @@ export function Match() {
           <CastRow
             players={troupe}
             slim={phase.slim?.(round)}
+            isLit={round.lives !== null}
             meId={me.id}
             doneIds={round.gate.kind === "none" ? [] : round.gate.doneIds}
-            propsFor={(player) => ({ isMaster: player.id === round.masterId })}
+            propsFor={(player) => ({ isMaster: player.id === round.masterId, lives: livesOf(player.id) })}
           />
         ) : (
           <span />

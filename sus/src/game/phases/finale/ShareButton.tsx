@@ -13,6 +13,7 @@ type Poster = { file: File; url: string; text: string };
 /** Paints the poster only when asked. Falls back to download and copy. */
 export function ShareButton({ match }: { match: MatchSummary }) {
   const { players, departed, room } = useGame();
+  const { secret, isKnockout = false } = modeInfo(room.modeId);
   const [isPainting, setPainting] = useState(false);
   const [isOpen, setOpen] = useState(false);
   const [poster, setPoster] = useState<Poster | null>(null);
@@ -25,11 +26,12 @@ export function ShareButton({ match }: { match: MatchSummary }) {
     try {
       const { paintPoster, posterText } = await import("../../share");
       const standings = standingsOf(match, [...players, ...(departed ?? [])]);
-      const text = posterText(standings, window.location.origin);
+      const text = posterText(standings, isKnockout, window.location.origin);
       const file = await paintPoster({
         standings,
         awards: match.awards,
-        secret: modeInfo(room.modeId).secret,
+        secret,
+        isKnockout,
         host: window.location.host,
       });
       const data = { files: [file], text };
@@ -90,7 +92,7 @@ export function ShareButton({ match }: { match: MatchSummary }) {
           // eslint-disable-next-line @next/next/no-img-element -- blob made on this device
           <img
             src={poster.url}
-            alt="Pódio da partida, com nomes e pontos"
+            alt={`Pódio da partida, com nomes e ${isKnockout ? "vidas" : "pontos"}`}
             width={1080}
             height={1350}
             className="mx-auto h-auto max-h-[56dvh] w-auto max-w-full rounded-paper"

@@ -1,6 +1,7 @@
 "use client";
 
 import * as m from "motion/react-m";
+import type { ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { PlayerId } from "../../../convex/game/types";
 import { Button } from "@/ui";
@@ -25,18 +26,21 @@ export function Deal() {
   return copy ? <MyEnvelope copy={copy} /> : <Audience />;
 }
 
-function MyEnvelope({ copy }: { copy: SecretCopy }) {
+/** `sign` hangs over the envelope and `aside` stands at the foot, for phases with something to add. */
+export function MyEnvelope({ copy, action = "Já decorei", sign, aside }: { copy: SecretCopy; action?: string; sign?: ReactNode; aside?: ReactNode }) {
   const { round, my, me } = useRound();
   const [ready, sending] = useGameMutation(api.game.match.ready);
   const { open, latched, peeked, taps, toggle, bind } = useHold();
   const waits = round.gate.eligibleIds.includes(me.id);
 
   return (
-    <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-1 sm:pb-4">
+    // Lying almost flat, the envelope takes the whole height and the rest stands beside it.
+    <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-1 sm:pb-4 flat:grid flat:grid-cols-[minmax(0,1fr)_17rem] flat:grid-rows-[1fr_auto_auto_1fr] flat:gap-x-4 flat:pb-1">
       <Limelight />
+      <div className="contents flat:col-start-2 flat:row-start-1 flat:block flat:self-end">{sign}</div>
       {/* On small screens the card carries it alone. */}
       {round.scale ? <ScaleSign scale={round.scale} slim className="mt-1 hidden max-w-xl shrink-0 [@media(min-height:44rem)]:block" /> : null}
-      <div className={cn("relative w-full min-h-0 flex-1", styles.scene)}>
+      <div className={cn("relative w-full min-h-0 flex-1 flat:col-start-1 flat:row-span-4 flat:row-start-1 flat:h-full", styles.scene)}>
         <button
           type="button"
           {...bind}
@@ -56,7 +60,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
       </span>
 
       {/* The instruction gives its place to the button once somebody has looked. */}
-      <div className="grid h-17 w-full max-w-md place-items-center">
+      <div className="grid h-17 w-full max-w-md grid-cols-1 place-items-center flat:col-start-2 flat:row-start-2">
         {my.isReady ? (
           <Waiting />
         ) : peeked && waits ? (
@@ -67,7 +71,7 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
             transition={{ type: "spring", stiffness: 460, damping: 19 }}
           >
             <Button size="lg" className="w-full" pending={sending} onClick={() => void ready({ seenAt: round.phaseStartedAt })}>
-              Já decorei
+              {action}
             </Button>
           </m.div>
         ) : (
@@ -76,24 +80,27 @@ function MyEnvelope({ copy }: { copy: SecretCopy }) {
             initial={false}
             animate={taps > 0 ? { x: [0, -9, 8, -4, 0] } : undefined}
             transition={{ duration: 0.35 }}
-            className="display display-shadow text-center text-4xl sm:text-5xl"
+            className="display display-shadow text-center text-4xl sm:text-5xl flat:text-3xl"
           >
             {open ? "Solte para fechar" : taps > 0 ? "Segura firme!" : "Segure para espiar"}
           </m.p>
         )}
       </div>
 
-      <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg">
-        <span>{latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure, ou" : "ou"}</span>
-        <button
-          type="button"
-          aria-pressed={latched}
-          onClick={toggle}
-          className="-mx-1 min-h-11 rounded-paper px-1 font-semibold text-paper underline decoration-tungsten decoration-2 underline-offset-4"
-        >
-          {latched ? "Fechar" : "abra com um toque"}
-        </button>
-      </p>
+      <div className={cn("flat:col-start-2 flat:row-start-3 flat:flex flat:justify-center", aside ? "flex w-full max-w-md items-center justify-between gap-3 pt-1.5 flat:justify-between" : "contents")}>
+        <p className="flex min-h-11 items-center gap-1.5 text-base text-sand sm:text-lg flat:pt-1 flat:leading-tight">
+          <span>{aside ? (latched ? "Psiu!" : "ou") : latched ? "Cuidado com quem está do lado." : peeked ? "Esqueceu? Segure, ou" : "ou"}</span>
+          <button
+            type="button"
+            aria-pressed={latched}
+            onClick={toggle}
+            className="-mx-1 min-h-11 rounded-paper px-1 font-semibold text-paper underline decoration-tungsten decoration-2 underline-offset-4"
+          >
+            {latched ? "Fechar" : "abra com um toque"}
+          </button>
+        </p>
+        {aside}
+      </div>
     </div>
   );
 }
@@ -125,12 +132,13 @@ function Waiting() {
 }
 
 /** Nothing to open: the sealed envelope is all the audience gets. */
-function Audience() {
+export function Audience({ sign }: { sign?: ReactNode }) {
   const { my, round } = useRound();
   const { done, total } = useMissing();
   return (
     <div className="relative mx-auto flex h-full max-w-3xl flex-col items-center px-4 pb-6">
       <Limelight />
+      {sign}
       {round.scale ? <ScaleSign scale={round.scale} slim className="mt-1 max-w-xl shrink-0" /> : null}
       <div className={cn("relative grid w-full min-h-0 flex-1 place-items-center opacity-90", styles.scene)}>
         <Envelope open={false} />

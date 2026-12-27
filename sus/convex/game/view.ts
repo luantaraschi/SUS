@@ -2,15 +2,18 @@
  * Builds `GameView`, field by field. Never spread a document in here: a new
  * column must be a decision to publish, not an accident.
  */
+import type { Doc } from "../_generated/dataModel.js";
 import type { QueryCtx } from "../_generated/server.js";
 import { findPlayer, findRoom, type PlayerDoc, type RoomDoc } from "./access.js";
 import { scoresOf } from "./core.js";
 import { findOfficialPack } from "./content.js";
 import { podiumOf, resultsOf, roundsOfMatch, type RoundResult } from "./finish.js";
+import { livesLeft, lossesOf } from "./lives.js";
 import {
   ballotToCall,
   callVoteProgress,
   gateProgress,
+  isLastRound,
   loadTable,
   rematchProgress,
   settingsOf,
@@ -18,7 +21,8 @@ import {
   type LiveTable,
 } from "./machine.js";
 import { MODES } from "./modes/index.js";
-import { seatOf } from "./modes/shared.js";
+import { papersOf, seatOf } from "./modes/shared.js";
+import { orderText, type FaceId } from "./orders.js";
 import { peopleIn } from "./roster.js";
 import { currentImpostorCap, whyNotReady } from "./seating.js";
 import type {
@@ -29,12 +33,14 @@ import type {
   PhaseId,
   PlayerId,
   PublicPlayer,
+  QuizView,
   RoomView,
   RoundView,
   SpeakingView,
 } from "./types.js";
 
 /** Listed by what they show, so a new phase hides the answers until told otherwise. */
+const QUIZ_OPEN: readonly PhaseId[] = ["asking", "answering", "reveal"];
 const ANSWERS_SHOWN: readonly PhaseId[] = [
   "reveal",
   "discussion",
@@ -92,6 +98,9 @@ function roomView(room: RoomDoc, people: PlayerDoc[]): RoomView {
       lastChance: settings.lastChance,
       laps: settings.laps,
       drawLaps: settings.drawLaps,
+      lives: settings.lives,
+      questions: settings.questions,
+      gestures: settings.gestures,
       turnTime: settings.turnTime,
       discussionTime: settings.discussionTime,
       votingTime: settings.votingTime,
@@ -141,21 +150,109 @@ function scaleView(table: LiveTable): RoundView["scale"] {
   return scale ? { topic: scale.topic, low: scale.low, high: scale.high } : null;
 }
 
+/** What everybody has to answer. Drawn with the phase, so there is nothing to hold back. */
+function promptView(table: LiveTable): RoundView["prompt"] {
+  const { content } = table.round;
+  return content?.letter ? { letter: content.letter, theme: content.main } : null;
+}
+
+/** The blanks show as soon as the answers do. The vote waits for the verdict to be read. */
+function livesView(table: LiveTable): RoundView["lives"] {
+  if (!MODES[table.round.modeId].isKnockout) return null;
+  const losses = lossesOf(table, isRevealed(table));
+  const left = livesLeft({ seats: table.seats, losses });
+  return table.seats
+    .filter((seat) => !seat.isOut)
+    .map((seat) => ({
+      playerId: seat.playerId,
+      left: left.get(seat.playerId) ?? 0,
+      lost: losses.find((loss) => loss.playerId === seat.playerId)?.reason ?? null,
+    }));
+}
+
+/** The kind is all the impostor has. The order itself waits for `told`, for every browser. */
+function ordersView(table: LiveTable): RoundView["orders"] {
+  const orders = table.round.content?.orders;
+  const current = orders?.list[orders.at];
+  if (!orders || !current) return null;
+  return {
+    index: orders.at + 1,
+    total: orders.list.length,
+    kind: current.kind,
+    told: orders.list.slice(0, orders.told).map((order) => ({ kind: order.kind, text: orderText(order) })),
+    gestures: table.submissions
+      .filter((entry) => entry.kind === "gesture")
+      .map((entry) => {
+        const lap = entry.lap ?? 1;
+        const kind = orders.list[lap - 1]?.kind;
+        return {
+          playerId: entry.playerId,
+          lap,
+          targetId: entry.targetId ?? null,
+          face: kind === "face" ? (entry.text as FaceId) : null,
+          fingers: kind === "fingers" ? Number(entry.text) : null,
+        };
+      }),
+  };
+}
+
 function answersView(table: LiveTable): Answer[] {
   if (!ANSWERS_SHOWN.includes(table.round.phase)) return [];
-  if (!MODES[table.round.modeId].phases.answering) return [];
+  const { answering, asking } = MODES[table.round.modeId].phases;
+  // With several questions, each one carries its own: see `quizView`.
+  if (!answering || asking) return [];
+  // After a duel, what counts is what the duel was fought with.
+  const { duel, lastVisits } = table.round;
   const texts = new Map(
     table.submissions
       .filter((entry) => entry.kind === "answer")
+      .filter((entry) => !duel || entry.phaseSeq === lastVisits?.duel)
       .map((entry) => [entry.playerId, entry.text ?? null])
   );
-  return table.seats
-    .filter((seat) => seat.role !== "master")
+  return papersOf(table)
+    .filter((seat) => !duel || duel.playerIds.includes(seat.playerId))
     .map((seat) => ({ playerId: seat.playerId, text: texts.get(seat.playerId) ?? null }));
 }
 
+/**
+ * The questions are public, and the answers to one come out together when it is
+ * read. One the ballot cut short is dropped: its answers were never shown.
+ */
+function quizView(table: LiveTable, meId: PlayerId): QuizView | null {
+  const { quiz, phase } = table.round;
+  if (!quiz) return null;
+  const last = quiz.turns.length - 1;
+  const answersTo = (number: number): Answer[] => {
+    const texts = new Map(
+      table.submissions
+        .filter((entry) => entry.kind === "answer" && entry.lap === number)
+        .map((entry) => [entry.playerId, entry.text ?? null])
+    );
+    return table.seats.map((seat) => ({ playerId: seat.playerId, text: texts.get(seat.playerId) ?? null }));
+  };
+  const asker = seatOf(table, quiz.turns[last]?.askerId ?? null);
+  const isAsking = Boolean(specOf(table).asks) && asker?.playerId === meId && !asker.isOut;
+  return {
+    total: quiz.total,
+    turns: quiz.turns.flatMap((turn, index) =>
+      turn.isRead || (index === last && QUIZ_OPEN.includes(phase))
+        ? [
+            {
+              number: index + 1,
+              askerId: turn.askerId,
+              text: turn.text,
+              isHouse: turn.isHouse,
+              answers: turn.isRead ? answersTo(index + 1) : [],
+            },
+          ]
+        : []
+    ),
+    offers: isAsking ? [...quiz.turns[last]!.offers] : [],
+  };
+}
+
 function resultView(table: LiveTable, result: RoundResult): RoundView["result"] {
-  const { content, number } = table.round;
+  const { content } = table.round;
   const shown = content ? MODES[table.round.modeId].unveil(content, table.settings) : null;
   return {
     outcome: result.outcome,
@@ -168,7 +265,9 @@ function resultView(table: LiveTable, result: RoundResult): RoundView["result"] 
     questionImpostor: shown?.questionImpostor ?? null,
     guess: result.guess,
     points: result.points,
-    isLastRound: number >= table.settings.rounds,
+    losses: result.losses ?? [],
+    hasFled: result.hasFled ?? false,
+    isLastRound: isLastRound(table),
   };
 }
 
@@ -177,6 +276,8 @@ function isRevealed(table: LiveTable): boolean {
   const spec = specOf(table);
   return Boolean(spec.decided && (!spec.revealAt || table.round.verdict?.isRevealed));
 }
+
+const isDraw = (table: LiveTable) => (table.round.verdict?.drawIds?.length ?? 0) > 0;
 
 function questionView(table: LiveTable, meId: PlayerId): string | null {
   const { content, phase, modeId } = table.round;
@@ -212,11 +313,14 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
     phaseEndsAt: round.phaseEndsAt,
     category: round.content?.category ?? null,
     scale: scaleView(table),
+    prompt: promptView(table),
+    lives: livesView(table),
+    duel: round.duel ? { number: round.duel.number, playerIds: round.duel.playerIds } : null,
     impostorCount: round.impostorCount,
     masterId: round.masterId,
     participantIds: table.seats.filter((seat) => !seat.isOut).map((seat) => seat.playerId),
     gate: {
-      kind: spec.gate,
+      kind: (spec.gateOpen?.(table) ?? true) ? spec.gate : "none",
       eligibleIds: round.eligibleIds.filter(isHere),
       doneIds: doneIdsFor(table, meId),
     },
@@ -229,7 +333,9 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
       })),
     speaking: speakingView(table),
     drawing: drawingView(table),
+    orders: ordersView(table),
     answers: answersView(table),
+    quiz: quizView(table, meId),
     questionMain: questionView(table, meId),
     callVote: calls ? { byIds: calls.byIds, needed: calls.needed } : null,
     candidateIds: round.candidateIds.filter(isHere),
@@ -237,9 +343,12 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
       round.phase === "verdict" && round.verdict
         ? {
             ballots: round.verdict.ballots,
-            accusedId: round.verdict.accusedId,
+            // The ballots already say who a vote falls on. A draw, only the server knows.
+            accusedId: isRevealed(table) || !isDraw(table) ? round.verdict.accusedId : null,
             isRevealed: isRevealed(table),
             accusedIsImpostor: isRevealed(table) && round.verdict.accusedIsImpostor,
+            how: isRevealed(table) || !isDraw(table) ? (round.verdict.how ?? null) : null,
+            drawIds: round.verdict.drawIds ?? [],
             timeline: round.verdict.timeline,
           }
         : null,
@@ -255,6 +364,15 @@ function roundView(table: LiveTable, meId: PlayerId): RoundView {
             .map((entry) => ({ id: entry._id, text: entry.text ?? "" }))
         : [],
   };
+}
+
+/** The latest one, but a duel and each question of several open with an empty box. */
+function myAnswer(table: LiveTable, meId: PlayerId): string | null {
+  const { phase, phaseSeq, quiz } = table.round;
+  const last = table.submissions
+    .filter((entry) => entry.kind === "answer" && entry.playerId === meId)
+    .at(-1);
+  return last && ((phase !== "duel" && !quiz) || last.phaseSeq === phaseSeq) ? (last.text ?? null) : null;
 }
 
 function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
@@ -283,7 +401,7 @@ function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
     role: isUnaware ? "crew" : seat.role,
     secret: seat.secret ? { kind: seat.secret.kind, text: seat.secret.text } : null,
     isReady: mine.some((entry) => entry.kind === "ready" && entry.phaseSeq === round.phaseSeq),
-    answer: mine.find((entry) => entry.kind === "answer")?.text ?? null,
+    answer: myAnswer(table, meId),
     voteTargetId: isVoid ? null : (lastVote?.targetId ?? null),
     impostorIds:
       seat.role === "master"
@@ -292,13 +410,14 @@ function myRoundView(table: LiveTable, meId: PlayerId): MyRoundView {
   };
 }
 
-function matchSummary(
+async function matchSummary(
+  ctx: QueryCtx,
   room: RoomDoc,
   people: PlayerDoc[],
-  results: RoundResult[]
-): MatchSummary {
+  rounds: Doc<"gameRounds">[]
+): Promise<MatchSummary> {
   const progress = rematchProgress(room, people);
-  const podium = room.podium ?? podiumOf(people, results);
+  const podium = room.podium ?? (await podiumOf(ctx, room, people, rounds));
   return {
     matchNumber: room.matchNumber,
     ranking: podium.ranking,
@@ -317,7 +436,8 @@ export async function buildGameView(
   const [mine, people, rounds] = await Promise.all([
     findPlayer(ctx, room, args.sessionId),
     peopleIn(ctx, room._id),
-    room.status === "lobby" ? [] : roundsOfMatch(ctx, room),
+    // A knockout has no points to add up, and its rounds are many.
+    room.status === "lobby" || MODES[room.modeId].isKnockout ? [] : roundsOfMatch(ctx, room),
   ]);
   const results = resultsOf(rounds);
   const scores = scoresOf(results);
@@ -328,7 +448,7 @@ export async function buildGameView(
   }
 
   const table = await loadTable(ctx, room);
-  const match = room.status === "finished" ? matchSummary(room, people, results) : null;
+  const match = room.status === "finished" ? await matchSummary(ctx, room, people, rounds) : null;
   const named = new Set([
     ...(table?.seats ?? []).map((seat) => seat.playerId),
     ...(match?.ranking ?? []).map((entry) => entry.playerId),

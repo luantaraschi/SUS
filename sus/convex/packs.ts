@@ -5,11 +5,12 @@ import { auth } from "./auth.js";
 import { customKindOf, officialPacks, type ContentKind } from "./game/content.js";
 import { fail } from "./game/errors.js";
 import { areAlike, cleanText, clueLeaksWord, normalizeText } from "./game/text.js";
+import { isOrderKind, ORDER_LENGTH } from "./game/orders.js";
 import { joinPoles, POLE_LENGTH, polesOf } from "./game/scale.js";
 import { LIMITS, PACK_LIMITS, type PackRef } from "./game/types.js";
 
-const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"));
-const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"));
+const customKindValidator = v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme"), v.literal("order"));
+const contentKindValidator = v.union(...customKindValidator.members, v.literal("drawing"), v.literal("double"));
 
 export type PackOption = {
   key: string;
@@ -112,6 +113,11 @@ const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
       return areAlike(content, hint) ? `As palavras do ${where} são parecidas demais. Troque uma.` : null;
     },
   },
+  theme: {
+    contentLimit: PACK_LIMITS.themeLength,
+    hintLimit: 0,
+    problem: (content, _hint, where) => (content ? null : `Falta o tema no ${where}.`),
+  },
   scale: {
     contentLimit: PACK_LIMITS.wordLength,
     // One to spare, so that an end that is too long is refused instead of trimmed.
@@ -123,6 +129,17 @@ const RULES: Record<Doc<"customPacks">["mode"], PackRule> = {
       if (normalizeText(poles.low) === normalizeText(poles.high)) return `As duas pontas do ${where} são iguais. Troque uma.`;
       const isLong = [poles.low, poles.high].some((pole) => Array.from(pole).length > POLE_LENGTH);
       return isLong ? `Cada ponta do ${where} pode ter até ${POLE_LENGTH} letras.` : null;
+    },
+  },
+  order: {
+    // One to spare here too.
+    contentLimit: ORDER_LENGTH + 1,
+    hintLimit: PACK_LIMITS.wordLength,
+    problem: (content, hint, where) => {
+      if (!content) return `Falta a ordem no ${where}.`;
+      if (!isOrderKind(hint)) return `Diga se o ${where} é de apontar, de careta ou de dedos.`;
+      const isLong = Array.from(content).length > ORDER_LENGTH;
+      return isLong ? `A ordem do ${where} pode ter até ${ORDER_LENGTH} letras.` : null;
     },
   },
 };
@@ -162,7 +179,8 @@ export const savePack = mutation({
       if (!content && !hint) continue;
       const problem = rule.problem(content, hint, `item ${index + 1}`);
       if (problem) fail(problem);
-      const key = normalizeText(content);
+      // The same words make one order to point and another to pull a face.
+      const key = normalizeText(args.mode === "order" ? `${hint} ${content}` : content);
       // Either sister may go to the table, so the same two swapped are the same pair.
       const sister = normalizeText(hint);
       if (seen.has(key) || (args.mode === "pair" && seen.has(`${sister}/${key}`))) continue;

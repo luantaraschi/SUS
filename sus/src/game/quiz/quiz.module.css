@@ -1,0 +1,23 @@
+/* Question marks rising from a head at work. */
+.doubt {
+  opacity: 0;
+  animation: doubt-rise 3s ease-in-out infinite;
+}
+@keyframes doubt-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(60%) scale(0.5) rotate(-8deg);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0) rotate(8deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-60%) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-120%) scale(0.9) rotate(10deg);
+  }
+}

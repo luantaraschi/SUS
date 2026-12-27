@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { DEFAULT_QUESTION_PACKS, DEFAULT_WORD_PACKS } from "../defaultContent.js";
-import { LIMITS } from "../game/types.js";
+import { DEFAULT_THEME_PACKS } from "../defaultThemePacks.js";
+import { lettersFor } from "../game/content.js";
+import { pickProblem } from "../game/letter.js";
+import { LIMITS, PACK_LIMITS } from "../game/types.js";
 
 const WORD_PACK_SIZES: Record<string, number> = {
   classico: 200,
@@ -33,6 +36,19 @@ const QUESTION_PACK_SIZES: Record<string, number> = {
   entretenimento: 40,
   rotina: 40,
   polemicas: 40,
+};
+
+const THEME_PACK_SIZES: Record<string, number> = {
+  classico: 30,
+  comida: 36,
+  esporte: 31,
+  mundo: 32,
+  brasil: 31,
+  tela: 33,
+  vida: 29,
+  infancia: 29,
+  nerd: 29,
+  "sem-nocao": 36,
 };
 
 /** Franchise terms that the pack title alone does not cover. */
@@ -80,16 +96,21 @@ const allTexts = [
     pack.title,
     ...pack.items.flatMap((item) => [item.question, item.impostorQuestion]),
   ]),
+  ...DEFAULT_THEME_PACKS.flatMap((pack) => [
+    pack.title,
+    ...pack.items.flatMap((item) => [item.theme, ...item.examples]),
+  ]),
 ];
 
 describe("catalog", () => {
   test("has the expected packs and item counts", () => {
     expect(sizes(DEFAULT_WORD_PACKS)).toEqual(WORD_PACK_SIZES);
     expect(sizes(DEFAULT_QUESTION_PACKS)).toEqual(QUESTION_PACK_SIZES);
+    expect(sizes(DEFAULT_THEME_PACKS)).toEqual(THEME_PACK_SIZES);
   });
 
   test("never repeats a pack key or title within a mode", () => {
-    for (const packs of [DEFAULT_WORD_PACKS, DEFAULT_QUESTION_PACKS]) {
+    for (const packs of [DEFAULT_WORD_PACKS, DEFAULT_QUESTION_PACKS, DEFAULT_THEME_PACKS]) {
       expect(new Set(packs.map((pack) => pack.key)).size).toBe(packs.length);
       expect(repeated(packs.map((pack) => pack.title))).toEqual([]);
     }
@@ -171,4 +192,28 @@ test("no question appears twice, in any pack or on either side", () => {
     pack.items.flatMap((item) => [item.question, item.impostorQuestion])
   );
   expect(repeated(texts)).toEqual([]);
+});
+
+describe.each(DEFAULT_THEME_PACKS)("theme pack $key", (pack) => {
+  test("themes fit the sign and leave the worst to the vote", () => {
+    const themes = pack.items.map((item) => item.theme);
+    expect(themes.filter((theme) => theme.length > PACK_LIMITS.themeLength)).toEqual([]);
+    expect(themes.filter((theme) => tokens(theme)[0]!.startsWith("pior"))).toEqual([]);
+  });
+
+  test("every theme has an example for each of 12 to 18 letters", () => {
+    for (const { theme, examples } of pack.items) {
+      const initials = examples.map((example) => normalize(example).charAt(0).toUpperCase());
+      expect(examples.filter((example, i) => pickProblem(example, initials[i]!) !== null), theme).toEqual([]);
+      // One example per letter, in order, and nothing else can be drawn.
+      expect(initials, theme).toEqual([...new Set(initials)].sort());
+      expect(initials.length, theme).toBeGreaterThanOrEqual(12);
+      expect(initials.length, theme).toBeLessThanOrEqual(18);
+      expect(lettersFor({ examples }), theme).toEqual(initials);
+    }
+  });
+});
+
+test("no theme appears twice, in any pack", () => {
+  expect(repeated(DEFAULT_THEME_PACKS.flatMap((pack) => pack.items.map((item) => item.theme)))).toEqual([]);
 });

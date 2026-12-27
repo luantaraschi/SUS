@@ -6,6 +6,7 @@ import {
   packRefValidator,
   phaseIdValidator,
   podiumValidator,
+  quizValidator,
   roleValidator,
   roomStatusValidator,
   roundContentValidator,
@@ -36,6 +37,8 @@ export default defineSchema({
     dealCount: v.number(),
     /** Content already drawn, oldest first. */
     usedItems: v.array(v.string()),
+    /** Ready questions already offered, by their place in `readyQuestions.ts`, oldest first. */
+    usedQuestions: v.optional(v.array(v.number())),
     rematchIds: v.array(v.id("gamePlayers")),
     bannedSessions: v.array(v.string()),
     /** Last match written to gameHistory. */
@@ -97,7 +100,13 @@ export default defineSchema({
     callVoteIds: v.array(v.id("gamePlayers")),
     /** Everybody voted and the clock was cut to the last seconds. */
     isClosing: v.optional(v.boolean()),
+    /** The duel being fought, or the last one. */
+    duel: v.optional(v.object({ number: v.number(), playerIds: v.array(v.id("gamePlayers")) })),
+    /** Knockout modes: rounds in a row, before this one, that took no life. */
+    calmRounds: v.optional(v.number()),
     speaking: v.union(speakingValidator, v.null()),
+    /** Only in modes where people ask each other. */
+    quiz: v.optional(quizValidator),
     verdict: v.union(verdictValidator, v.null()),
     guessDraft: v.string(),
     voided: v.boolean(),
@@ -114,6 +123,8 @@ export default defineSchema({
     isOut: v.boolean(),
     /** Impostors only: what `lastImpostorDeal` said before this round. */
     impostorDealBefore: v.optional(v.number()),
+    /** Knockout modes: lives in hand when the round started. */
+    lives: v.optional(v.number()),
   })
     .index("by_round", ["roundId"])
     .index("by_room", ["roomId"]),
@@ -203,11 +214,11 @@ export default defineSchema({
   customPacks: defineTable({
     authorId: v.id("users"),
     title: v.string(),
-    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale")),
+    mode: v.union(v.literal("word"), v.literal("question"), v.literal("pair"), v.literal("scale"), v.literal("theme"), v.literal("order")),
     items: v.array(
       v.object({
-        content: v.string(), // word, question or topic of a scale
-        hint: v.string(),    // hint, impostorQuestion, sister word or both ends of the scale
+        content: v.string(), // word, question, theme, topic of a scale or order
+        hint: v.string(),    // hint, impostorQuestion, sister word, both ends of the scale or kind of gesture; empty for a theme
       })
     ),
     createdAt: v.number(),

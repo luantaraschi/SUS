@@ -8,15 +8,23 @@ export type SfxId =
   | "envelopeOpen" | "envelopeClose" | "ready" | "turnMine" | "turnPass" | "clue" | "stroke" | "typing"
   | "answerFlip" | "callVote" | "ballotDrop" | "ballotReveal" | "drumroll" | "lightsOut"
   | "revealSus" | "revealInnocent" | "tomato" | "applause" | "laugh" | "gasp" | "tick"
-  | "tickUrgent" | "guessRight" | "guessWrong" | "podiumStep" | "confetti" | "winSting" | "error";
+  | "tickUrgent" | "guessRight" | "guessWrong" | "podiumStep" | "confetti" | "winSting" | "error"
+  | "letterReel" | "bulbPop";
 
 export type MusicId = "lobby" | "tension" | "debate" | "vote" | "podium";
 
+export type LetterLine = `letter${Letter}`;
+type Letter =
+  | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M"
+  | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z";
+
 export type LineId =
+  | LetterLine | "spin" | "duel" | "votingWorst" | "runoffWorst" | "bulbOut" | "eliminated" | "spared" | "lastStanding"
   | "welcome" | "round1" | "round2" | "round3" | "round4" | "round5" | "round6" | "round7"
-  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "answering" | "writing" | "reveal"
+  | "round8" | "round9" | "roundFinal" | "deal" | "speaking" | "drawing" | "asking" | "answering" | "writing" | "reveal"
   | "discussion" | "voting" | "runoff" | "verdict" | "itWas" | "caught" | "innocent" | "escaped"
-  | "silent" | "guess" | "guessTheme" | "guessNumber" | "stolen" | "stolenTheme" | "stolenNumber" | "failed" | "podium" | "rematch";
+  | "silent" | "guess" | "guessTheme" | "guessNumber" | "guessName" | "stolen" | "stolenTheme" | "stolenNumber" | "stolenName" | "failed" | "podium" | "rematch"
+  | "order" | "three" | "two" | "one" | "now" | "told";
 
 export type PreloadGroup = "lobby" | "round" | "verdict" | "podium";
 
@@ -72,6 +80,10 @@ export const SFX: Record<SfxId, SfxSpec> = {
   confetti: { takes: 2, gain: 0.7 },
   winSting: { takes: 1, gain: 0.85, fixed: true },
   error: { takes: 1, gain: 0.5 },
+  /** The reel ticks slower and slower, and stops 3.6 s in. */
+  letterReel: { takes: 1, gain: 0.6, fixed: true },
+  /** A bulb bursts at 0 s. */
+  bulbPop: { takes: 2, gain: 0.8 },
 };
 
 export type MusicSpec = {
@@ -106,6 +118,7 @@ export function sfxUrls(id: SfxId): string[] {
 export const musicUrl = (id: MusicId) => `/audio/music/${id}.mp3`;
 export const lineUrl = (id: LineId) => `/audio/voice/${id}.mp3`;
 
+/** The letters are in no group: `prepareLine` fetches the one that was drawn. */
 export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; lines: LineId[] }> = {
   lobby: {
     sfx: ["tap", "toggle", "join", "leave", "ready", "error", "curtainOpen", "curtainClose"],
@@ -116,23 +129,26 @@ export const GROUPS: Record<PreloadGroup, { sfx: SfxId[]; music: MusicId[]; line
     sfx: [
       "tap", "curtainOpen", "curtainClose", "spotlight", "envelopeOpen", "envelopeClose", "ready", "turnMine",
       "turnPass", "clue", "stroke", "typing", "answerFlip", "callVote", "tick", "tickUrgent", "tomato",
-      "applause",
+      "applause", "letterReel",
+      "laugh",
     ],
     music: ["tension", "debate"],
     lines: [
       "round1", "round2", "round3", "round4", "round5", "round6", "round7", "round8", "round9", "roundFinal",
-      "deal", "speaking", "drawing", "answering", "writing", "reveal", "discussion",
+      "deal", "speaking", "drawing", "asking", "answering", "writing", "reveal", "discussion", "spin",
+      "order", "three", "two", "one", "now", "told",
     ],
   },
   verdict: {
     sfx: [
       "ballotDrop", "ballotReveal", "drumroll", "lightsOut", "revealSus", "revealInnocent", "gasp", "laugh",
-      "typing", "guessRight", "guessWrong",
+      "typing", "guessRight", "guessWrong", "bulbPop",
     ],
     music: ["vote"],
     lines: [
       "voting", "runoff", "verdict", "itWas", "caught", "innocent", "escaped", "silent", "guess", "guessTheme",
-      "guessNumber", "stolen", "stolenTheme", "stolenNumber", "failed",
+      "guessNumber", "guessName", "stolen", "stolenTheme", "stolenNumber", "stolenName", "failed", "duel", "votingWorst", "runoffWorst",
+      "bulbOut", "eliminated", "spared", "lastStanding",
     ],
   },
   podium: {

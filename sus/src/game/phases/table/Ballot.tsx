@@ -11,7 +11,18 @@ export type BallotHandle = { cast: (urn: UrnHandle) => Promise<void> };
  * A ballot made of two halves, so it can really fold: the lower half closes
  * over the upper one, and what is left flies into the slot.
  */
-export function Ballot({ ref, children, className }: { ref?: Ref<BallotHandle>; children: ReactNode; className?: string }) {
+export function Ballot({
+  ref,
+  children,
+  className,
+  snug = false,
+}: {
+  ref?: Ref<BallotHandle>;
+  children: ReactNode;
+  className?: string;
+  /** Narrower margins on phones, for ballots with a whole answer on them. */
+  snug?: boolean;
+}) {
   const sheet = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const folded = useRef<HTMLDivElement>(null);
@@ -56,7 +67,7 @@ export function Ballot({ ref, children, className }: { ref?: Ref<BallotHandle>; 
   return (
     <div className={cn("relative perspective-[50rem]", className)}>
       <div ref={sheet} className="relative h-full origin-[50%_25%] transform-3d">
-        <div ref={face} className="paper h-full px-4 py-3 sm:px-6 sm:py-5">
+        <div ref={face} className={cn("paper h-full px-4 py-3 sm:px-6 sm:py-5", snug && "px-3.5 py-2.5 short:px-3 short:py-2")}>
           {children}
         </div>
         <div ref={folded} aria-hidden className="invisible absolute inset-0 transform-3d">

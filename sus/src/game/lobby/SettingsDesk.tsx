@@ -7,7 +7,7 @@ import { playSfx } from "@/director/audio";
 import { cn } from "@/lib/cn";
 import { Puppet } from "@/stage";
 import { Stepper, Toggle } from "@/ui";
-import { formatTime, packSize } from "./format";
+import { formatTime, packSize, sayKnockout } from "./format";
 import css from "./lobby.module.css";
 import type { SettingKey } from "../modes";
 import type { Desk } from "./useDesk";
@@ -94,6 +94,23 @@ function Knobs({ desk, people, onOpenPack, compact = false }: Props) {
         max={LIMITS.maxDrawLaps}
         onChange={(drawLaps) => changeSettings({ drawLaps })}
       />
+    ),
+    lives: (
+      <Stepper
+        label="Vidas"
+        // Even where every line counts: nobody guesses that a full table takes an hour.
+        hint={`Dá ${sayKnockout(seated, settings)}`}
+        value={settings.lives}
+        min={1}
+        max={LIMITS.maxLives}
+        onChange={(lives) => changeSettings({ lives })}
+      />
+    ),
+    questions: (
+      <Stepper label="Perguntas" hint={compact ? undefined : "Por rodada"} value={settings.questions} min={1} max={LIMITS.maxQuestions} onChange={(questions) => changeSettings({ questions })} />
+    ),
+    gestures: (
+      <Stepper label="Gestos" value={settings.gestures} min={1} max={LIMITS.maxGestures} onChange={(gestures) => changeSettings({ gestures })} />
     ),
     turnTime: <TimeStepper label={desk.mode.turnLabel ?? ""} options={TIME_OPTIONS.turnTime} value={settings.turnTime} onChange={(turnTime) => changeSettings({ turnTime })} />,
     discussionTime: (
@@ -208,12 +225,16 @@ function Programme({ desk, people }: Props) {
     lastChance: ["Última chance", settings.lastChance ? "Vale" : "Não vale"],
     laps: ["Voltas", String(settings.laps)],
     drawLaps: ["Voltas até o voto", String(settings.drawLaps)],
+    lives: ["Vidas", String(settings.lives)],
+    questions: ["Perguntas", `${settings.questions} por rodada`],
+    gestures: ["Gestos", String(settings.gestures)],
     turnTime: [desk.mode.turnLabel ?? "", formatTime(settings.turnTime)],
     discussionTime: ["Debate", formatTime(settings.discussionTime)],
     votingTime: ["Votação", formatTime(settings.votingTime)],
     maxPlayers: ["Lugares", `${people.length} de ${settings.maxPlayers}`],
   };
   const rows: [string, string][] = [["Pacote", desk.pack?.title ?? " "], ...desk.mode.settings.map((key) => text[key])];
+  if (desk.mode.isKnockout) rows.push(["Duração", sayKnockout(people.length, settings)]);
   return (
     <dl>
       {rows.map(([label, value]) => (

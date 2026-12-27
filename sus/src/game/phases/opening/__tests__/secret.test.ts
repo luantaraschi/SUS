@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { MyRoundView } from "../../../../../convex/game/types";
+import { susOrder } from "../../../../../convex/game/orders";
 import { sayCard, secretCopy } from "../secret";
 
 const view = (role: MyRoundView["role"], secret: MyRoundView["secret"]): MyRoundView => ({
@@ -42,4 +43,13 @@ test("on a ruler the table reads its number, and the SUS the stretch around it",
   expect(sayCard(secretCopy(view("crew", { kind: "word", text: "7" }), "scale", String, scale)!)).toBe(
     "O número é. 7. Comida, de horrível a perfeita. Dê exemplos. O número, nunca.",
   );
+});
+
+test("side by side on a sofa, the card of the SUS weighs the same as any other", () => {
+  const table = secretCopy(view("crew", { kind: "word", text: "Aponte para quem chega atrasado" }), "three", String);
+  const sus = secretCopy(view("impostor", { kind: "hint", text: susOrder("point") }), "three", String);
+  expect([table?.lead, sus?.lead]).toEqual(["A ordem é", "Você é o SUS"]);
+  // Same layout and no green: only the words tell them apart.
+  expect([sus?.isSus, sus?.isQuestion]).toEqual([table?.isSus, table?.isQuestion]);
+  expect(Math.abs((sus?.foot.length ?? 0) - (table?.foot.length ?? 0))).toBeLessThan(8);
 });

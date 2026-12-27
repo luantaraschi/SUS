@@ -109,10 +109,10 @@ export class Game {
     return { impostors: named("impostor"), crew: named("crew"), master: named("master")[0] ?? null };
   }
 
-  /** Fixes the draw so a test can tell its own story. */
-  async rigImpostor(name: string) {
+  /** Fixes the draw so a test can tell its own story. A bot goes by its id: it has no session to be found by. */
+  async rigImpostor(name: string, botId?: PlayerId) {
     const round = await this.round();
-    const target = await this.id(name);
+    const target = botId ?? (await this.id(name));
     await this.t.run(async (ctx) => {
       const seats = await ctx.db
         .query("roundSeats")
@@ -141,6 +141,16 @@ export class Game {
         const text = seat.role === "impostor" ? content.alt : content.main;
         await ctx.db.patch("roundSeats", seat._id, { secret: { ...seat.secret, text } });
       }
+    });
+  }
+
+  /** Fixes what everybody has to answer from now on. */
+  async rigPrompt(theme: string, letter: string) {
+    const round = await this.round();
+    await this.t.run(async (ctx) => {
+      await ctx.db.patch("gameRounds", round._id, {
+        content: { main: theme, alt: null, aliases: [], category: "Teste", letter },
+      });
     });
   }
 
