@@ -5,6 +5,7 @@ import {
   BOT_SESSION_PREFIX,
   checkSessionId,
   findRoom,
+  normalizeCode,
   type PlayerDoc,
   type RoomDoc,
 } from "./access.js";
@@ -25,7 +26,10 @@ import { LIMITS, TIME_OPTIONS, type ModeId, type RoomSettings } from "./types.js
 import { modeIdValidator, packRefValidator, settingsPatchValidator } from "./validators.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no O, I, L, easily misread
+const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${LIMITS.codeLength}}$`);
 const CODE_ATTEMPTS = 12;
+/** The hub sends up to ten friends at once, before anybody could raise the limit. */
+const HUB_SEATS = 10;
 const MAX_SPECTATORS = 12;
 const SEED_MAX_LENGTH = 64;
 const IMAGE_URL_MAX_LENGTH = 2048;
@@ -126,6 +130,42 @@ function nameForReturn(people: PlayerDoc[], name: string): string {
   return candidate;
 }
 
+async function openRoom(ctx: MutationCtx, code: string, modeId: ModeId, maxPlayers: number) {
+  return await ctx.db.insert("gameRooms", {
+    code,
+    status: "lobby",
+    hostId: null,
+    modeId,
+    settings: { ...DEFAULT_SETTINGS, rounds: roundsFor(modeId), maxPlayers },
+    pack: describeOfficial(defaultPack(MODES[modeId].content ?? "word")),
+    matchNumber: 0,
+    roundNumber: 0,
+    currentRoundId: null,
+    dealCount: 0,
+    usedItems: [],
+    rematchIds: [],
+    bannedSessions: [],
+    historyMatch: 0,
+    notice: null,
+    lastActiveAt: Date.now(),
+  });
+}
+
+/**
+ * For friends sent here together by the hub, which picks the code before the
+ * room exists. Everybody calls it on arrival and only the first call does
+ * anything. The room starts empty, and whoever joins first becomes the host.
+ */
+export const ensure = mutation({
+  args: { code: v.string() },
+  handler: async (ctx, args): Promise<null> => {
+    const code = normalizeCode(args.code);
+    if (!CODE_PATTERN.test(code)) fail("Esse código de sala não existe.");
+    if (!(await findRoom(ctx, code))) await openRoom(ctx, code, "word", HUB_SEATS);
+    return null;
+  },
+});
+
 export const create = mutation({
   args: { sessionId: v.string(), ...profileArgs, modeId: v.optional(modeIdValidator) },
   handler: async (ctx, args): Promise<{ code: string }> => {
@@ -135,24 +175,7 @@ export const create = mutation({
     const code = await freeCode(ctx);
     const modeId: ModeId = args.modeId ?? "word";
     const now = Date.now();
-    const roomId = await ctx.db.insert("gameRooms", {
-      code,
-      status: "lobby",
-      hostId: null,
-      modeId,
-      settings: { ...DEFAULT_SETTINGS, rounds: roundsFor(modeId) },
-      pack: describeOfficial(defaultPack(MODES[modeId].content ?? "word")),
-      matchNumber: 0,
-      roundNumber: 0,
-      currentRoundId: null,
-      dealCount: 0,
-      usedItems: [],
-      rematchIds: [],
-      bannedSessions: [],
-      historyMatch: 0,
-      notice: null,
-      lastActiveAt: now,
-    });
+    const roomId = await openRoom(ctx, code, modeId, DEFAULT_SETTINGS.maxPlayers);
     const playerId = await ctx.db.insert("gamePlayers", {
       roomId,
       sessionId,

@@ -26,7 +26,7 @@ export default defineSchema({
   gameRooms: defineTable({
     code: v.string(),
     status: roomStatusValidator,
-    /** Null only inside the transaction that creates the room. */
+    /** Null until somebody joins a room opened by `game/lobby:ensure`. */
     hostId: v.union(v.id("gamePlayers"), v.null()),
     modeId: modeIdValidator,
     settings: settingsValidator,

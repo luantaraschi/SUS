@@ -1,14 +1,18 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useMutation } from "convex/react";
+import { useEffect, useState } from "react";
+import { api } from "../../convex/_generated/api";
 import { PHASE_IDS } from "../../convex/game/types";
 import { serverNow } from "@/director/clock";
+import { rememberHub, useHub } from "@/lib/useHub";
 import { stage } from "@/stage";
 import { Mishap } from "@/features/account/Mishap";
 import { Button, ButtonLink } from "@/ui";
 import { toast } from "@/ui/toast";
 import { GameProvider, useGameState } from "./GameProvider";
+import { HubNickname } from "./HubNickname";
 import { JoinGate } from "./JoinGate";
 import { Lobby } from "./lobby/Lobby";
 import { isKnownMode } from "./modes";
@@ -18,9 +22,20 @@ const loadPodium = () => import("./Podium").then((mod) => mod.Podium);
 const Match = dynamic(loadMatch, { ssr: false });
 const Podium = dynamic(loadPodium, { ssr: false });
 
-export function Room({ code }: { code: string }) {
+type RoomProps = {
+  code: string;
+  /** Room of the hub this person came from, and the nickname used there. */
+  hub?: string | null;
+  nickname?: string | null;
+};
+
+export function Room({ code, hub = null, nickname = null }: RoomProps) {
+  useEffect(() => {
+    if (hub) rememberHub(code, hub);
+  }, [code, hub]);
   return (
     <GameProvider code={code}>
+      {nickname ? <HubNickname nickname={nickname} /> : null}
       <RoomSwitch />
     </GameProvider>
   );
@@ -31,7 +46,10 @@ const NOTICE_FRESH_MS = 12_000;
 
 /** One address for lobby, match and podium: the set never leaves the screen. */
 function RoomSwitch() {
-  const { view } = useGameState();
+  const { code, view } = useGameState();
+  const hub = useHub(code);
+  const [hasSat, setHasSat] = useState(false);
+  if (view?.me && !hasSat) setHasSat(true);
   // Whoever is still at the door has not met these people yet.
   const notice = view?.me ? view.room.notice : null;
   const noticeId = notice?.id;
@@ -51,7 +69,8 @@ function RoomSwitch() {
   }, [noticeId]);
 
   if (view === undefined) return <Looking />;
-  if (view === null) return <NoRoom />;
+  // The last one out closes the room for good: only an arrival may open it.
+  if (view === null) return hub && !hasSat ? <OpenRoom code={code} /> : <NoRoom />;
   if (!isKnownMode(view.room.modeId) || (view.round && !PHASE_IDS.includes(view.round.phase))) return <Outdated />;
   if (!view.me) return <JoinGate />;
   if (view.room.status === "playing" && view.round) return <Match />;
@@ -72,6 +91,16 @@ function Looking() {
       `}</style>
     </main>
   );
+}
+
+/** The hub sends everybody at once, before the room exists. The view changes by itself when it does. */
+function OpenRoom({ code }: { code: string }) {
+  const ensure = useMutation(api.game.lobby.ensure);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    ensure({ code }).catch(() => setFailed(true));
+  }, [ensure, code]);
+  return failed ? <NoRoom /> : <Looking />;
 }
 
 /** A tab opened before the last release, at a table that is playing something newer. */

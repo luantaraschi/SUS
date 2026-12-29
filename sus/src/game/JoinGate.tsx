@@ -120,10 +120,15 @@ export function JoinGate() {
                 {host ? `Mesa de ${host.name}` : `Sala ${room.code}`}
               </h1>
               <p className="mt-1.5 text-base font-semibold sm:text-lg">
-                Modo {modeInfo(room.modeId).name}, sala <span className="font-bold tracking-wide">{room.code}</span>
+                Modo {modeInfo(room.modeId).name}
+                {host ? (
+                  <>
+                    , sala <span className="font-bold tracking-wide">{room.code}</span>
+                  </>
+                ) : null}
               </p>
               <p className="text-base text-paper/90 sm:text-lg">
-                {listNames(seated.map((player) => player.name))} em cena
+                {seated.length > 0 ? `${listNames(seated.map((player) => player.name))} em cena` : "Ninguém em cena ainda"}
               </p>
               {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized local art */}
               <img

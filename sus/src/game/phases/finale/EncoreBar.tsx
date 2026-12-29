@@ -8,6 +8,7 @@ import { say } from "@/director/audio";
 import { buzz, Puppet } from "@/stage";
 import { Button, Confirm } from "@/ui";
 import { useGame, useGameMutation } from "../../GameProvider";
+import { HubLink } from "../../HubLink";
 import { ShareButton } from "./ShareButton";
 
 /** What happens next: again, back to the room, or tell everybody. */
@@ -73,6 +74,7 @@ export function EncoreBar({ match }: { match: MatchSummary }) {
           </Button>
         ) : null}
       </div>
+      <HubLink className="mx-auto mt-2 w-fit" />
       <Confirm
         open={isLeaving}
         onOpenChange={setLeaving}

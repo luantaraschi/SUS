@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { CURTAIN_MS, Puppet, stage } from "@/stage";
 import { Button, Confirm, IconButton, Sheet, toast } from "@/ui";
 import { useGame, useGameMutation } from "./GameProvider";
+import { HubLink } from "./HubLink";
 import { useInvite } from "./lobby/useInvite";
 import { modeInfo } from "./modes";
 
@@ -217,6 +218,7 @@ export function GameMenu({ open, onOpenChange }: { open: boolean; onOpenChange: 
             </section>
 
             <div className="flex flex-col gap-2">
+              <HubLink className="min-h-12 self-stretch rounded-[0.7rem] bg-ink/45 px-4 text-lg hover:bg-ink/75" />
               <Row onClick={() => setHelp("open")}>Como jogar</Row>
               <Row
                 tone="text-blush"
