@@ -23,6 +23,7 @@ No dashboard do Convex, em **Production > Settings > Environment Variables**, co
 Na Vercel, configure:
 
 - `NEXT_PUBLIC_CONVEX_URL`: URL do deployment Convex usada pelo cliente React, por exemplo `https://algum-nome.convex.cloud`
+- `NEXT_PUBLIC_HUB_URL` (opcional): endereco do hub de jogos para o botao "Voltar para a sala". Sem ela, vale o padrao de `src/lib/hub.ts`. E lida no build, entao mudar o valor pede um novo deploy
 
 ### Fonte de verdade
 - `NEXT_PUBLIC_CONVEX_URL` = endpoint `.convex.cloud` usado pelo frontend

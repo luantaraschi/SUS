@@ -55,6 +55,8 @@ export async function ensureHost(ctx: MutationCtx, roomId: Id<"gameRooms">): Pro
     (current ? null : people.find((person) => !person.isBot));
   if (!next) return;
   await ctx.db.patch("gameRooms", roomId, { hostId: next._id });
+  // The first person in a room the hub opened takes over from nobody.
+  if (room.hostId === null) return;
   await announce(
     ctx,
     roomId,

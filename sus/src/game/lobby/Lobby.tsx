@@ -12,6 +12,7 @@ import { CURTAIN_MS, stage } from "@/stage";
 import { Button, Confirm, IconButton, Sheet } from "@/ui";
 import { cn } from "@/lib/cn";
 import { useGame, useGameMutation } from "../GameProvider";
+import { HubLink } from "../HubLink";
 import { SocialLayer } from "../social/SocialLayer";
 import { Counter } from "./Counter";
 import { packSize, summarize } from "./format";
@@ -66,11 +67,12 @@ export function Lobby() {
         <IconButton label="Sair da sala" onClick={() => show("leave")}>
           <DoorOpen className="size-5" strokeWidth={2.75} />
         </IconButton>
+        <HubLink isTight />
         <IconButton label="Mostrar o QR da sala" className="ml-auto" onClick={() => show("invite")}>
           <QrCode className="size-5" strokeWidth={2.75} />
         </IconButton>
         {/* The talk button of <SocialLayer> goes here, as in the match. */}
-        <span aria-hidden className="size-11" />
+        <span aria-hidden className="size-11 shrink-0" />
         <IconButton label="Menu da sala" onClick={() => show("menu")}>
           <Menu className="size-5" strokeWidth={3} />
         </IconButton>
